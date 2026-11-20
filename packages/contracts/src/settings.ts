@@ -20,6 +20,8 @@ export const appSettingsSchema = z.object({
     .default({}),
   paths: z
     .object({
+      /** Runtime root: bin/, plugins/, models/ live here — the backend's ENHANCR_HOME. */
+      home: z.string().nullish(),
       pythonEnv: z.string().nullish(),
       ffmpeg: z.string().nullish(),
       vsPipe: z.string().nullish(),

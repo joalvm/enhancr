@@ -12,6 +12,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from ... import runtime
+
 TRT_VERSION = "10.16"
 
 _TACTICS = "--tacticSources=+CUDNN,-CUBLAS,-CUBLAS_LT"
@@ -19,7 +21,7 @@ _TACTICS = "--tacticSources=+CUDNN,-CUBLAS,-CUBLAS_LT"
 
 def engine_cache_dir() -> Path:
     base = os.environ.get("ENHANCR_ENGINE_CACHE")
-    root = Path(base) if base else Path.home() / ".enhancr" / "engines"
+    root = Path(base) if base else runtime.engines_dir()
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -52,7 +54,8 @@ def build_engine(
         opt_shape = f"{h // 2}x{w // 2}"
 
     out = engine_path(model_id, fp16, max_shape)
-    binary = str(trtexec) if trtexec else "trtexec"
+    discovered = runtime.trtexec_path()
+    binary = str(trtexec or discovered or "trtexec")
 
     cmd: list[str] = [binary, f"--onnx={onnx_path}", f"--saveEngine={out}", _TACTICS]
     if fp16:
@@ -60,5 +63,5 @@ def build_engine(
     cmd.append(f"--minShapes=input:1x3x8x8 --optShapes=input:1x3x{opt_shape} "
                f"--maxShapes=input:1x3x{max_shape}")
 
-    subprocess.run(cmd, check=True, capture_output=True)
+    subprocess.run(cmd, check=True, capture_output=True, env=runtime.engine_env())
     return out

@@ -1,0 +1,75 @@
+"""Runtime layout: where binaries, plugins and models live.
+
+`ENHANCR_HOME` is the single root the desktop app points the backend at —
+inside it: `bin/` (ffmpeg, trtexec), `plugins/` (VapourSynth plugin DLLs) and
+`models/` (ONNX files, user-extensible). Everything else derives from here;
+the VapourSynth venv stays wherever python was launched from.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+
+def home() -> Path:
+    root = os.environ.get("ENHANCR_HOME")
+    return Path(root) if root else Path.home() / ".enhancr"
+
+
+def bin_dir() -> Path:
+    return home() / "bin"
+
+
+def plugins_dir() -> Path:
+    return home() / "plugins"
+
+
+def models_dir() -> Path:
+    return home() / "models"
+
+
+def engines_dir() -> Path:
+    return home() / "engines"
+
+
+def ffmpeg_path() -> Path:
+    return bin_dir() / "ffmpeg.exe"
+
+
+def ffprobe_path() -> Path:
+    return bin_dir() / "ffprobe.exe"
+
+
+def trtexec_path() -> Path | None:
+    for name in ("trtexec.exe", "trtexec"):
+        candidate = bin_dir() / name
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def vspipe_path() -> Path:
+    """VSPipe lives in the portable VapourSynth runtime, which carries its own
+    embedded python and the matching core (the API-3 plugins need an R72-era
+    core — the newest wheels dropped that ABI)."""
+    return home() / "vs-portable" / "VSPipe.exe"
+
+
+def plugin_path(name: str) -> Path:
+    return plugins_dir() / name
+
+
+def model_path(model_id: str) -> Path:
+    """Any user-dropped ONNX: `<id>.onnx` in the models directory."""
+    return models_dir() / f"{model_id}.onnx"
+
+
+def engine_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for spawned pipeline processes: plugins dir first on PATH
+    so runtime DLLs (DirectML, onnxruntime, TensorRT) resolve next to their
+    plugin."""
+    env = dict(base if base is not None else os.environ)
+    plugins = str(plugins_dir())
+    env["PATH"] = f"{plugins}{os.pathsep}{env.get('PATH', '')}"
+    return env

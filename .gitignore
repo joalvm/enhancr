@@ -34,6 +34,8 @@ venv/
 .claude/skills/
 .agents/skills/
 
-# app runtime data
+# runtime local: binarios, plugins, modelos, venv del backend
+runtime/
+backend/.venv/
 resources/engines/
 resources/models/

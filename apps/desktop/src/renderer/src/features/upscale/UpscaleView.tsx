@@ -10,21 +10,18 @@ import { Switch } from '../../components/ui/Switch';
 import { createJob } from '../../runtime/create-job';
 
 const backendOptions = [
+  { value: 'directml', label: 'DirectML' },
   { value: 'tensorrt', label: 'TensorRT' },
   { value: 'tensorrt-rtx', label: 'TensorRT-RTX' },
   { value: 'ncnn', label: 'NCNN (Vulkan)' },
-  { value: 'directml', label: 'DirectML' },
   { value: 'pytorch', label: 'PyTorch' },
 ];
 
 const modelOptions = [
+  { value: 'realesrgan-animevideo-x2', label: 'RealESRGAN · anime video 2x' },
+  { value: 'realesrgan-animevideo-x4', label: 'RealESRGAN · anime video 4x' },
   { value: 'span-anime', label: 'SPAN · anime' },
   { value: 'span-photo', label: 'SPAN · photo' },
-  { value: 'figsr', label: 'FiGSR' },
-  { value: 'realesrgan-animevideo', label: 'RealESRGAN · anime video' },
-  { value: 'realesrgan-photo', label: 'RealESRGAN · photo' },
-  { value: 'shufflecugan', label: 'ShuffleCUGAN' },
-  { value: 'realcugan', label: 'RealCUGAN' },
 ];
 
 const scaleOptions = [
@@ -37,10 +34,10 @@ type UpscaleConfig = Omit<UpscaleStep, 'kind'>;
 export function UpscaleView() {
   const [input, setInput] = useState<string | null>(null);
   const [config, setConfig] = useState<UpscaleConfig>({
-    model: 'span-anime',
-    backend: 'tensorrt',
+    model: 'realesrgan-animevideo-x2',
+    backend: 'directml',
     scale: 2,
-    fp16: true,
+    fp16: false,
     tiling: false,
     numStreams: 4,
   });

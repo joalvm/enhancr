@@ -9,6 +9,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from ... import runtime
+
 
 @dataclass(frozen=True)
 class OutputPlan:
@@ -48,13 +50,13 @@ def output_plan(container: str, video_codec: str, quality: int, bit_depth: str, 
 def stream_command(script_path: Path, out_path: Path, plan: OutputPlan) -> list[str]:
     """Full shell pipeline: vspipe → ffmpeg. Run through the shell so the two
     processes overlap exactly like the original enhancr launcher."""
-    vspipe = "vspipe"
-    ffmpeg = "ffmpeg"
+    vspipe = runtime.vspipe_path()
+    ffmpeg = runtime.ffmpeg_path()
     codec_args = plan.encoder_args()
     bit = "yuv420p10le" if plan.bit_depth == "10" else "yuv420p"
     return [
-        f'{vspipe} -c y4m "{script_path}" - -p | '
-        f'{ffmpeg} -y -loglevel error -i pipe: {" ".join(codec_args)} '
+        f'"{vspipe}" -c y4m "{script_path}" - -p | '
+        f'"{ffmpeg}" -y -loglevel error -i pipe: {" ".join(codec_args)} '
         f'-pix_fmt {bit} "{out_path}"'
     ]
 

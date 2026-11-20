@@ -70,7 +70,11 @@ def _fallback_gpu() -> Gpu:
 
 
 def system_info() -> dict:
+    from .. import runtime
+
     gpus = [_detect_nvidia() or _fallback_gpu()]
+    ffmpeg = runtime.ffmpeg_path()
+    vspipe = runtime.vspipe_path()
     return {
         "os": platform.system().lower().replace("darwin", "macos"),
         "cpuModel": platform.processor() or platform.machine(),
@@ -78,8 +82,8 @@ def system_info() -> dict:
         "ramMb": None,
         "gpus": [gpu.as_json() for gpu in gpus],
         "pythonEnvPath": sys_prefix(),
-        "ffmpegPath": None,
-        "vsPipePath": None,
+        "ffmpegPath": str(ffmpeg) if ffmpeg.exists() else None,
+        "vsPipePath": str(vspipe) if vspipe.exists() else None,
     }
 
 

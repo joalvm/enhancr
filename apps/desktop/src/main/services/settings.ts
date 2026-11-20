@@ -33,8 +33,13 @@ export class SettingsStore {
     try {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf-8')) as unknown;
       const parsed = appSettingsSchema.safeParse(raw);
-      return parsed.success ? parsed.data : defaultAppSettings;
-    } catch {
+      if (!parsed.success) {
+        console.error('[settings] parse failed:', parsed.error.message);
+        return defaultAppSettings;
+      }
+      return parsed.data;
+    } catch (error) {
+      console.error('[settings] unreadable, using defaults:', error instanceof Error ? error.message : error);
       return defaultAppSettings;
     }
   }

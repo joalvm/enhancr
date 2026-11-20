@@ -1,16 +1,19 @@
-"""TensorRT interpolation script template — adapted from enhancr
-`rife_trt.py`: RIFE with timepoint/scale constant inputs, scene detection via
-misc.SCDetect, frameskip guard via VMAF, fp16 I/O, N streams."""
+"""Frame interpolation script template — adapted from enhancr `rife_trt.py`:
+RIFE-style timepoint/scale constant inputs, optional scene detection via
+misc.SCDetect, fp32 for ONNX runtimes and fp16 for TensorRT engines. The RIFE
+input graph is constant across backends — only the plugin namespace and model
+path change. ONNX runtimes take no scale/stream knobs; TensorRT engines do."""
 
 from __future__ import annotations
 
 import json
+import platform
+import tempfile
 from pathlib import Path
 
 TEMPLATE = '''\
 # -*- coding: utf-8 -*-
 import json
-import os
 import sys
 from multiprocessing import cpu_count
 
@@ -19,43 +22,48 @@ from vapoursynth import core
 
 core.num_threads = max(1, cpu_count() // 2)
 
-cfg = json.load(open(r"{config_path}", encoding="utf-8"))
+with open(r"{config_path}", encoding="utf-8") as config_file:
+    cfg = json.load(config_file)
 
-plugin = os.path.join(os.getcwd(), "vstrt.dll")
-core.std.LoadPlugin(path=plugin)
+core.std.LoadPlugin(path=cfg["lsmas"])
+core.std.LoadPlugin(path=cfg["plugin"])
 
 clip = core.lsmas.LWLibavSource(source=cfg["file"], cache=0)
 
 def threading():
-    return min(int(cfg["streams"]), cpu_count())
+    return min(int(cfg.get("streams", 4)), cpu_count())
 
-if cfg["frameskip"]:
-    offs1 = core.std.BlankClip(clip, length=1) + clip[:-1]
-    offs1 = core.std.CopyFrameProps(offs1, clip)
-    clip = core.vmaf.Metric(clip, offs1, 2)
+if cfg.get("sceneDetection"):
+    core.std.LoadPlugin(path=cfg["misc"])
+    clip = core.misc.SCDetect(clip=clip, threshold=float(cfg["sceneThreshold"]))
 
-if cfg["sceneDetection"]:
-    clip = core.misc.SCDetect(clip=clip, threshold=cfg["sceneThreshold"])
+half = bool(cfg.get("fp16", False))
+rgb_format = vs.RGBH if half else vs.RGBS
+gray_format = vs.GRAYH if half else vs.GRAYS
 
 multi = int(cfg.get("multiplier", 2))
 
-clip = vs.core.resize.Bicubic(clip, format=vs.RGBH, matrix_in_s="709")
+clip = vs.core.resize.Bicubic(clip, format=rgb_format, matrix_in_s="709")
 
 initial = core.std.Interleave([clip] * (multi - 1))
 terminal = clip.std.DuplicateFrames(frames=clip.num_frames - 1).std.Trim(first=1)
 terminal = core.std.Interleave([terminal] * (multi - 1))
 timepoint = core.std.Interleave([
-    clip.std.BlankClip(format=vs.GRAYH, color=i / multi, length=1)
+    clip.std.BlankClip(format=gray_format, color=i / multi, length=1)
     for i in range(1, multi)
 ]).std.Loop(clip.num_frames)
 scale = core.std.Interleave([
-    clip.std.BlankClip(format=vs.GRAYH, color=1.0, length=1)
+    clip.std.BlankClip(format=gray_format, color=1.0, length=1)
     for i in range(1, multi)
 ]).std.Loop(clip.num_frames)
 
-output = core.trt.Model([initial, terminal, timepoint, scale],
-                        engine_path=cfg["engine"],
-                        num_streams=threading())
+infer = getattr(core, cfg["namespace"]).Model
+inputs = [initial, terminal, timepoint, scale]
+if cfg["namespace"] == "trt":
+    output = infer(inputs, engine_path=cfg["model"], scale=1.0,
+                   num_streams=threading())
+else:
+    output = infer(inputs, network_path=cfg["model"])
 
 out = core.std.Interleave([clip, output])
 
@@ -75,6 +83,11 @@ def write_script(tmp_dir: Path, config: dict) -> Path:
     tmp_dir.mkdir(parents=True, exist_ok=True)
     config_path = tmp_dir / "vfi-config.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    script_path = tmp_dir / "interpolate_trt.py"
+    script_path = tmp_dir / "interpolate.py"
     script_path.write_text(TEMPLATE.format(config_path=config_path), encoding="utf-8")
     return script_path
+
+
+def temp_dir() -> Path:
+    sep = "\\" if platform.system() == "Windows" else "/"
+    return Path(tempfile.gettempdir() + sep + "enhancr")

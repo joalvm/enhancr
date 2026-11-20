@@ -7,13 +7,13 @@ frames never cross this layer — only metrics."""
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 import threading
 import time
 from pathlib import Path
 
+from .. import runtime
 from ..protocol import DoneEvent, LogEvent, ProgressEvent
 from ..pipeline.encode.ffmpeg import output_plan, stream_command
 from ..pipeline.interpolate.trt import write_script as write_vfi_script
@@ -22,6 +22,16 @@ from ..pipeline.upscale.trt import temp_dir, write_script as write_upscale_scrip
 _PROGRESS_RE = re.compile(r"Frame:\s+(\d+)\s+/\s+(\d+)\s+\((\d+(?:\.\d+)?)\s+fps\)")
 _CANCELLED: set[str] = set()
 _cancel_lock = threading.Lock()
+
+# Step backend (contracts enum) → vs-mlrt plugin namespace + DLL name.
+# v16.4 plugin namespaces: DirectML registers as `ov`, ORT as `ort`.
+_BACKENDS: dict[str, tuple[str, str]] = {
+    "tensorrt": ("trt", "vstrt_rtx.dll"),
+    "tensorrt-rtx": ("trt", "vstrt_rtx.dll"),
+    "directml": ("ov", "vsov.dll"),
+    "ort": ("ort", "vsort.dll"),
+    "ncnn": ("ncnn", "vsncnn.dll"),
+}
 
 
 def cancel(job_id: str) -> None:
@@ -42,6 +52,12 @@ def run(spec: dict, emit) -> None:
         if len(steps) != 1:
             raise ValueError("Chained steps arrive with the pipeline phase — one step for now")
 
+        if steps[0].get("frameskip"):
+            emit(LogEvent(job_id=job_id, line="frameskip deferred — VMAF plugin pending"))
+        if steps[0]["kind"] == "interpolate" and steps[0].get("sceneDetection") \
+                and not runtime.plugin_path("misc.dll").exists():
+            emit(LogEvent(job_id=job_id, line="scene detection off — misc plugin missing"))
+
         script = _script_for(spec, steps[0])
         out = _output_path(spec)
         plan = output_plan(
@@ -60,20 +76,30 @@ def run(spec: dict, emit) -> None:
 
 def _script_for(spec: dict, step: dict) -> Path:
     tmp = temp_dir() / spec["id"]
+    backend, model, fp16 = _resolve_model(step["model"], step.get("backend"))
+    namespace, plugin_dll = _BACKENDS[backend]
     cfg: dict = {
         "file": spec["inputPath"],
-        "engine": _resolve_engine(step["model"]),
+        "model": str(model),
+        "namespace": namespace,
+        "plugin": str(runtime.plugin_path(plugin_dll)),
+        "lsmas": str(runtime.plugin_path("LSMASHSource.dll")),
+        "fp16": fp16,
         "streams": step.get("numStreams", 4),
-        "frameskip": step.get("frameskip", False),
-        "tiling": step.get("tiling", False),
     }
     if step["kind"] == "upscale":
+        from ..models.catalog import native_scale
+
+        cfg["scale"] = native_scale(step["model"])
+        cfg["tiling"] = bool(step.get("tiling", False))
         cfg["tileHeight"] = 1024
         cfg["tileWidth"] = 1024
         return write_upscale_script(tmp, cfg)
 
     if step["kind"] == "interpolate":
-        cfg["sceneDetection"] = step.get("sceneDetection", True)
+        misc = runtime.plugin_path("misc.dll").exists()
+        cfg["sceneDetection"] = bool(step.get("sceneDetection", True)) and misc
+        cfg["misc"] = str(runtime.plugin_path("misc.dll"))
         cfg["sceneThreshold"] = step.get("sceneThreshold", 0.18)
         cfg["multiplier"] = step.get("multiplier", 2)
         return write_vfi_script(tmp, cfg)
@@ -81,25 +107,29 @@ def _script_for(spec: dict, step: dict) -> Path:
     raise ValueError(f"Unsupported step kind: {step['kind']}")
 
 
-def _resolve_engine(model_id: str) -> str:
-    """Engine cache first; fall back to the ONNX in the models dir.
+def _resolve_model(model_id: str, backend: str | None) -> tuple[str, Path, bool]:
+    """TensorRT engine first; a plain ONNX in the models dir otherwise.
 
     The engine binary is GPU-specific — `engine.build` compiles it ahead of
-    time, `job.run` refuses to infer without one (or without the source ONNX).
+    time. Without one, any ONNX dropped in `models/` (user-extensible) still
+    runs through DirectML, just slower. Returns (backend, model path, fp16).
     """
+    from ..models.catalog import model_file
     from ..pipeline.engines.builder import engine_path
 
     cached = engine_path(model_id, fp16=True, max_shape="1920x1080")
     if cached.exists():
-        return str(cached)
+        return "tensorrt", cached, True
 
-    onnx = Path(os.environ.get("ENHANCR_MODELS_DIR", ".")) / f"{model_id}.onnx"
-    if onnx.exists():
-        return str(onnx)
+    onnx = model_file(model_id)
+    if not onnx.exists():
+        raise FileNotFoundError(
+            f"No engine or ONNX for '{model_id}' — install the model or run engine.build")
 
-    raise FileNotFoundError(
-        f"No engine or ONNX for '{model_id}' — install the model or run engine.build"
-    )
+    chosen = backend if backend in _BACKENDS else "directml"
+    if chosen.startswith("tensorrt"):
+        chosen = "directml"  # no engine yet — fall back, never block on compilation
+    return chosen, onnx, False
 
 
 def _output_path(spec: dict) -> Path:
@@ -117,6 +147,7 @@ def _stream(job_id: str, command: list[str], emit) -> None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
+        env=runtime.engine_env(),
     )
 
     assert proc.stderr is not None

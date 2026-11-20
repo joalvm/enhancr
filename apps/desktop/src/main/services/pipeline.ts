@@ -9,6 +9,8 @@ type PipelineEvents = {
 type PipelineOptions = {
   pythonEnv: string | null;
   backendModule: string;
+  /** Runtime root (bin/plugins/models) — passed to the backend as ENHANCR_HOME. */
+  home: string | null;
 };
 
 type PendingRequest = {
@@ -79,12 +81,20 @@ export class PipelineClient {
 
   private spawn(): void {
     const python = this.options.pythonEnv ?? 'python';
+    const env: NodeJS.ProcessEnv = this.options.home
+      ? { ...process.env, ENHANCR_HOME: this.options.home }
+      : process.env;
     try {
       this.child = spawn(python, ['-I', '-m', this.options.backendModule], {
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
+        env,
       });
-    } catch {
+      this.child.on('error', (error) => {
+        console.error('[pipeline] spawn error:', error.message);
+      });
+    } catch (error) {
+      console.error('[pipeline] spawn threw:', error instanceof Error ? error.message : error);
       this.listeners.status?.(false);
       this.retryLater();
       return;
@@ -96,11 +106,13 @@ export class PipelineClient {
 
     this.child.stderr.setEncoding('utf-8');
     this.child.stderr.on('data', (chunk: string) => {
+      console.error('[pipeline-stderr]', chunk.trim());
       // stderr is diagnostics only — surface it as a pipeline-less log line.
       this.listeners.event?.({ type: 'job.log', jobId: 'system', line: chunk.trim() });
     });
 
-    this.child.on('exit', () => {
+    this.child.on('exit', (code) => {
+      console.error('[pipeline] backend exited with code', code);
       this.child = null;
       this.listeners.status?.(false);
       this.rejectAll(new Error('Pipeline exited unexpectedly'));

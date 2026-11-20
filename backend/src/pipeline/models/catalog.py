@@ -1,12 +1,21 @@
 """Model catalog — the table that powers `models.list`.
 
-Every model ships as ONNX and compiles to a per-GPU engine on first use.
-IDs match the union in packages/contracts/src/job.ts exactly.
+Open by design, like the original app: any `.onnx` file the user drops in the
+models directory shows up and runs. Curated entries add metadata (name,
+architecture, license) for models we know; everything else is catalogued from
+the filename. `installed` reflects whether the ONNX (or a compiled engine)
+is actually on disk.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from pathlib import Path
+
+from .. import runtime
+
+_SCALE_RE = re.compile(r"(?:xsx|scale|^up|_up)?(\d)x|xsx(\d)|scale(\d)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -19,8 +28,9 @@ class ModelInfo:
     description: str
     backends: tuple[str, ...]
     recommended_for: tuple[str, ...]
+    file: str  # filename inside the models directory
 
-    def as_json(self) -> dict:
+    def as_json(self, size_mb: float | None) -> dict:
         return {
             "id": self.id,
             "name": self.name,
@@ -30,8 +40,8 @@ class ModelInfo:
             "description": self.description,
             "backends": list(self.backends),
             "recommendedFor": list(self.recommended_for),
-            "installed": True,
-            "sizeMb": None,
+            "installed": size_mb is not None,
+            "sizeMb": size_mb,
         }
 
 
@@ -45,6 +55,7 @@ CATALOG: tuple[ModelInfo, ...] = (
         description="Super pixel attention — best quality per speed ratio for anime footage.",
         backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("anime",),
+        file="4x_SPAN_anime.onnx",
     ),
     ModelInfo(
         id="span-photo",
@@ -55,119 +66,108 @@ CATALOG: tuple[ModelInfo, ...] = (
         description="Photo-real content: web video, screen recordings, camera footage.",
         backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("photo", "general"),
+        file="4x_SPAN_photo.onnx",
     ),
     ModelInfo(
-        id="figsr",
-        name="FiGSR",
-        architecture="Fourier Inception Gated",
-        category="upscale",
-        license="MIT",
-        description="Frequency-domain SISR from the original enhancr author — 4.4M params, fast.",
-        backends=("tensorrt", "ncnn"),
-        recommended_for=("general",),
-    ),
-    ModelInfo(
-        id="realesrgan-animevideo",
-        name="RealESRGAN · anime video",
+        id="realesrgan-animevideo-x2",
+        name="RealESRGAN · anime video 2x",
         architecture="SRVGGNet",
         category="upscale",
         license="BSD-3",
         description="The classic anime video model — small, proven, still solid.",
-        backends=("tensorrt", "ncnn", "directml"),
+        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("anime", "general"),
+        file="RealESRGANv2-animevideo-xsx2.onnx",
     ),
     ModelInfo(
-        id="realesrgan-photo",
-        name="RealESRGAN · photo",
-        architecture="RRDBNet",
+        id="realesrgan-animevideo-x4",
+        name="RealESRGAN · anime video 4x",
+        architecture="SRVGGNet",
         category="upscale",
         license="BSD-3",
-        description="General purpose photo super-resolution.",
-        backends=("tensorrt", "ncnn", "directml"),
-        recommended_for=("photo",),
-    ),
-    ModelInfo(
-        id="shufflecugan",
-        name="ShuffleCUGAN",
-        architecture="CUGAN + PixelShuffle",
-        category="upscale",
-        license="MIT",
-        description="Lightweight CUGAN variant tuned for speed on anime.",
-        backends=("tensorrt", "ncnn"),
+        description="4x variant of the classic anime video model.",
+        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("anime",),
+        file="RealESRGANv2-animevideo-xsx4.onnx",
     ),
     ModelInfo(
-        id="realcugan",
-        name="RealCUGAN",
-        architecture="CUGAN",
-        category="upscale",
-        license="MIT",
-        description="Bilibili's anime upscaler with aggressive de-noise leaning.",
-        backends=("tensorrt",),
-        recommended_for=("anime",),
-    ),
-    ModelInfo(
-        id="rife-4.26",
-        name="RIFE 4.26",
+        id="rife-4.10",
+        name="RIFE 4.10",
         architecture="IFNet",
         category="interpolate",
         license="MIT",
-        description="Latest Practical-RIFE release with improved anime handling.",
-        backends=("tensorrt", "ncnn", "directml", "pytorch"),
+        description="Practical-RIFE frame interpolation — fast, general purpose.",
+        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("general", "anime"),
-    ),
-    ModelInfo(
-        id="rife-4.26-heavy",
-        name="RIFE 4.26 · heavy",
-        architecture="IFNet-L",
-        category="interpolate",
-        license="MIT",
-        description="Heavy variant — fewer motion artifacts, slower.",
-        backends=("tensorrt", "pytorch"),
-        recommended_for=("general",),
-    ),
-    ModelInfo(
-        id="gmfss-fortuna",
-        name="GMFSS Fortuna",
-        architecture="GMFlow + Fusion",
-        category="interpolate",
-        license="MIT",
-        description="Dedicated anime interpolation — unmatched on 2D content.",
-        backends=("tensorrt", "pytorch"),
-        recommended_for=("anime",),
-    ),
-    ModelInfo(
-        id="gmfss-union",
-        name="GMFSS Union",
-        architecture="GMFlow + Fusion",
-        category="interpolate",
-        license="MIT",
-        description="Union variant of GMFSS — alternative anime trade-off curve.",
-        backends=("tensorrt", "pytorch"),
-        recommended_for=("anime",),
+        file="rife_v4.10.onnx",
     ),
     ModelInfo(
         id="dpir",
-        name="DPIR",
+        name="DPIR · denoise",
         architecture="DRUNet prior",
         category="restore",
         license="Apache-2.0",
-        description="Plug-and-play denoising/deblurring with an unfolding prior.",
+        description="Plug-and-play denoising with an unfolding prior.",
         backends=("tensorrt", "directml"),
         recommended_for=("general",),
-    ),
-    ModelInfo(
-        id="scunet",
-        name="SCUNet",
-        architecture="Swin Conv UNet",
-        category="restore",
-        license="Apache-2.0",
-        description="Practical blind denoising — stronger on real noise, slower.",
-        backends=("tensorrt",),
-        recommended_for=("general",),
+        file="drunet_color.onnx",
     ),
 )
 
 
+def native_scale(model_id: str) -> int:
+    """Scale inferred from the model filename — the plugin needs the exact
+    ratio the network outputs; a mismatch means wrong-sized frames."""
+    match = _SCALE_RE.search(model_id)
+    if match:
+        for group in match.groups():
+            if group:
+                return int(group)
+    return 4
+
+
+def model_file(model_id: str) -> Path:
+    """Resolve a model id to its ONNX: curated mapping or `<id>.onnx`."""
+    known = next((m for m in CATALOG if m.id == model_id), None)
+    name = known.file if known else f"{model_id}.onnx"
+    return runtime.models_dir() / name
+
+
 def list_models() -> list[dict]:
-    return [model.as_json() for model in CATALOG]
+    models_dir = runtime.models_dir()
+    result: list[dict] = []
+    seen: set[str] = set()
+
+    for model in CATALOG:
+        path = models_dir / model.file
+        size = path.stat().st_size / 1e6 if path.exists() else None
+        seen.add(Path(model.file).stem)
+        result.append(model.as_json(size))
+
+    if models_dir.exists():
+        for path in sorted(models_dir.glob("*.onnx")):
+            stem = path.stem
+            if stem in seen:
+                continue
+            seen.add(stem)
+            result.append(_dynamic_entry(stem, path.stat().st_size / 1e6))
+
+    return result
+
+
+def _dynamic_entry(stem: str, size_mb: float) -> dict:
+    """A user-added model: catalogue it from the filename alone."""
+    lowered = stem.lower()
+    category = "interpolate" if ("rife" in lowered or "gmfss" in lowered) else "upscale"
+    return {
+        "id": stem,
+        "name": stem,
+        "architecture": "desconocida",
+        "category": category,
+        "license": "custom",
+        "description": "Modelo añadido por el usuario (ONNX en el directorio de modelos).",
+        "backends": ["tensorrt", "directml", "ncnn", "ort"],
+        "recommendedFor": [],
+        "installed": True,
+        "sizeMb": size_mb,
+    }

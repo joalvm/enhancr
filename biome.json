@@ -9,6 +9,7 @@
       "!**/.claude",
       "!**/.agents",
       "!backend",
+      "!runtime",
       "!skills",
       "!docs"
     ]

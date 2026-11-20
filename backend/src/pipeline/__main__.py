@@ -1,4 +1,4 @@
-"""Entry point: `python -m enhancr`.
+"""Entry point: `python -m pipeline`.
 
 One JSONL loop over stdio. Requests dispatch through the command table;
 anything unknown answers with a clean error instead of crashing the loop,
@@ -11,7 +11,7 @@ import signal
 import sys
 
 from .jobs import runner
-from .models.catalog import list_models
+from .models.catalog import list_models, model_file
 from .protocol import Response, emit, parse_request
 from .system.info import system_info
 
@@ -21,6 +21,8 @@ def _emit_event(event) -> None:
 
 
 def handle(cmd: str, payload: dict) -> object:
+    if cmd == "shutdown":
+        return None
     if cmd == "system.info":
         return system_info()
     if cmd == "models.list":
@@ -34,8 +36,9 @@ def handle(cmd: str, payload: dict) -> object:
     if cmd == "engine.build":
         from .pipeline.engines.builder import build_engine
 
+        onnx = payload.get("onnx") or model_file(payload["modelId"])
         out = build_engine(
-            onnx_path=payload["onnx"],
+            onnx_path=onnx,
             model_id=payload["modelId"],
             fp16=bool(payload.get("fp16", True)),
             max_shape=payload.get("maxShape", "1920x1080"),

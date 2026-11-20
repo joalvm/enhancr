@@ -11,6 +11,9 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 // Long-running JSONL decode of y4m streams benefits from larger GC heap ceiling.
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=4096');
 
+// userData (settings, queue) lives at %APPDATA%/<name> — deterministic, not the scoped npm name.
+app.setName('enhancr');
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
@@ -59,6 +62,7 @@ app.whenReady().then(() => {
   pipeline = new PipelineClient({
     pythonEnv: settings.get().paths.pythonEnv ?? null,
     backendModule: 'pipeline',
+    home: settings.get().paths.home ?? null,
   });
   jobs = new JobStore({
     pipeline,

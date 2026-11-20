@@ -10,17 +10,15 @@ import { Switch } from '../../components/ui/Switch';
 import { createJob } from '../../runtime/create-job';
 
 const backendOptions = [
+  { value: 'directml', label: 'DirectML' },
   { value: 'tensorrt', label: 'TensorRT' },
   { value: 'ncnn', label: 'NCNN (Vulkan)' },
-  { value: 'directml', label: 'DirectML' },
   { value: 'pytorch', label: 'PyTorch' },
 ];
 
 const modelOptions = [
-  { value: 'rife-4.26', label: 'RIFE 4.26' },
-  { value: 'rife-4.26-heavy', label: 'RIFE 4.26 · heavy' },
-  { value: 'gmfss-fortuna', label: 'GMFSS Fortuna · anime' },
-  { value: 'gmfss-union', label: 'GMFSS Union · anime' },
+  { value: 'rife-4.10', label: 'RIFE 4.10' },
+  { value: 'rife-4.9', label: 'RIFE 4.9' },
 ];
 
 const multiplierOptions = [
@@ -34,10 +32,10 @@ type InterpolateConfig = Omit<InterpolateStep, 'kind'>;
 export function InterpolateView() {
   const [input, setInput] = useState<string | null>(null);
   const [config, setConfig] = useState<InterpolateConfig>({
-    model: 'rife-4.26',
-    backend: 'tensorrt',
+    model: 'rife-4.10',
+    backend: 'directml',
     multiplier: 2,
-    sceneDetection: true,
+    sceneDetection: false,
     sceneThreshold: 0.18,
     frameskip: false,
   });

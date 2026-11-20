@@ -9,7 +9,8 @@ export type JobStepKind = z.infer<typeof jobStepKindSchema>;
 
 export const interpolateStepSchema = z.object({
   kind: z.literal('interpolate'),
-  model: z.enum(['rife-4.26', 'rife-4.26-heavy', 'gmfss-fortuna', 'gmfss-union']),
+  /** Open: any model id from the catalog — curated or user-added. */
+  model: z.string().min(1),
   backend: z.enum(['tensorrt', 'ncnn', 'directml', 'pytorch']),
   multiplier: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   sceneDetection: z.boolean(),
@@ -19,15 +20,8 @@ export const interpolateStepSchema = z.object({
 
 export const upscaleStepSchema = z.object({
   kind: z.literal('upscale'),
-  model: z.enum([
-    'span-anime',
-    'span-photo',
-    'figsr',
-    'realesrgan-animevideo',
-    'realesrgan-photo',
-    'shufflecugan',
-    'realcugan',
-  ]),
+  /** Open: any model id from the catalog — curated or user-added. */
+  model: z.string().min(1),
   backend: z.enum(['tensorrt', 'ncnn', 'directml', 'pytorch']),
   scale: z.union([z.literal(2), z.literal(4)]),
   fp16: z.boolean(),
