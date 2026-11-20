@@ -57,7 +57,7 @@ app.whenReady().then(() => {
 
   settings = new SettingsStore(app.getPath('userData'));
   pipeline = new PipelineClient({
-    pythonEnv: settings.get().paths.pythonEnv,
+    pythonEnv: settings.get().paths.pythonEnv ?? null,
     backendModule: 'pipeline',
   });
   jobs = new JobStore({
