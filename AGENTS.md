@@ -45,10 +45,10 @@ pnpm skills:link  # recrear enlaces de skills (por checkout/worktree)
 
 ## Backend python
 
-- Python embebido/reproducible; paquete `enhancr_pipeline` (en `backend/src/`, src layout
+- Python embebido/reproducible; paquete `pipeline` (en `backend/src/pipeline/`, src layout
   de packaging), protocolo JSONL por stdio (contrato en
   `packages/contracts/src/backend-protocol.ts`).
-- Los scripts de VapourSynth son plantillas en `backend/src/enhancr_pipeline/pipeline/`.
+- Los scripts de VapourSynth son plantillas en `backend/src/pipeline/pipeline/`.
 - Ejecutar python siempre con `-I` cuando se lee del repo clonado de referencia.
 
 ## Git

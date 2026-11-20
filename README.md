@@ -13,7 +13,7 @@ Fase 0 del roadmap — esqueleto completo y verificable:
 - [x] Contratos zod compartidos (renderer ⇄ main ⇄ backend)
 - [x] Shell UI minimalista con design system de tokens (3 capas)
 - [x] Cola persistente, backends TensorRT/NCNN/DirectML/PyTorch en UI
-- [x] Backend python (`enhancr_pipeline`) con protocolo JSONL por stdio
+- [x] Backend python (`pipeline`) con protocolo JSONL por stdio
 - [x] Plantillas VapourSynth adaptadas del enhancr original (TRT upscale + RIFE)
 - [ ] Pipelines ejecutables end-to-end (Fase 1: entorno python reproducible)
 - [ ] Compilación/caché de engines TRT desde la UI (Fase 1)
@@ -27,7 +27,7 @@ apps/desktop          Electron 34 + React 19 + Tailwind 4 (electron-vite/Vite)
   src/preload         puente tipado (contextBridge, sandbox)
   src/renderer        UI por features: queue, upscale, interpolate, restore, models, settings
 packages/contracts    esquemas zod — fuente única de los seams entre procesos
-backend               paquete python `enhancr_pipeline` (src layout)
+backend               paquete python `pipeline` (src layout)
   src/…/pipeline      plantillas VapourSynth + builder de engines TRT + encode/mux
 skills                estándares agnósticos (arquitectura, estilo, rendimiento, git)
 ```
@@ -43,7 +43,7 @@ pnpm lint:ci      # Biome check sin escribir
 pnpm skills:link  # enlaces de skills (.claude/skills, .agents/skills)
 
 cd backend && pip install -e .   # backend como paquete
-python -m enhancr_pipeline       # loop JSONL por stdio
+python -m pipeline       # loop JSONL por stdio
 ```
 
 ## Cómo funciona (el truco de velocidad, preservado)

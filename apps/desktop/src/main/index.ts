@@ -58,7 +58,7 @@ app.whenReady().then(() => {
   settings = new SettingsStore(app.getPath('userData'));
   pipeline = new PipelineClient({
     pythonEnv: settings.get().paths.pythonEnv,
-    backendModule: 'enhancr_pipeline',
+    backendModule: 'pipeline',
   });
   jobs = new JobStore({
     pipeline,

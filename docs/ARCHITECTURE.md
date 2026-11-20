@@ -26,7 +26,7 @@ renderer ──(IpcCommand/IpcEvent, zod)──► main ──(BackendRequest/Ba
 - `packages/contracts/src/backend-protocol.ts` — una línea JSON por mensaje; requests con
   `id` correlacionado, eventos sin id con `jobId`.
 - Los esquemas son autoritativos: los tipos se derivan con `z.infer`, python los refleja
-  como dataclasses (`backend/src/enhancr_pipeline/protocol.py`).
+  como dataclasses (`backend/src/pipeline/protocol.py`).
 
 ## Módulos profundos (interfaz pequeña, implementación grande)
 
@@ -64,7 +64,7 @@ Reglas completas y presupuestos: skill `performance`.
 
 ## Backend python
 
-- src layout (`backend/src/enhancr_pipeline`), stdlib pura, python ≥3.11.
+- src layout (`backend/src/pipeline`), stdlib pura, python ≥3.11.
 - Un loop JSONL en `__main__.py`; tabla de comandos en `handle()`.
 - Plantillas de script VapourSynth en `pipeline/{upscale,interpolate}/trt.py` — heredadas
   del enhancr original y adaptadas (config JSON, fp16, streams, tiling, VMAF, SCDetect).
