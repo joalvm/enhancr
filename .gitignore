@@ -1,0 +1,39 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+out/
+build/
+*.tsbuildinfo
+
+# logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# env & local
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# editors
+.vscode/
+.idea/
+
+# skills junctions (fuente única: skills/)
+.claude/skills/
+.agents/skills/
+
+# app runtime data
+resources/engines/
+resources/models/
