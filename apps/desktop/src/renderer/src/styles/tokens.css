@@ -1,0 +1,89 @@
+/**
+ * Design tokens — three layers (primitive → semantic → component).
+ *
+ * Layer 1 (primitives): raw values, never referenced by components.
+ * Layer 2 (semantic): purpose-named; components consume ONLY this layer.
+ * Layer 3 (component): per-component overrides, added only when needed.
+ *
+ * Dark is the default theme. A light theme is a semantic re-mapping —
+ * primitives never change.
+ */
+
+:root {
+  /* ---- primitives: neutral scale (cold, slightly blue-shifted) ---- */
+  --neutral-950: #0e0f12;
+  --neutral-900: #15171b;
+  --neutral-850: #191c21;
+  --neutral-800: #1e2228;
+  --neutral-700: #262b33;
+  --neutral-600: #31363f;
+  --neutral-500: #4b515c;
+  --neutral-400: #6b7280;
+  --neutral-300: #9aa1ab;
+  --neutral-200: #c3c7cd;
+  --neutral-100: #e8eaed;
+
+  /* ---- primitives: accent + status ---- */
+  --accent-500: #4e8fff;
+  --accent-400: #6ba3ff;
+  --accent-300: #93bcff;
+  --accent-alpha-16: rgba(78, 143, 255, 0.16);
+  --accent-alpha-08: rgba(78, 143, 255, 0.08);
+
+  --green-500: #3ecf8e;
+  --amber-500: #e8b23e;
+  --red-500: #ef5d5d;
+
+  /* ---- primitives: type ---- */
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-2xs: 0.6875rem; /* 11px — micro labels, status bar */
+  --text-xs: 0.75rem; /* 12px — body-dense */
+  --text-sm: 0.8125rem; /* 13px — body */
+  --text-md: 0.875rem; /* 14px — section titles */
+  --text-lg: 1.125rem; /* 18px — page titles */
+  --weight-regular: 450;
+  --weight-emphasis: 510;
+  --weight-heading: 590;
+
+  /* ---- primitives: geometry ---- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --hairline: 1px;
+  --control-height: 30px;
+}
+
+:root {
+  /* ---- semantic: surfaces ---- */
+  --bg: var(--neutral-950);
+  --surface: var(--neutral-900);
+  --surface-raised: var(--neutral-850);
+  --surface-hover: var(--neutral-800);
+  --surface-active: var(--neutral-700);
+
+  /* ---- semantic: lines ---- */
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.11);
+
+  /* ---- semantic: text ---- */
+  --text-primary: var(--neutral-100);
+  --text-secondary: var(--neutral-300);
+  --text-muted: var(--neutral-400);
+  --text-faint: var(--neutral-500);
+
+  /* ---- semantic: interactive ---- */
+  --accent: var(--accent-500);
+  --accent-hover: var(--accent-400);
+  --accent-foreground: #ffffff;
+  --accent-subtle: var(--accent-alpha-16);
+  --accent-faint: var(--accent-alpha-08);
+
+  /* ---- semantic: status ---- */
+  --success: var(--green-500);
+  --warning: var(--amber-500);
+  --danger: var(--red-500);
+
+  /* ---- semantic: misc ---- */
+  --track: rgba(255, 255, 255, 0.07);
+  --focus-ring: 0 0 0 2px var(--accent-alpha-16), 0 0 0 1px var(--accent-500);
+}
