@@ -1,0 +1,12 @@
+{
+  "extends": "@enhancr/tsconfig/node.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@contracts": ["../../packages/contracts/src"],
+      "@contracts/*": ["../../packages/contracts/src/*"]
+    }
+  },
+  "include": ["src/main/**/*", "src/preload/**/*", "electron.vite.config.ts"]
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "@enhancr/tsconfig/web.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@contracts": ["../../packages/contracts/src"],
+      "@contracts/*": ["../../packages/contracts/src/*"],
+      "@": ["src/renderer/src"],
+      "@/*": ["src/renderer/src/*"]
+    }
+  },
+  "include": ["src/renderer/src/**/*", "src/preload/index.d.ts"]
+}
