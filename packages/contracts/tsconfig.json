@@ -1,0 +1,4 @@
+{
+  "extends": "@enhancr/tsconfig/base.json",
+  "include": ["src"]
+}
