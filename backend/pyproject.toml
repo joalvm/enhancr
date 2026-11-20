@@ -1,7 +1,7 @@
 [project]
-name = "enhancr-backend"
+name = "pipeline"
 version = "0.1.0"
-description = "enhancr python backend — VapourSynth pipeline runner over stdio JSONL"
+description = "VapourSynth pipeline runner over stdio JSONL"
 requires-python = ">=3.11"
 license = { text = "GPL-3.0" }
 
