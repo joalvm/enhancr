@@ -1,0 +1,18 @@
+[project]
+name = "enhancr-backend"
+version = "0.1.0"
+description = "enhancr python backend — VapourSynth pipeline runner over stdio JSONL"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0" }
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+# src layout: the package lives at backend/src/enhancr_pipeline, imported as
+# `enhancr_pipeline` — named for what it does, not for the project folder.
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+enhancr-pipeline = "enhancr_pipeline.__main__:main"
