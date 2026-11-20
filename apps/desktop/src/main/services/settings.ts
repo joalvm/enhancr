@@ -39,7 +39,10 @@ export class SettingsStore {
       }
       return parsed.data;
     } catch (error) {
-      console.error('[settings] unreadable, using defaults:', error instanceof Error ? error.message : error);
+      console.error(
+        '[settings] unreadable, using defaults:',
+        error instanceof Error ? error.message : error,
+      );
       return defaultAppSettings;
     }
   }

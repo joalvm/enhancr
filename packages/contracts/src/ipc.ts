@@ -19,6 +19,7 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('settings:get') }),
   z.object({ type: z.literal('settings:set'), settings: z.custom<AppSettings>() }),
   z.object({ type: z.literal('models:list') }),
+  z.object({ type: z.literal('models:buildEngine'), id: z.string() }),
   z.object({ type: z.literal('files:pickVideo') }),
   z.object({ type: z.literal('files:pickDirectory') }),
   z.object({ type: z.literal('window:minimize') }),

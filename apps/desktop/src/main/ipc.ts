@@ -52,6 +52,16 @@ export function registerIpc(deps: IpcDeps): void {
           const data = await deps.pipeline.call('models.list');
           return { ok: true, data };
         }
+        case 'models:buildEngine': {
+          // Engine compilation is GPU-specific and slow — the backend runs
+          // trtexec and answers once the cached .engine exists.
+          const data = await deps.pipeline.call('engine.build', {
+            modelId: command.id,
+            fp16: true,
+            maxShape: '1920x1080',
+          });
+          return { ok: true, data };
+        }
         case 'files:pickVideo': {
           const win = BrowserWindow.fromWebContents(event.sender);
           if (win === null) return { ok: false, error: 'No window for dialog' };

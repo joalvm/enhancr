@@ -1,5 +1,8 @@
 import type { ModelInfo } from '@contracts';
+import { useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { call } from '../../runtime/bridge';
 import { useModels } from '../../runtime/models';
 
 /** Shown until the backend answers `models:list` with the live catalog. */
@@ -56,6 +59,19 @@ const fallbackCatalog: ModelInfo[] = [
 
 export function ModelsView() {
   const models = useModels() ?? fallbackCatalog;
+  const [buildState, setBuildState] = useState<Record<string, 'building' | 'ready' | string>>({});
+
+  const buildEngine = (id: string) => {
+    setBuildState((current) => ({ ...current, [id]: 'building' }));
+    void call({ type: 'models:buildEngine', id })
+      .then(() => setBuildState((current) => ({ ...current, [id]: 'ready' })))
+      .catch((error: unknown) =>
+        setBuildState((current) => ({
+          ...current,
+          [id]: error instanceof Error ? error.message : String(error),
+        })),
+      );
+  };
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
@@ -68,14 +84,27 @@ export function ModelsView() {
       </header>
       <div className="grid grid-cols-2 gap-3">
         {models.map((model) => (
-          <ModelCard key={model.id} model={model} />
+          <ModelCard
+            key={model.id}
+            model={model}
+            buildState={buildState[model.id]}
+            onBuild={buildEngine}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function ModelCard({ model }: { model: ModelInfo }) {
+function ModelCard({
+  model,
+  buildState,
+  onBuild,
+}: {
+  model: ModelInfo;
+  buildState: 'building' | 'ready' | string | undefined;
+  onBuild: (id: string) => void;
+}) {
   return (
     <article className="flex flex-col gap-2 rounded-lg border border-hairline bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
@@ -93,13 +122,21 @@ function ModelCard({ model }: { model: ModelInfo }) {
         <span className="text-2xs text-faint">
           {model.architecture} · {model.license}
         </span>
-        <span className="flex gap-1">
+        <span className="flex items-center gap-1">
+          {buildState === 'ready' ? <Badge tone="accent">engine listo</Badge> : null}
+          {buildState !== undefined && buildState !== 'ready' && buildState !== 'building' ? (
+            <span className="text-2xs text-faint">{buildState}</span>
+          ) : null}
           <Badge tone="neutral">{model.category}</Badge>
-          {model.recommendedFor.map((tag) => (
-            <Badge key={tag} tone="neutral">
-              {tag}
-            </Badge>
-          ))}
+          {model.installed ? (
+            <Button
+              variant="ghost"
+              disabled={buildState === 'building'}
+              onClick={() => onBuild(model.id)}
+            >
+              {buildState === 'building' ? 'Compilando…' : 'Compilar engine'}
+            </Button>
+          ) : null}
         </span>
       </div>
     </article>
