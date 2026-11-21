@@ -69,10 +69,13 @@ def model_path(model_id: str) -> Path:
 
 
 def engine_env(base: dict[str, str] | None = None) -> dict[str, str]:
-    """Environment for spawned pipeline processes: plugins dir first on PATH
-    so runtime DLLs (DirectML, onnxruntime, TensorRT) resolve next to their
-    plugin."""
+    """Environment for spawned pipeline processes: plugin dirs first on PATH
+    so runtime DLLs resolve next to their plugin — the top dir (DirectML,
+    onnxruntime, the classic `_10` TRT family) plus the TRT-RTX subdir, which
+    carries the `nvinfer_11` runtime the v16.4 plugins and the tensorrt_rtx
+    builder link against."""
     env = dict(base if base is not None else os.environ)
-    plugins = str(plugins_dir())
-    env["PATH"] = f"{plugins}{os.pathsep}{env.get('PATH', '')}"
+    dirs = [str(plugins_dir()), str(plugins_dir() / "vsmlrt-cuda")]
+    existing = [d for d in dirs if Path(d).exists()]
+    env["PATH"] = f"{os.pathsep.join(existing)}{os.pathsep}{env.get('PATH', '')}"
     return env

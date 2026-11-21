@@ -41,7 +41,7 @@ def handle(cmd: str, payload: dict) -> object:
             onnx_path=onnx,
             model_id=payload["modelId"],
             fp16=bool(payload.get("fp16", True)),
-            max_shape=payload.get("maxShape", "1920x1080"),
+            max_shape=payload.get("maxShape", "1080x1920"),
         )
         return {"engine": str(out)}
     if cmd == "engine.list":

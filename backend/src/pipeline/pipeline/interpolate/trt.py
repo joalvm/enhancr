@@ -1,8 +1,11 @@
-"""Frame interpolation script template — adapted from enhancr `rife_trt.py`:
-RIFE-style timepoint/scale constant inputs, optional scene detection via
-misc.SCDetect, fp32 for ONNX runtimes and fp16 for TensorRT engines. The RIFE
-input graph is constant across backends — only the plugin namespace and model
-path change. ONNX runtimes take no scale/stream knobs; TensorRT engines do."""
+"""Frame interpolation script template — follows the official vsmlrt.RIFEMerge
+convention for single-input RIFE models (the `rife_v4.x.onnx` family takes one
+11-channel tensor): RGB frame pair, GRAY timepoint mask, plus the meshgrid and
+multiplier maps from get_rife_input(). The plugin concatenates the seven clips
+along the channel axis, so order and formats must match the wrapper exactly.
+RIFE v4.7+ models need dimensions divisible by 32 — the script pads and crops.
+Optional scene detection via misc.SCDetect feeds the wrapper's FrameEval
+handler so scene cuts are passed through instead of interpolated."""
 
 from __future__ import annotations
 
@@ -45,6 +48,14 @@ multi = int(cfg.get("multiplier", 2))
 
 clip = vs.core.resize.Bicubic(clip, format=rgb_format, matrix_in_s="709")
 
+# RIFE v4.7+ works on dimensions divisible by 32 — pad, infer, crop back.
+pad_h = (32 - clip.height % 32) % 32
+pad_w = (32 - clip.width % 32) % 32
+if pad_h:
+    clip = clip.std.AddBorders(bottom=pad_h)
+if pad_w:
+    clip = clip.std.AddBorders(right=pad_w)
+
 initial = core.std.Interleave([clip] * (multi - 1))
 terminal = clip.std.DuplicateFrames(frames=clip.num_frames - 1).std.Trim(first=1)
 terminal = core.std.Interleave([terminal] * (multi - 1))
@@ -52,19 +63,44 @@ timepoint = core.std.Interleave([
     clip.std.BlankClip(format=gray_format, color=i / multi, length=1)
     for i in range(1, multi)
 ]).std.Loop(clip.num_frames)
-scale = core.std.Interleave([
-    clip.std.BlankClip(format=gray_format, color=1.0, length=1)
-    for i in range(1, multi)
-]).std.Loop(clip.num_frames)
+
+# vsmlrt.get_rife_input(): normalized meshgrid maps and their multipliers.
+empty = clip.std.BlankClip(format=gray_format, length=1)
+
+def meshgrid(frame, horizontal):
+    fout = frame.copy()
+    plane = fout[0] if vs.__api_version__.api_major == 4 else fout.get_write_array(0)
+    height, width = plane.shape
+    for i in range(height):
+        for j in range(width):
+            plane[i, j] = 2 * j / (width - 1) - 1 if horizontal else 2 * i / (height - 1) - 1
+    return fout
+
+horizontal = core.std.ModifyFrame(
+    empty, empty, lambda n, f: meshgrid(f, True)).std.Loop(clip.num_frames)
+vertical = core.std.ModifyFrame(
+    empty, empty, lambda n, f: meshgrid(f, False)).std.Loop(clip.num_frames)
+multiplier_h = clip.std.BlankClip(format=gray_format, color=2 / (clip.width - 1))
+multiplier_w = clip.std.BlankClip(format=gray_format, color=2 / (clip.height - 1))
 
 infer = getattr(core, cfg["namespace"]).Model
-inputs = [initial, terminal, timepoint, scale]
+inputs = [initial, terminal, timepoint, horizontal, vertical, multiplier_h, multiplier_w]
 if cfg["namespace"].startswith("trt"):
     output = infer(inputs, engine_path=cfg["model"], num_streams=threading())
 else:
     output = infer(inputs, network_path=cfg["model"])
 
+if cfg.get("sceneDetection"):
+    def scene_handler(n: int, f: vs.VideoFrame) -> vs.VideoNode:
+        if f.props.get("_SceneChangeNext"):
+            return initial
+        return output
+    output = core.std.FrameEval(output, scene_handler, initial)
+
 out = core.std.Interleave([clip, output])
+
+if pad_h or pad_w:
+    out = out.std.Crop(bottom=pad_h, right=pad_w)
 
 if out.height % 2 != 0:
     out = core.std.AddBorders(out, bottom=1)
@@ -83,7 +119,7 @@ def write_script(tmp_dir: Path, config: dict) -> Path:
     config_path = tmp_dir / "vfi-config.json"
     config_path.write_text(json.dumps(config), encoding="utf-8")
     script_path = tmp_dir / "interpolate.py"
-    script_path.write_text(TEMPLATE.format(config_path=config_path), encoding="utf-8")
+    script_path.write_text(TEMPLATE.replace("{config_path}", str(config_path)), encoding="utf-8")
     return script_path
 
 
