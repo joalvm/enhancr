@@ -57,11 +57,19 @@ def build_engine(
     discovered = runtime.trtexec_path()
     binary = str(trtexec or discovered or "trtexec")
 
-    cmd: list[str] = [binary, f"--onnx={onnx_path}", f"--saveEngine={out}", _TACTICS]
-    if fp16:
-        cmd.append("--fp16")
-    cmd.append(f"--minShapes=input:1x3x8x8 --optShapes=input:1x3x{opt_shape} "
-               f"--maxShapes=input:1x3x{max_shape}")
+    cmd: list[str] = [binary, f"--onnx={onnx_path}", f"--saveEngine={out}"]
+    is_rtx = "tensorrt_rtx" in Path(binary).name.lower()
+    if not is_rtx:
+        cmd.append(_TACTICS)  # plain trtexec: cuDNN tactics on; TRT-RTX has no cuDNN
+        if fp16:
+            cmd.append("--fp16")
+    # TRT-RTX picks precision internally — no fp16/tactics flags exist there.
+    cmd.append(f"--minShapes=input:1x3x8x8")
+    cmd.append(f"--optShapes=input:1x3x{opt_shape}")
+    cmd.append(f"--maxShapes=input:1x3x{max_shape}")
 
-    subprocess.run(cmd, check=True, capture_output=True, env=runtime.engine_env())
+    result = subprocess.run(cmd, capture_output=True, text=True, env=runtime.engine_env())
+    if result.returncode != 0:
+        tail = "\n".join(result.stderr.strip().splitlines()[-5:])
+        raise RuntimeError(f"trtexec failed ({result.returncode}): {tail}")
     return out

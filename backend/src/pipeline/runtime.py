@@ -42,7 +42,10 @@ def ffprobe_path() -> Path:
 
 
 def trtexec_path() -> Path | None:
-    for name in ("trtexec.exe", "trtexec"):
+    """Engine builder binary. tensorrt_rtx matches the TRT-RTX 1.7 inference
+    runtime the v16.4 plugins link — plain trtexec builds engines the new
+    runtime rejects as malformed."""
+    for name in ("tensorrt_rtx.exe", "trtexec.exe"):
         candidate = bin_dir() / name
         if candidate.exists():
             return candidate

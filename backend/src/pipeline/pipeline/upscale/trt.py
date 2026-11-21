@@ -43,9 +43,8 @@ clip = core.resize.Spline64(
 infer = getattr(core, cfg["namespace"]).Model
 call = {"tilesize": [int(cfg["tileHeight"]), int(cfg["tileWidth"])]} \\
     if cfg.get("tiling") else {}
-if cfg["namespace"] == "trt":
+if cfg["namespace"].startswith("trt"):
     call["engine_path"] = cfg["model"]
-    call["scale"] = float(cfg.get("scale", 4))
     call["num_streams"] = min(int(cfg.get("streams", 4)), cpu_count())
 else:
     call["network_path"] = cfg["model"]

@@ -24,10 +24,10 @@ _CANCELLED: set[str] = set()
 _cancel_lock = threading.Lock()
 
 # Step backend (contracts enum) → vs-mlrt plugin namespace + DLL name.
-# v16.4 plugin namespaces: DirectML registers as `ov`, ORT as `ort`.
+# v16.4 plugin namespaces: TRT-RTX is `trt_rtx`, OpenVINO `ov`, ORT `ort`.
 _BACKENDS: dict[str, tuple[str, str]] = {
-    "tensorrt": ("trt", "vstrt_rtx.dll"),
-    "tensorrt-rtx": ("trt", "vstrt_rtx.dll"),
+    "tensorrt": ("trt_rtx", "vstrt_rtx.dll"),
+    "tensorrt-rtx": ("trt_rtx", "vstrt_rtx.dll"),
     "directml": ("ov", "vsov.dll"),
     "ort": ("ort", "vsort.dll"),
     "ncnn": ("ncnn", "vsncnn.dll"),
@@ -117,9 +117,11 @@ def _resolve_model(model_id: str, backend: str | None) -> tuple[str, Path, bool]
     from ..models.catalog import model_file
     from ..pipeline.engines.builder import engine_path
 
-    cached = engine_path(model_id, fp16=True, max_shape="1920x1080")
+    cached = engine_path(model_id, fp16=True, max_shape="1080x1920")
     if cached.exists():
-        return "tensorrt", cached, True
+        # TRT-RTX engines carry the model's own fp32 IO — the runtime chooses
+        # internal precision, so the script feeds RGBS regardless of the name.
+        return "tensorrt", cached, False
 
     onnx = model_file(model_id)
     if not onnx.exists():

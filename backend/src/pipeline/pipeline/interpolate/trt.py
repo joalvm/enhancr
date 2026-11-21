@@ -59,9 +59,8 @@ scale = core.std.Interleave([
 
 infer = getattr(core, cfg["namespace"]).Model
 inputs = [initial, terminal, timepoint, scale]
-if cfg["namespace"] == "trt":
-    output = infer(inputs, engine_path=cfg["model"], scale=1.0,
-                   num_streams=threading())
+if cfg["namespace"].startswith("trt"):
+    output = infer(inputs, engine_path=cfg["model"], num_streams=threading())
 else:
     output = infer(inputs, network_path=cfg["model"])
 
