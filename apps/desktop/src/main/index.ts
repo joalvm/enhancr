@@ -1,10 +1,11 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, net, powerSaveBlocker, protocol } from 'electron';
 import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
-import { SettingsStore } from './services/settings';
+import { defaultOutputDir, SettingsStore } from './services/settings';
 
 // Prefer the discrete GPU on hybrid laptops — inference/encode pipeline needs it.
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -103,6 +104,15 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // remove default menu — nothing the shell needs
 
   settings = new SettingsStore(app.getPath('userData'));
+
+  // The output folder always exists before the first job — created on startup
+  // and persisted into settings so the renderer sees a concrete path.
+  const outputDir = settings.get().paths.outputDir ?? defaultOutputDir(app.getPath('documents'));
+  fs.mkdirSync(outputDir, { recursive: true });
+  if (settings.get().paths.outputDir == null) {
+    settings.set({ ...settings.get(), paths: { ...settings.get().paths, outputDir } });
+  }
+
   pipeline = new PipelineClient({
     pythonEnv: settings.get().paths.pythonEnv ?? null,
     backendModule: 'pipeline',
@@ -122,6 +132,9 @@ app.whenReady().then(() => {
         powerSaveBlocker.stop(blockerId);
         blockerId = null;
       }
+    },
+    onRemoved(id) {
+      send({ type: 'job:removed', id });
     },
     onLog(id, line) {
       send({ type: 'job:log', id, line });

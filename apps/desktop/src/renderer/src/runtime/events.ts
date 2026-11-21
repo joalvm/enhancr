@@ -9,6 +9,9 @@ export function installEventPump(): () => void {
       case 'job:updated':
         useJobs.getState().applyEvent(event.state);
         break;
+      case 'job:removed':
+        useJobs.getState().dropJob(event.id);
+        break;
       case 'pipeline:status':
         useConnection.getState().setConnected(event.connected);
         break;

@@ -11,6 +11,7 @@ import type { PipelineClient } from './pipeline';
 
 type JobStoreEvents = {
   onUpdate: (state: JobState) => void;
+  onRemoved: (id: string) => void;
   onLog: (id: string, line: string) => void;
   onPipelineStatus: (connected: boolean) => void;
 };
@@ -132,6 +133,8 @@ export class JobStore {
     this.cancel(id);
     this.jobs.delete(id);
     this.persist();
+    // Deletion is not a patch — the renderer must drop the card, not upsert it.
+    this.options.onRemoved(id);
   }
 
   retry(id: string): JobState | undefined {

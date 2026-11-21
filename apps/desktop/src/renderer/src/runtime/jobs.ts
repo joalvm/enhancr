@@ -7,6 +7,7 @@ type JobsStore = {
   loaded: boolean;
   load: () => Promise<void>;
   applyEvent: (raw: unknown) => void;
+  dropJob: (id: string) => void;
 };
 
 export const useJobs = create<JobsStore>((set) => ({
@@ -23,5 +24,8 @@ export const useJobs = create<JobsStore>((set) => ({
     set((prev) => ({
       jobs: [parsed.data, ...prev.jobs.filter((j) => j.spec.id !== parsed.data.spec.id)],
     }));
+  },
+  dropJob: (id) => {
+    set((prev) => ({ jobs: prev.jobs.filter((j) => j.spec.id !== id) }));
   },
 }));

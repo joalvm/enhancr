@@ -38,6 +38,7 @@ export type IpcResult = z.infer<typeof ipcResultSchema>;
 
 export const ipcEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job:updated'), state: z.custom<JobState>() }),
+  z.object({ type: z.literal('job:removed'), id: z.string() }),
   z.object({ type: z.literal('job:log'), id: z.string(), line: z.string() }),
   z.object({ type: z.literal('pipeline:status'), connected: z.boolean() }),
 ]);
