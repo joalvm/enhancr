@@ -101,14 +101,23 @@ def _dim(buf: bytes, start: int, end: int):
 
 def inputs(onnx_path: Path) -> list[InputInfo]:
     """Declared graph inputs of an ONNX model, in graph order."""
+    return _value_infos(onnx_path, 11)  # GraphProto.input
+
+
+def outputs(onnx_path: Path) -> list[InputInfo]:
+    """Declared graph outputs of an ONNX model, in graph order."""
+    return _value_infos(onnx_path, 12)  # GraphProto.output
+
+
+def _value_infos(onnx_path: Path, field: int) -> list[InputInfo]:
     buf = Path(onnx_path).read_bytes()
     graph = _submessage(buf, 0, len(buf), 7)  # ModelProto.graph
     if graph is None:
         raise ValueError(f"not an ONNX model — no graph field: {onnx_path}")
 
     result: list[InputInfo] = []
-    for field, wire, s, e in _walk(buf, graph[0], graph[1]):
-        if field != 11 or wire != 2:  # GraphProto.input (ValueInfoProto)
+    for gfield, wire, s, e in _walk(buf, graph[0], graph[1]):
+        if gfield != field or wire != 2:  # ValueInfoProto
             continue
         name = _string(buf, s, e, 1) or "?"
         elem_type = ELEM_FLOAT32

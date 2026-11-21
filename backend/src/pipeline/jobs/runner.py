@@ -77,20 +77,17 @@ def run(spec: dict, emit) -> None:
 
 def _script_for(spec: dict, step: dict) -> Path:
     tmp = temp_dir() / spec["id"]
-    backend, model, fp16 = _resolve_model(step["model"], step.get("backend"))
-    namespace, plugin_dll = _BACKENDS[backend]
     cfg: dict = {
         "file": spec["inputPath"],
-        "model": str(model),
-        "namespace": namespace,
-        "plugin": str(runtime.plugin_path(plugin_dll)),
         "lsmas": str(runtime.plugin_path("LSMASHSource.dll")),
-        "fp16": fp16,
         "streams": step.get("numStreams", 4),
     }
     if step["kind"] == "upscale":
         from ..models.catalog import native_scale
 
+        backend, model, fp16 = _resolve_model(step["model"], step.get("backend"))
+        namespace, plugin_dll = _BACKENDS[backend]
+        cfg.update(model=str(model), namespace=namespace, plugin=str(runtime.plugin_path(plugin_dll)), fp16=fp16)
         cfg["scale"] = native_scale(step["model"])
         cfg["tiling"] = bool(step.get("tiling", False))
         cfg["tileHeight"] = 1024
@@ -98,6 +95,9 @@ def _script_for(spec: dict, step: dict) -> Path:
         return write_upscale_script(tmp, cfg)
 
     if step["kind"] == "interpolate":
+        backend, model, fp16 = _resolve_model(step["model"], step.get("backend"))
+        namespace, plugin_dll = _BACKENDS[backend]
+        cfg.update(model=str(model), namespace=namespace, plugin=str(runtime.plugin_path(plugin_dll)), fp16=fp16)
         misc = runtime.plugin_path("misc.dll").exists()
         cfg["sceneDetection"] = bool(step.get("sceneDetection", True)) and misc
         cfg["misc"] = str(runtime.plugin_path("misc.dll"))
@@ -121,6 +121,19 @@ _RESTORE_PLUGINS = {
 }
 _RESTORE_MODES = ("deband", "temporal", "denoiseML", "spatial", "sharpen", "grain")
 
+_FIDELITY_TAGS = {0.2: "w02", 0.5: "w05", 0.7: "w07"}
+
+
+def _face_engine(model_id: str, onnx_name: str, fp16: bool, shape: str) -> Path:
+    """Face engines run through the same TensorRT cache as every other step —
+    compile on first use, reuse after."""
+    from ..pipeline.engines.builder import build_engine, engine_path
+
+    cached = engine_path(model_id, fp16, shape)
+    if cached.exists():
+        return cached
+    return build_engine(runtime.models_dir() / "faces" / onnx_name, model_id, fp16, shape)
+
 
 def _restore_script(tmp: Path, spec: dict, step: dict) -> Path:
     """Compose the restore config: every enabled mode checked up front, ML
@@ -130,6 +143,8 @@ def _restore_script(tmp: Path, spec: dict, step: dict) -> Path:
         for mode, dll in _RESTORE_PLUGINS.items()
         if step.get(mode, {}).get("enabled") and not runtime.plugin_path(dll).exists()
     ]
+    if step.get("faces", {}).get("enabled") and not runtime.plugin_path("vstrt_rtx.dll").exists():
+        missing.append("vstrt_rtx.dll")
     if missing:
         raise FileNotFoundError(
             f"restore needs {missing} — install them into the runtime plugins directory")
@@ -150,8 +165,25 @@ def _restore_script(tmp: Path, spec: dict, step: dict) -> Path:
             "streams": step.get("numStreams", 4),
         }
 
+    # faces: fixed YuNet detector + one CodeFormer engine per fidelity preset
+    faces: dict = {"enabled": False}
+    fstep = step.get("faces", {})
+    if fstep.get("enabled"):
+        fidelity = float(fstep.get("fidelity", 0.5))
+        tag = _FIDELITY_TAGS[min(_FIDELITY_TAGS, key=lambda c: abs(c - fidelity))]
+        namespace, plugin_dll = _BACKENDS["tensorrt-rtx"]
+        faces = {
+            "enabled": True,
+            "detEngine": str(_face_engine("yunet-merged", "yunet-merged.onnx", True, "640x640")),
+            "faceEngine": str(_face_engine(f"codeformer-{tag}", f"codeformer-{tag}-1out.onnx", True, "512x512")),
+            "plugin": str(runtime.plugin_path(plugin_dll)),
+            "namespace": namespace,
+            "maxFaces": int(fstep.get("maxFaces", 4)),
+            "streams": step.get("numStreams", 4),
+        }
+
     enabled = [mode for mode in _RESTORE_MODES if step.get(mode, {}).get("enabled")]
-    if not enabled:
+    if not enabled and not faces["enabled"]:
         raise ValueError("restore step has no enabled modes — nothing to do")
 
     cfg: dict = {
@@ -171,6 +203,7 @@ def _restore_script(tmp: Path, spec: dict, step: dict) -> Path:
         "spatial": step.get("spatial", {"enabled": False}),
         "sharpen": step.get("sharpen", {"enabled": False}),
         "grain": step.get("grain", {"enabled": False}),
+        "faces": faces,
     }
     return write_restore_script(tmp, cfg)
 

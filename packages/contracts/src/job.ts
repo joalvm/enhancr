@@ -84,6 +84,18 @@ const grainModeSchema = z.object({
   seed: z.number().int().min(0).default(1),
 });
 
+const facesModeSchema = z.object({
+  /** YuNet detect + CodeFormer restore, pasted back with a feathered mask. */
+  enabled: z.boolean().default(false),
+  /**
+   * CodeFormer fidelity 0-1: 0 leans restoration (aggressive hallucination),
+   * 1 leans identity preservation. Snaps to the compiled preset nearest.
+   */
+  fidelity: z.number().min(0).max(1).default(0.5),
+  /** Fixed engine slots per frame — faces beyond this stay untouched. */
+  maxFaces: z.number().int().min(1).max(8).default(4),
+});
+
 export const restoreStepSchema = z.object({
   kind: z.literal('restore'),
   /** ML denoiser model id (open catalog) — needed only when denoiseML is on. */
@@ -96,6 +108,7 @@ export const restoreStepSchema = z.object({
   spatial: spatialModeSchema.default({ enabled: false }),
   sharpen: sharpenModeSchema.default({ enabled: false }),
   grain: grainModeSchema.default({ enabled: false }),
+  faces: facesModeSchema.default({ enabled: false }),
 });
 
 export const jobStepSchema = z.discriminatedUnion('kind', [

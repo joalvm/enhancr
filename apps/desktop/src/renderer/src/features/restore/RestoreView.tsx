@@ -32,7 +32,7 @@ const blockOptions = [
   { value: '32', label: '32 px' },
 ];
 
-type ModeName = 'deband' | 'temporal' | 'denoiseML' | 'spatial' | 'sharpen' | 'grain';
+type ModeName = 'deband' | 'temporal' | 'denoiseML' | 'spatial' | 'sharpen' | 'grain' | 'faces';
 
 /**
  * Each restore mode is a section: enable switch, then its own tuned
@@ -52,6 +52,7 @@ export function RestoreView() {
     spatial: { enabled: false, sigma: 2, blockSize: 16 },
     sharpen: { enabled: false, strength: 0.4 },
     grain: { enabled: false, strength: 4, seed: 1 },
+    faces: { enabled: false, fidelity: 0.5, maxFaces: 4 },
   });
 
   const patch = <N extends ModeName>(name: N, values: Partial<RestoreStep[N]>) => {
@@ -74,7 +75,7 @@ export function RestoreView() {
         <h1 className="text-lg font-[590] tracking-tight text-primary">Restore</h1>
         <p className="mt-0.5 text-xs text-muted">
           Real restoration, not filters: each mode tunes and runs in a fixed chain — deband →
-          temporal → ML denoise → spatial → sharpen → grain.
+          temporal → ML denoise → spatial → sharpen → grain → faces.
         </p>
       </header>
 
@@ -309,6 +310,44 @@ export function RestoreView() {
                 min={0}
                 max={999999}
                 onChange={(v) => patch('grain', { seed: v })}
+              />
+            </Field>
+          </>
+        )}
+      </Section>
+
+      <Section
+        title="Faces"
+        description="Detects every face (YuNet) and restores each with CodeFormer, pasted back with a feathered elliptical mask. Real face restoration — texture, eyes, teeth."
+      >
+        <Field label="Enabled">
+          <Switch
+            checked={cfg.faces.enabled}
+            onChange={(v) => patch('faces', { enabled: v })}
+            label="Enable face restoration"
+          />
+        </Field>
+        {cfg.faces.enabled && (
+          <>
+            <Field
+              label="Fidelity"
+              hint="0-1: lower restores harder (may invent detail), higher preserves identity"
+            >
+              <NumberInput
+                ariaLabel="Face fidelity"
+                value={cfg.faces.fidelity}
+                min={0}
+                max={1}
+                onChange={(v) => patch('faces', { fidelity: v })}
+              />
+            </Field>
+            <Field label="Max faces" hint="Fixed GPU slots — faces beyond this stay untouched">
+              <NumberInput
+                ariaLabel="Max faces per frame"
+                value={cfg.faces.maxFaces}
+                min={1}
+                max={8}
+                onChange={(v) => patch('faces', { maxFaces: v })}
               />
             </Field>
           </>

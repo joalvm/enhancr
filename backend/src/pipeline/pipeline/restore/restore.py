@@ -8,6 +8,8 @@ composes independent, individually tuned modes:
 5. sharpen   — AMD CAS via akarin.Expr (contrast-adaptive, cross+diagonal soft
                min/max, negative peak weights — no unsharp halos)
 6. grain     — AddGrain film grain re-introduction (8-bit-style strength)
+7. faces     — YuNet detect → per-face CodeFormer restore → elliptical feathered
+               paste (per-frame FrameEval, fixed engine instances per slot)
 
 Each mode converts to the format its filter wants and hands back RGBS; the
 script always ends in YUV420P8 for the encoder. Disabled modes cost nothing
@@ -37,10 +39,9 @@ import json
 import sys
 from multiprocessing import cpu_count
 
+import numpy as np
 import vapoursynth as vs
 from vapoursynth import core
-
-core.num_threads = max(1, cpu_count() // 2)
 
 with open(r"{config_path}", encoding="utf-8") as config_file:
     cfg = json.load(config_file)
@@ -119,6 +120,147 @@ if cfg["grain"]["enabled"]:
     g = cfg["grain"]
     var = (float(g["strength"]) / 255.0) ** 2
     work = core.grain.Add(work, var=var, seed=int(g["seed"]))
+
+if cfg["faces"]["enabled"]:
+    fc = cfg["faces"]
+    core.std.LoadPlugin(path=fc["plugin"])
+    infer = getattr(core, fc["namespace"]).Model
+    # `base` must stay distinct from `work`: the callbacks below are closures
+    # over it, so reassigning `work` here would make them fetch frames from
+    # the very clip they are building — infinite recursion.
+    base = to_rgb(work)  # the per-face paste composes on RGB planes
+    W, H = base.width, base.height
+
+    # detection: letterbox to 640, BGR 0-255 (OpenCV YuNet convention)
+    fscale = min(640.0 / W, 640.0 / H)
+    dw, dh = max(1, round(W * fscale)), max(1, round(H * fscale))
+    det_in = src.resize.Bicubic(format=vs.RGBS, matrix_in_s="709", width=dw, height=dh)
+    if dw < 640 or dh < 640:
+        det_in = det_in.std.AddBorders(right=640 - dw, bottom=640 - dh)
+    det_in = core.std.Expr([det_in], "x 255 *")
+    det_in = core.std.ShufflePlanes([det_in, det_in, det_in], [2, 1, 0], vs.RGB)
+    det = infer([det_in], engine_path=fc["detEngine"], num_streams=1)
+
+    THR_SCORE = 0.6
+    THR_NMS = 0.3
+    EXPAND = 1.6
+    FACE = 512
+    MAX_FACES = max(1, min(int(fc["maxFaces"]), 8))
+    OFF_CLS, OFF_OBJ, OFF_BBOX, OFF_KPS = 0, 8400, 16800, 50400
+    STRIDES = (8, 16, 32)
+    GRID_OFF = (0, 6400, 8000)
+    BBOX_OFF = (0, 25600, 32000)
+    KPS_OFF = (0, 64000, 80000)
+
+    def decode_faces(buf):
+        faces = []
+        for i, st in enumerate(STRIDES):
+            g = 640 // st
+            n = g * g
+            cls = np.clip(buf[OFF_CLS + GRID_OFF[i] : OFF_CLS + GRID_OFF[i] + n], 0.0, 1.0)
+            obj = np.clip(buf[OFF_OBJ + GRID_OFF[i] : OFF_OBJ + GRID_OFF[i] + n], 0.0, 1.0)
+            score = np.sqrt(cls * obj)
+            keep = np.where(score > THR_SCORE)[0]
+            if not keep.size:
+                continue
+            b = buf[OFF_BBOX + BBOX_OFF[i] : OFF_BBOX + BBOX_OFF[i] + 4 * n].reshape(n, 4)
+            rr, cc = np.divmod(np.arange(n), g)
+            cx = (cc + b[:, 0]) * st
+            cy = (rr + b[:, 1]) * st
+            w = np.exp(b[:, 2]) * st
+            h = np.exp(b[:, 3]) * st
+            for idx in keep:
+                faces.append((cx[idx] - w[idx] / 2, cy[idx] - h[idx] / 2, w[idx], h[idx], float(score[idx])))
+        faces.sort(key=lambda f: -f[4])
+        kept = []
+        for f in faces:
+            x1, y1, w1, h1 = f[:4]
+            ok = True
+            for k in kept:
+                x2, y2, w2, h2 = k[:4]
+                ix = max(0.0, min(x1 + w1, x2 + w2) - max(x1, x2))
+                iy = max(0.0, min(y1 + h1, y2 + h2) - max(y1, y2))
+                inter = ix * iy
+                if inter / (w1 * h1 + w2 * h2 - inter + 1e-9) > THR_NMS:
+                    ok = False
+                    break
+            if ok:
+                kept.append(f)
+        return kept
+
+    def detect_cb(n, f):
+        fo = f.copy()
+        faces = decode_faces(np.asarray(f[0]).reshape(-1))
+        if faces:
+            fo.props["_faces"] = np.ascontiguousarray(np.array(faces, dtype=np.float64).reshape(-1))
+        return fo
+
+    det_frames = core.std.ModifyFrame(det, det, detect_cb)
+
+    proto = core.std.BlankClip(width=FACE, height=FACE, format=vs.RGBS, length=base.num_frames)
+
+    def make_face_clip(slot):
+        def cb(n, f):
+            faces = f.props.get("_faces")
+            faces = np.asarray(faces).reshape(-1, 5) if faces is not None else np.zeros((0, 5))
+            if slot < len(faces):
+                fx, fy, fw, fh, _sc = faces[slot]
+                bx, by, bw, bh = fx / fscale, fy / fscale, fw / fscale, fh / fscale
+                side = int(min(max(bw, bh) * EXPAND, W, H))
+                cx, cy = bx + bw / 2, by + bh / 2
+                x0 = max(0, min(int(cx - side / 2), W - side))
+                y0 = max(0, min(int(cy - side / 2), H - side))
+            else:
+                side, x0, y0 = FACE, 0, 0  # dummy slot: compose ignores it
+            sq = base.std.Trim(n, n).std.CropAbs(left=x0, top=y0, width=side, height=side)
+            sq = sq.resize.Bicubic(format=vs.RGBS, width=FACE, height=FACE)
+            return core.std.Expr([sq], "x 2 * 1 -")  # 0-1 -> -1..1 (CodeFormer)
+        return core.std.FrameEval(proto, cb, [det_frames])
+
+    patches = []
+    for slot in range(MAX_FACES):
+        out = infer([make_face_clip(slot)], engine_path=fc["faceEngine"], num_streams=1)
+        patches.append(core.std.Expr([out], "x 1 + 2 / 0 max 1 min"))  # -1..1 -> 0-1
+    strip = core.std.StackHorizontal(patches)
+
+    def bilinear(patch, side):
+        ys = np.linspace(0.0, FACE - 1, side)
+        xs = np.linspace(0.0, FACE - 1, side)
+        y0i = np.floor(ys).astype(np.int64)
+        x0i = np.floor(xs).astype(np.int64)
+        y1i = np.minimum(y0i + 1, FACE - 1)
+        x1i = np.minimum(x0i + 1, FACE - 1)
+        wy = (ys - y0i).astype(np.float32)
+        wx = (xs - x0i).astype(np.float32)
+        p00 = patch[np.ix_(y0i, x0i)]; p01 = patch[np.ix_(y0i, x1i)]
+        p10 = patch[np.ix_(y1i, x0i)]; p11 = patch[np.ix_(y1i, x1i)]
+        return (p00 * (1 - wy)[:, None] * (1 - wx)[None, :] + p01 * (1 - wy)[:, None] * wx[None, :]
+                + p10 * wy[:, None] * (1 - wx)[None, :] + p11 * wy[:, None] * wx[None, :])
+
+    def compose_cb(n, f):
+        fo = base.get_frame(n).copy()
+        fdet = det_frames.get_frame(n)
+        faces = fdet.props.get("_faces")
+        faces = np.asarray(faces).reshape(-1, 5) if faces is not None else np.zeros((0, 5))
+        planes = [np.asarray(f[p]) for p in range(3)]
+        for slot, (fx, fy, fw, fh, _sc) in enumerate(faces[:MAX_FACES]):
+            bx, by, bw, bh = fx / fscale, fy / fscale, fw / fscale, fh / fscale
+            side = int(min(max(bw, bh) * EXPAND, W, H))
+            cx, cy = bx + bw / 2, by + bh / 2
+            x0 = max(0, min(int(cx - side / 2), W - side))
+            y0 = max(0, min(int(cy - side / 2), H - side))
+            yy, xx = np.mgrid[0:side, 0:side]
+            ddx = (xx - side / 2) / (side * 0.44)
+            ddy = (yy - side / 2) / (side * 0.44)
+            m = np.clip(1.0 - (np.sqrt(ddx * ddx + ddy * ddy) - 0.72) / 0.3, 0.0, 1.0).astype(np.float32)
+            for p in range(3):
+                patch = planes[p][:, slot * FACE:(slot + 1) * FACE]
+                plane = np.asarray(fo[p])
+                reg = plane[y0:y0 + side, x0:x0 + side]
+                reg[...] = reg * (1.0 - m) + bilinear(patch, side) * m
+        return fo
+
+    work = core.std.ModifyFrame(base, strip, compose_cb)
 
 work = work.resize.Bicubic(format=vs.YUV420P8, matrix_s="709")
 
