@@ -216,10 +216,15 @@ def _resolve_model(model_id: str, backend: str | None) -> tuple[str, Path, bool]
     runs through DirectML, just slower. Returns (backend, model path, fp16).
     """
     from ..models.catalog import model_file
-    from ..pipeline.engines.builder import engine_path
+    from ..pipeline.engines.builder import resolve_engine
 
-    cached = engine_path(model_id, fp16=True, max_shape="1080x1920")
-    if cached.exists():
+    # Generous square ceiling: a user's video can be any aspect ratio or
+    # size — portrait swaps H and W (a landscape-only profile rejects it:
+    # "no valid optimization profile found"). Engines build at the biggest
+    # ceiling whose build context fits VRAM (see CEILING_LADDER); tactics
+    # tune to the 1080p-class opt and runtime VRAM scales with the frame.
+    cached = resolve_engine(model_id, fp16=True)
+    if cached is not None:
         # TRT-RTX engines carry the model's own fp32 IO — the runtime chooses
         # internal precision, so the script feeds RGBS regardless of the name.
         return "tensorrt", cached, False

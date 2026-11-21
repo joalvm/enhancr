@@ -41,36 +41,76 @@ def is_cached(model_id: str, fp16: bool, max_shape: str) -> bool:
     return engine_path(model_id, fp16, max_shape).exists()
 
 
+# Ceilings a build may have landed on, largest first — the build picks the
+# biggest whose build-time context fits VRAM, so resolution walks the ladder.
+CEILING_LADDER = ("4096x4096", "3840x3840", "3456x3456", "2560x2560")
+
+
+def resolve_engine(model_id: str, fp16: bool) -> Path | None:
+    """Best cached engine for a model, largest ceiling first."""
+    for max_shape in CEILING_LADDER:
+        candidate = engine_path(model_id, fp16, max_shape)
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def build_engine_resilient(
+    onnx_path: Path,
+    model_id: str,
+    fp16: bool,
+    max_shape: str = "4096x4096",
+    opt_shape: str = "1088x1920",
+) -> Path:
+    """Build at the requested ceiling; step down the ladder when the build
+    context doesn't fit VRAM (its allocation scales with max pixels)."""
+    requested_h, requested_w = (int(part) for part in max_shape.lower().split("x"))
+    candidates = [max_shape]
+    for shape in CEILING_LADDER:
+        height, width = (int(part) for part in shape.split("x"))
+        if height * width < requested_h * requested_w and shape not in candidates:
+            candidates.append(shape)
+
+    last_error: Exception | None = None
+    for shape in candidates:
+        try:
+            return build_engine(onnx_path, model_id, fp16, shape, opt_shape)
+        except RuntimeError as error:
+            last_error = error
+            print(f"[engine.build] {model_id}: ceiling {shape} failed — trying smaller", flush=True)
+    assert last_error is not None  # candidates is never empty
+    raise last_error
+
+
 def _ceil32(value: int) -> int:
     return (value + 31) // 32 * 32
 
 
-def _floor32(value: int) -> int:
-    return max(32, value // 32 * 32)
-
-
-def _dim_profile(dim, spatial: tuple[int, int] | None) -> tuple[int, int, int]:
+def _dim_profile(dim, spatial: tuple[int, int, int] | None) -> tuple[int, int, int]:
     """(min, opt, max) for one declared dimension.
 
-    Static dims are pinned as declared. Dynamic spatial dims scale with the
-    profile ceiling; other dynamics (batch, channels) collapse to 1 — the
-    script feeds single frames with the model's own channel count."""
+    Static dims are pinned as declared. Dynamic spatial dims use the given
+    (min, opt, max) triple; other dynamics (batch, channels) collapse to 1 —
+    the script feeds single frames with the model's own channel count."""
     if isinstance(dim, int):
         return dim, dim, dim
     if spatial is not None:
-        ceiling, half = spatial
-        return 32, half, ceiling
+        return spatial
     return 1, 1, 1
 
 
-def _shape_flags(model_inputs: list[InputInfo], max_shape: str) -> list[str]:
+def _shape_flags(model_inputs: list[InputInfo], max_shape: str, opt_shape: str) -> list[str]:
     """Per-input --minShapes/--optShapes/--maxShapes from the declared graph.
 
-    `max_shape` is the HxW ceiling the engine must serve (video dimensions;
-    spatial values get padded up to the 32 grid by the script when needed)."""
+    `max_shape` is the HxW ceiling the engine must serve — generous, because
+    a user's video can be any aspect ratio or size (portrait swaps H and W,
+    and the script pads to the 32 grid). `opt_shape` is what tactics tune to:
+    the common 1080p class, clamped inside the ceiling. Build VRAM tracks
+    the opt; runtime VRAM tracks the actual frame."""
     h, w = (int(part) for part in max_shape.lower().split("x"))
-    spatial_h = (_ceil32(h), _floor32(h // 2))
-    spatial_w = (_ceil32(w), _floor32(w // 2))
+    oh, ow = (int(part) for part in opt_shape.lower().split("x"))
+    spatial_h = (32, _ceil32(min(oh, h)), _ceil32(h))
+    spatial_w = (32, _ceil32(min(ow, w)), _ceil32(w))
     mins, opts, maxs = [], [], []
 
     for info in model_inputs:
@@ -101,13 +141,13 @@ def build_engine(
     model_id: str,
     fp16: bool,
     max_shape: str,
-    opt_shape: str | None = None,
+    opt_shape: str = "1088x1920",
     trtexec: Path | None = None,
 ) -> Path:
     """Compile an ONNX model into a cached engine. Returns the engine path.
 
-    `opt_shape` is unused legacy — the optimizer sits at half the ceiling,
-    computed from the ONNX's own dynamic dims."""
+    `max_shape` is only a bound; `opt_shape` (default: the 1080p class) is
+    what tactics tune to and what the builder allocates."""
     out = engine_path(model_id, fp16, max_shape)
     discovered = runtime.trtexec_path()
     if discovered is None:
@@ -121,7 +161,7 @@ def build_engine(
         if fp16:
             cmd.append("--fp16")
     # TRT-RTX picks precision internally — no fp16/tactics flags exist there.
-    cmd.extend(_shape_flags(onnx_inputs(onnx_path), max_shape))
+    cmd.extend(_shape_flags(onnx_inputs(onnx_path), max_shape, opt_shape))
 
     result = subprocess.run(cmd, capture_output=True, text=True, env=runtime.engine_env())
     if result.returncode != 0:

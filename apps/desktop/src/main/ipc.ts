@@ -54,12 +54,14 @@ export function registerIpc(deps: IpcDeps): void {
         }
         case 'models:buildEngine': {
           // Engine compilation is GPU-specific and slow — the backend runs
-          // trtexec and answers once the cached .engine exists. Shapes are
-          // HxW so landscape 1080p is the ceiling for the dynamic profile.
+          // trtexec and answers once the cached .engine exists. The ceiling
+          // is only a bound (4K square, any aspect ratio); tactics tune to
+          // the 1080p-class opt inside the builder, and the build steps
+          // down a ceiling ladder if the context doesn't fit VRAM.
           const data = await deps.pipeline.call('engine.build', {
             modelId: command.id,
             fp16: true,
-            maxShape: '1080x1920',
+            maxShape: '4096x4096',
           });
           return { ok: true, data };
         }

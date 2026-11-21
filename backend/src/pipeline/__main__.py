@@ -34,14 +34,14 @@ def handle(cmd: str, payload: dict) -> object:
         runner.cancel(payload["jobId"])
         return None
     if cmd == "engine.build":
-        from .pipeline.engines.builder import build_engine
+        from .pipeline.engines.builder import build_engine_resilient
 
         onnx = payload.get("onnx") or model_file(payload["modelId"])
-        out = build_engine(
+        out = build_engine_resilient(
             onnx_path=onnx,
             model_id=payload["modelId"],
             fp16=bool(payload.get("fp16", True)),
-            max_shape=payload.get("maxShape", "1080x1920"),
+            max_shape=payload.get("maxShape", "4096x4096"),
         )
         return {"engine": str(out)}
     if cmd == "engine.list":

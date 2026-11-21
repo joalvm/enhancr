@@ -20,6 +20,7 @@ import json
 import sys
 from multiprocessing import cpu_count
 
+import numpy as np
 import vapoursynth as vs
 from vapoursynth import core
 
@@ -59,17 +60,38 @@ if pad_w:
 initial = core.std.Interleave([clip] * (multi - 1))
 terminal = clip.std.DuplicateFrames(frames=clip.num_frames - 1).std.Trim(first=1)
 terminal = core.std.Interleave([terminal] * (multi - 1))
-timepoint = core.std.Interleave([
-    clip.std.BlankClip(format=gray_format, color=i / multi, length=1)
-    for i in range(1, multi)
-]).std.Loop(clip.num_frames)
+
+if cfg.get("sceneDetection"):
+    # Scene cuts live in the TIMEPOINT, not in a clip switch: RIFE at
+    # timepoint 0 returns the held source frame exactly, so a 0 across a
+    # cut replaces the garbage blend. The value is written per frame with
+    # ModifyFrame — FrameEval returning clips (shared or derived) is
+    # pathologically slow at these dimensions (~1 frame/minute), while
+    # frame-returning ModifyFrame streams fine. tp_src must be a GRAY
+    # carrier that keeps the SCDetect props; Interleave with (multi-1)
+    # copies maps output frame k to pair k//(multi-1), like `initial`.
+    tp_src = core.std.Interleave(
+        [clip.std.ShufflePlanes(planes=[0], colorfamily=vs.GRAY)] * (multi - 1))
+
+    def tp_write(n, f):
+        fout = f.copy()
+        plane = np.asarray(fout[0]) if vs.__api_version__.api_major == 4 else fout.get_write_array(0)
+        plane[...] = 0.0 if f.props.get("_SceneChangeNext") else (n % (multi - 1) + 1) / multi
+        return fout
+
+    timepoint = core.std.ModifyFrame(tp_src, tp_src, tp_write)
+else:
+    timepoint = core.std.Interleave([
+        clip.std.BlankClip(format=gray_format, color=i / multi, length=1)
+        for i in range(1, multi)
+    ]).std.Loop(clip.num_frames)
 
 # vsmlrt.get_rife_input(): normalized meshgrid maps and their multipliers.
 empty = clip.std.BlankClip(format=gray_format, length=1)
 
 def meshgrid(frame, horizontal):
     fout = frame.copy()
-    plane = fout[0] if vs.__api_version__.api_major == 4 else fout.get_write_array(0)
+    plane = np.asarray(fout[0]) if vs.__api_version__.api_major == 4 else fout.get_write_array(0)
     height, width = plane.shape
     for i in range(height):
         for j in range(width):
@@ -90,14 +112,13 @@ if cfg["namespace"].startswith("trt"):
 else:
     output = infer(inputs, network_path=cfg["model"])
 
-if cfg.get("sceneDetection"):
-    def scene_handler(n: int, f: vs.VideoFrame) -> vs.VideoNode:
-        if f.props.get("_SceneChangeNext"):
-            return initial
-        return output
-    output = core.std.FrameEval(output, scene_handler, initial)
-
-out = core.std.Interleave([clip, output])
+# Per source frame i: [clip[i], output[(multi-1)*i + k] for each k] — the
+# in-between frames in temporal order, for any multiplier. SelectEvery
+# requires cycle ≥ 2, so 2x keeps the direct two-clip interleave.
+if multi == 2:
+    out = core.std.Interleave([clip, output])
+else:
+    out = core.std.Interleave([clip] + [output.std.SelectEvery(multi - 1, k) for k in range(multi - 1)])
 
 if pad_h or pad_w:
     out = out.std.Crop(bottom=pad_h, right=pad_w)
