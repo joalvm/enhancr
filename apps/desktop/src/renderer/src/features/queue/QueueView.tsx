@@ -1,12 +1,16 @@
-import { ListVideo } from 'lucide-react';
+import { ListVideo, TriangleAlert } from 'lucide-react';
 import { useJobs } from '../../runtime/jobs';
+import { useSystem } from '../../runtime/system';
 import { JobCard } from './JobCard';
 
 export function QueueView() {
   const jobs = useJobs((s) => s.jobs);
   const loaded = useJobs((s) => s.loaded);
+  const gpu = useSystem((s) => s.info?.gpus[0]);
 
-  if (loaded && jobs.length === 0) return <EmptyQueue />;
+  const notice = gpu !== undefined && gpu.vendor !== 'nvidia' ? <GpuNotice /> : null;
+
+  if (loaded && jobs.length === 0) return <EmptyQueue notice={notice} />;
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
@@ -18,6 +22,7 @@ export function QueueView() {
             : `${String(jobs.length)} job${jobs.length === 1 ? '' : 's'}`}
         </p>
       </header>
+      {notice}
       {jobs.map((state) => (
         <JobCard key={state.spec.id} state={state} />
       ))}
@@ -25,10 +30,25 @@ export function QueueView() {
   );
 }
 
-function EmptyQueue() {
+/** Informational only — a compute-less GPU never blocks using the app. */
+function GpuNotice() {
+  return (
+    <div className="hairline flex items-start gap-2.5 rounded-lg border-warning/25 bg-warning/5 p-3 text-xs text-muted">
+      <TriangleAlert size={14} strokeWidth={1.5} className="mt-0.5 shrink-0 text-warning" />
+      <p className="leading-relaxed">
+        <span className="font-[510] text-primary">No GPU acceleration detected.</span> The GPU
+        pipeline (TensorRT engines) needs an NVIDIA card — jobs will run on slower backends until
+        one is available.
+      </p>
+    </div>
+  );
+}
+
+function EmptyQueue({ notice }: { notice: React.ReactNode }) {
   return (
     <div className="flex h-full items-center justify-center p-8">
       <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+        {notice}
         <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-hairline bg-surface">
           <ListVideo size={20} strokeWidth={1.5} className="text-faint" />
         </div>

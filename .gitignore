@@ -35,7 +35,7 @@ venv/
 .agents/skills/
 
 # runtime local: binarios, plugins, modelos, venv del backend
-runtime/
+/runtime/
 backend/.venv/
 resources/engines/
 resources/models/

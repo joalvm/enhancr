@@ -20,3 +20,9 @@ export function formatFrames(frame: number | null, total: number | null): string
   if (frame === null || total === null) return '—';
   return `${frame.toLocaleString()} / ${total.toLocaleString()}`;
 }
+
+export function formatVram(vramMb: number | null): string {
+  if (vramMb === null || vramMb <= 0) return '';
+  const gb = vramMb / 1024;
+  return ` · ${gb >= 8 ? Math.round(gb) : gb.toFixed(1)} GB`;
+}
