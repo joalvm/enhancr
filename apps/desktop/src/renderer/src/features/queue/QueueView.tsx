@@ -6,7 +6,7 @@ import { JobCard } from './JobCard';
 export function QueueView() {
   const jobs = useJobs((s) => s.jobs);
   const loaded = useJobs((s) => s.loaded);
-  const gpu = useSystem((s) => s.info?.gpus[0]);
+  const gpu = useSystem((s) => s.info?.gpus?.[0]);
 
   const notice = gpu !== undefined && gpu.vendor !== 'nvidia' ? <GpuNotice /> : null;
 

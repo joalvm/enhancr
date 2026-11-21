@@ -11,7 +11,7 @@ export function StatusBar() {
 
   // Hardware evaluation runs once at startup and never blocks: the dot turns
   // amber on a compute-less GPU, but every feature stays reachable.
-  const gpu = info?.gpus[0];
+  const gpu = info?.gpus?.[0];
   const gpuOk = gpu?.vendor === 'nvidia';
 
   return (

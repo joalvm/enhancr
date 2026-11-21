@@ -14,7 +14,7 @@ type PipelineOptions = {
 };
 
 type PendingRequest = {
-  resolve: (value: BackendResponse) => void;
+  resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
   timer: NodeJS.Timeout;
 };
@@ -150,7 +150,10 @@ export class PipelineClient {
       if (pending) {
         clearTimeout(pending.timer);
         this.pending.delete(message.id);
-        pending.resolve(message);
+        // Unwrap the envelope: callers get the backend payload directly, and
+        // backend errors reject like any other failure.
+        if (message.ok) pending.resolve(message.result);
+        else pending.reject(new Error(message.error ?? 'Backend error'));
       }
       return;
     }
