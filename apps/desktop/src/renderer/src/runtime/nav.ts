@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ViewId = 'queue' | 'interpolate' | 'upscale' | 'restore' | 'models' | 'settings';
+export type ViewId = 'job' | 'queue' | 'models' | 'settings';
 
 type NavStore = {
   view: ViewId;
@@ -8,6 +8,6 @@ type NavStore = {
 };
 
 export const useNav = create<NavStore>((set) => ({
-  view: 'queue',
+  view: 'job',
   setView: (view) => set({ view }),
 }));

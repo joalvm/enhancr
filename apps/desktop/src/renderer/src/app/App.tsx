@@ -2,12 +2,10 @@ import { type JSX, useEffect } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { StatusBar } from '../components/StatusBar';
 import { TitleBar } from '../components/TitleBar';
-import { InterpolateView } from '../features/interpolate';
+import { BuilderView } from '../features/builder';
 import { ModelsView } from '../features/models';
 import { QueueView } from '../features/queue';
-import { RestoreView } from '../features/restore';
 import { SettingsView } from '../features/settings';
-import { UpscaleView } from '../features/upscale';
 import { installEventPump } from '../runtime/events';
 import { useJobs } from '../runtime/jobs';
 import { useNav, type ViewId } from '../runtime/nav';
@@ -16,10 +14,8 @@ import { useSystem } from '../runtime/system';
 
 // One component per case, chosen from a typed table — no cascading branches.
 const views: Record<ViewId, () => JSX.Element> = {
+  job: BuilderView,
   queue: QueueView,
-  interpolate: InterpolateView,
-  upscale: UpscaleView,
-  restore: RestoreView,
   models: ModelsView,
   settings: SettingsView,
 };

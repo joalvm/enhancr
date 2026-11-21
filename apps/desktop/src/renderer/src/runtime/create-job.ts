@@ -11,11 +11,15 @@ const defaultOutput: JobSpec['output'] = {
 };
 
 /** One input video + the configured steps = one job in the queue. */
-export async function createJob(inputPath: string, steps: JobStep[]): Promise<JobState> {
+export async function createJob(
+  inputPath: string,
+  steps: JobStep[],
+  output: JobSpec['output'] = defaultOutput,
+): Promise<JobState> {
   const spec: JobSpec = {
     id: crypto.randomUUID(),
     inputPath,
-    output: defaultOutput,
+    output,
     steps,
     createdAt: Date.now(),
   };

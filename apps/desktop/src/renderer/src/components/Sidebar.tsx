@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Boxes, Expand, FastForward, ListVideo, Settings2, Wand2 } from 'lucide-react';
+import { Boxes, ListVideo, Settings2, Workflow } from 'lucide-react';
 import { useConnection } from '../runtime/connection';
 import { useNav, type ViewId } from '../runtime/nav';
 
@@ -8,11 +8,7 @@ type NavItem = { id: ViewId; label: string; icon: LucideIcon };
 const groups: { title: string; items: NavItem[] }[] = [
   {
     title: 'Workspace',
-    items: [
-      { id: 'interpolate', label: 'Interpolate', icon: FastForward },
-      { id: 'upscale', label: 'Upscale', icon: Expand },
-      { id: 'restore', label: 'Restore', icon: Wand2 },
-    ],
+    items: [{ id: 'job', label: 'New job', icon: Workflow }],
   },
   {
     title: 'Library',
