@@ -54,6 +54,13 @@ let jobs: JobStore;
 let blockerId: number | null = null;
 let mainWindow: BrowserWindow | null = null;
 
+/** One guarded push — the backend outlives the window (close during a job). */
+function send(event: unknown): void {
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('event', event);
+  }
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1360,
@@ -65,7 +72,7 @@ function createWindow(): BrowserWindow {
     titleBarStyle: 'hidden',
     backgroundColor: '#0e0f12',
     webPreferences: {
-      preload: path.join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -98,7 +105,7 @@ app.whenReady().then(() => {
     pipeline,
     dataDir: app.getPath('userData'),
     onUpdate(state) {
-      mainWindow?.webContents.send('event', { type: 'job:updated', state });
+      send({ type: 'job:updated', state });
 
       // Block sleep while work is in flight; release when the queue drains.
       const running = jobs.runningCount() > 0;
@@ -110,10 +117,10 @@ app.whenReady().then(() => {
       }
     },
     onLog(id, line) {
-      mainWindow?.webContents.send('event', { type: 'job:log', id, line });
+      send({ type: 'job:log', id, line });
     },
     onPipelineStatus(connected) {
-      mainWindow?.webContents.send('event', { type: 'pipeline:status', connected });
+      send({ type: 'pipeline:status', connected });
     },
   });
 

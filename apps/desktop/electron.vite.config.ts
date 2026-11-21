@@ -28,6 +28,16 @@ export default defineConfig({
       lib: {
         entry: 'src/preload/index.ts',
       },
+      rollupOptions: {
+        output: {
+          // Sandboxed renderers only load CommonJS preloads — and with
+          // "type": "module" the default output would be ESM (.mjs), which
+          // the sandbox silently refuses. Emit CJS with an explicit .cjs
+          // extension so Node still treats it as CommonJS.
+          format: 'cjs',
+          entryFileNames: '[name].cjs',
+        },
+      },
     },
   },
   renderer: {
