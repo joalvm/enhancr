@@ -47,26 +47,15 @@ class ModelInfo:
 
 CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo(
-        id="span-anime",
-        name="SPAN · anime",
-        architecture="SPAN",
+        id="realesr-animevideov3",
+        name="RealESRGAN · anime video v3",
+        architecture="CompactSR",
         category="upscale",
-        license="MIT",
-        description="Super pixel attention — best quality per speed ratio for anime footage.",
+        license="BSD-3",
+        description="The fastest anime video upscaler — realtime class, tiny engine.",
         backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
         recommended_for=("anime",),
-        file="4x_SPAN_anime.onnx",
-    ),
-    ModelInfo(
-        id="span-photo",
-        name="SPAN · photo",
-        architecture="SPAN",
-        category="upscale",
-        license="MIT",
-        description="Photo-real content: web video, screen recordings, camera footage.",
-        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
-        recommended_for=("photo", "general"),
-        file="4x_SPAN_photo.onnx",
+        file="realesr-animevideov3.onnx",
     ),
     ModelInfo(
         id="realesrgan-animevideo-x2",
@@ -111,6 +100,17 @@ CATALOG: tuple[ModelInfo, ...] = (
         backends=("tensorrt", "directml"),
         recommended_for=("general",),
         file="drunet_color.onnx",
+    ),
+    ModelInfo(
+        id="drunet_gray",
+        name="DPIR · grayscale",
+        architecture="DRUNet prior",
+        category="restore",
+        license="Apache-2.0",
+        description="Blind denoiser prior for monochrome or low-chroma noise.",
+        backends=("tensorrt", "directml"),
+        recommended_for=("general",),
+        file="drunet_gray.onnx",
     ),
 )
 

@@ -17,6 +17,7 @@ from .. import runtime
 from ..protocol import DoneEvent, LogEvent, ProgressEvent
 from ..pipeline.encode.ffmpeg import output_plan, stream_command
 from ..pipeline.interpolate.trt import write_script as write_vfi_script
+from ..pipeline.restore.restore import write_script as write_restore_script
 from ..pipeline.upscale.trt import temp_dir, write_script as write_upscale_script
 
 _PROGRESS_RE = re.compile(r"Frame:\s+(\d+)\s+/\s+(\d+)\s+\((\d+(?:\.\d+)?)\s+fps\)")
@@ -104,7 +105,74 @@ def _script_for(spec: dict, step: dict) -> Path:
         cfg["multiplier"] = step.get("multiplier", 2)
         return write_vfi_script(tmp, cfg)
 
+    if step["kind"] == "restore":
+        return _restore_script(tmp, spec, step)
+
     raise ValueError(f"Unsupported step kind: {step['kind']}")
+
+
+_RESTORE_PLUGINS = {
+    # mode name → plugin dll the mode needs (None-checked at build time)
+    "deband": "neo-f3kdb.dll",
+    "temporal": "neo-mv.dll",
+    "spatial": "neo-fft3d.dll",
+    "sharpen": "akarin.dll",
+    "grain": "AddGrain.dll",
+}
+_RESTORE_MODES = ("deband", "temporal", "denoiseML", "spatial", "sharpen", "grain")
+
+
+def _restore_script(tmp: Path, spec: dict, step: dict) -> Path:
+    """Compose the restore config: every enabled mode checked up front, ML
+    denoise resolved like any other inference step."""
+    missing = [
+        dll
+        for mode, dll in _RESTORE_PLUGINS.items()
+        if step.get(mode, {}).get("enabled") and not runtime.plugin_path(dll).exists()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            f"restore needs {missing} — install them into the runtime plugins directory")
+
+    denoise: dict = {"enabled": False}
+    if step.get("denoiseML", {}).get("enabled"):
+        if not step.get("model"):
+            raise ValueError("ML denoise enabled without a model")
+        backend, model, fp16 = _resolve_model(step["model"], step.get("backend"))
+        namespace, plugin_dll = _BACKENDS[backend]
+        denoise = {
+            "enabled": True,
+            "sigma": float(step["denoiseML"].get("sigma", 15)),
+            "model": str(model),
+            "namespace": namespace,
+            "plugin": str(runtime.plugin_path(plugin_dll)),
+            "fp16": fp16,
+            "streams": step.get("numStreams", 4),
+        }
+
+    enabled = [mode for mode in _RESTORE_MODES if step.get(mode, {}).get("enabled")]
+    if not enabled:
+        raise ValueError("restore step has no enabled modes — nothing to do")
+
+    cfg: dict = {
+        "file": spec["inputPath"],
+        "lsmas": str(runtime.plugin_path("LSMASHSource.dll")),
+        "plugins": {
+            "f3kdb": str(runtime.plugin_path("neo-f3kdb.dll")),
+            "mv": str(runtime.plugin_path("neo-mv.dll")),
+            "fft3d": str(runtime.plugin_path("neo-fft3d.dll")),
+            "fftw": str(runtime.plugin_path("libfftw3f-3.dll")),
+            "akarin": str(runtime.plugin_path("akarin.dll")),
+            "grain": str(runtime.plugin_path("AddGrain.dll")),
+        },
+        "deband": step.get("deband", {"enabled": False}),
+        "temporal": step.get("temporal", {"enabled": False}),
+        "denoise": denoise,
+        "spatial": step.get("spatial", {"enabled": False}),
+        "sharpen": step.get("sharpen", {"enabled": False}),
+        "grain": step.get("grain", {"enabled": False}),
+    }
+    return write_restore_script(tmp, cfg)
 
 
 def _resolve_model(model_id: str, backend: str | None) -> tuple[str, Path, bool]:

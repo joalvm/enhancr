@@ -33,11 +33,69 @@ export const upscaleStepSchema = z.object({
   numStreams: z.number().int().min(1).max(16),
 });
 
+/**
+ * Restoration is a chain of independent, individually tuned modes composed in
+ * a fixed, format-aware order: deband → temporal → ML denoise → spatial →
+ * sharpen → grain. Every mode has its own enable flag and parameters.
+ */
+const debandModeSchema = z.object({
+  /** neo-f3kdb on YUV444P16 — banded-gradient removal, anime's classic pass. */
+  enabled: z.boolean().default(false),
+  /** Banding detection radius in pixels. */
+  range: z.number().int().min(1).max(255).default(15),
+  /** Per-plane detection thresholds, 8-bit scale. */
+  y: z.number().int().min(0).max(255).default(64),
+  cb: z.number().int().min(0).max(255).default(64),
+  cr: z.number().int().min(0).max(255).default(64),
+});
+
+const temporalModeSchema = z.object({
+  /** neo-mv motion-compensated Degrain1 — true temporal denoise. */
+  enabled: z.boolean().default(false),
+  /** Motion threshold: higher = stronger smoothing of moving blocks. */
+  thsad: z.number().int().min(16).max(2048).default(400),
+  blockSize: z.union([z.literal(8), z.literal(16), z.literal(32)]).default(16),
+});
+
+const denoiseMLModeSchema = z.object({
+  /** DPIR/DRUNet blind denoise — sigma comes from the frame-level noise map. */
+  enabled: z.boolean().default(false),
+  /** Noise level the model sees, 0-255 scale. */
+  sigma: z.number().min(1).max(100).default(15),
+});
+
+const spatialModeSchema = z.object({
+  /** neo-fft3d FFT-domain spatial denoise — complements temporal. */
+  enabled: z.boolean().default(false),
+  sigma: z.number().min(0.1).max(10).default(2),
+  blockSize: z.union([z.literal(8), z.literal(16), z.literal(32)]).default(16),
+});
+
+const sharpenModeSchema = z.object({
+  /** AMD CAS via akarin.Expr — contrast-adaptive, halo-free sharpening. */
+  enabled: z.boolean().default(false),
+  strength: z.number().min(0).max(1).default(0.4),
+});
+
+const grainModeSchema = z.object({
+  /** AddGrain — re-introduce film grain, 8-bit-style sigma. */
+  enabled: z.boolean().default(false),
+  strength: z.number().min(0).max(20).default(4),
+  seed: z.number().int().min(0).default(1),
+});
+
 export const restoreStepSchema = z.object({
   kind: z.literal('restore'),
-  model: z.enum(['dpir', 'scunet']),
-  backend: z.enum(['tensorrt', 'directml']),
-  task: z.enum(['denoise', 'deblur']),
+  /** ML denoiser model id (open catalog) — needed only when denoiseML is on. */
+  model: z.string().min(1).nullish(),
+  backend: z.enum(['tensorrt', 'directml']).default('tensorrt'),
+  numStreams: z.number().int().min(1).max(16).default(4),
+  deband: debandModeSchema.default({ enabled: false }),
+  temporal: temporalModeSchema.default({ enabled: false }),
+  denoiseML: denoiseMLModeSchema.default({ enabled: false }),
+  spatial: spatialModeSchema.default({ enabled: false }),
+  sharpen: sharpenModeSchema.default({ enabled: false }),
+  grain: grainModeSchema.default({ enabled: false }),
 });
 
 export const jobStepSchema = z.discriminatedUnion('kind', [
