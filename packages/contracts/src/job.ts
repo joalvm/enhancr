@@ -122,7 +122,7 @@ export type UpscaleStep = z.infer<typeof upscaleStepSchema>;
 export type RestoreStep = z.infer<typeof restoreStepSchema>;
 
 export const outputSettingsSchema = z.object({
-  /** null → backend writes next to the input file with its own naming scheme. */
+  /** null → main resolves it to the app's output folder (Documents/Outputs by default). */
   directory: z.string().nullable(),
   container: z.enum(['mkv', 'mp4', 'webm']),
   videoCodec: z.enum(['auto', 'av1', 'hevc', 'h264', 'libx265', 'libx264']),

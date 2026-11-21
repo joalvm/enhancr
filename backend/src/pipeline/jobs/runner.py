@@ -61,6 +61,7 @@ def run(spec: dict, emit) -> None:
 
         script = _script_for(spec, steps[0])
         out = _output_path(spec)
+        out.parent.mkdir(parents=True, exist_ok=True)  # ffmpeg won't create the folder
         plan = output_plan(
             container=spec["output"].get("container", "mkv"),
             video_codec=spec["output"].get("videoCodec", "auto"),

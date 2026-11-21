@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type AppSettings, appSettingsSchema, defaultAppSettings } from '@contracts';
 
+/** Where finished renders land — one folder in Documents, nothing else. */
+export function defaultOutputDir(documents: string): string {
+  return path.join(documents, 'Outputs');
+}
+
 /**
  * Settings persistence. Interface: get() / set(partial).
  * Deep module: validation, defaults, atomic writes and migration live here.

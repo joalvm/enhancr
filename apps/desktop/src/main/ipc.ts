@@ -1,8 +1,8 @@
 import { type IpcResult, ipcCommandSchema } from '@contracts';
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import type { JobStore } from './services/jobs';
 import type { PipelineClient } from './services/pipeline';
-import type { SettingsStore } from './services/settings';
+import { defaultOutputDir, type SettingsStore } from './services/settings';
 
 type IpcDeps = {
   settings: SettingsStore;
@@ -31,7 +31,19 @@ export function registerIpc(deps: IpcDeps): void {
         case 'jobs:list':
           return { ok: true, data: deps.jobs.list() };
         case 'jobs:create': {
-          const state = deps.jobs.create(command.spec);
+          // `directory: null` means "the app's output folder" — resolved here,
+          // at the one seam every job crosses, never next to the source.
+          const spec = {
+            ...command.spec,
+            output: {
+              ...command.spec.output,
+              directory:
+                command.spec.output.directory ??
+                deps.settings.get().paths.outputDir ??
+                defaultOutputDir(app.getPath('documents')),
+            },
+          };
+          const state = deps.jobs.create(spec);
           return { ok: true, data: state };
         }
         case 'jobs:cancel':

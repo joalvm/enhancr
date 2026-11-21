@@ -1,5 +1,5 @@
 import type { JobSpec, JobStep, ModelInfo, VideoProbe } from '@contracts';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, FolderOpen, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Field } from '../../components/ui/Field';
@@ -12,6 +12,7 @@ import { call } from '../../runtime/bridge';
 import { createJob } from '../../runtime/create-job';
 import { basename, formatDuration, formatSize, mediaUrl } from '../../runtime/format';
 import { useModels } from '../../runtime/models';
+import { useSettings } from '../../runtime/settings';
 
 type Output = JobSpec['output'];
 type RestoreStepT = Extract<JobStep, { kind: 'restore' }>;
@@ -129,6 +130,8 @@ export function BuilderView() {
   });
   const catalog = useModels() ?? [];
   const upscaleModels = catalog.filter((m) => m.category === 'upscale');
+  const settings = useSettings((s) => s.settings);
+  const saveSettings = useSettings((s) => s.save);
 
   useEffect(() => {
     setProbe(null);
@@ -252,6 +255,35 @@ export function BuilderView() {
       </Section>
 
       <Section title="Output">
+        <Field label="Folder" hint="Finished renders land here">
+          <div className="flex items-center gap-2">
+            <span
+              title={settings.paths.outputDir ?? undefined}
+              className="tabular min-w-0 flex-1 truncate rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs text-secondary"
+            >
+              {settings.paths.outputDir ?? 'Default (Documents\\Outputs)'}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void call<string | null>({ type: 'files:pickDirectory' })
+                  .then((dir) => {
+                    if (dir !== null) {
+                      void saveSettings({
+                        ...settings,
+                        paths: { ...settings.paths, outputDir: dir },
+                      });
+                    }
+                  })
+                  .catch(() => undefined);
+              }}
+            >
+              <FolderOpen size={13} strokeWidth={1.5} />
+              Change
+            </Button>
+          </div>
+        </Field>
         <Field label="Container">
           <Select
             ariaLabel="Output container"
