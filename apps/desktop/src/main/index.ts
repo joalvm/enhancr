@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { app, BrowserWindow, Menu, powerSaveBlocker } from 'electron';
+import { pathToFileURL } from 'node:url';
+import { app, BrowserWindow, Menu, net, powerSaveBlocker, protocol } from 'electron';
 import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
@@ -16,6 +17,35 @@ app.setName('enhancr');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
+}
+
+// Extensions the preview player is allowed to stream — same set the picker accepts.
+const MEDIA_EXTENSIONS = new Set(['mkv', 'mp4', 'mov', 'webm', 'avi', 'ts', 'gif']);
+
+// `media://` streams picked local videos to the renderer's <video> element.
+// Must be registered before `ready` so the privilege applies to the first load.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'media',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
+  },
+]);
+
+function registerMediaProtocol(): void {
+  protocol.handle('media', async (request) => {
+    // Form used by the renderer: media:///<abs-path> — the drive colon is
+    // percent-encoded, slashes stay literal.
+    const file = decodeURIComponent(new URL(request.url).pathname).replace(/^\/(?=[A-Za-z]:)/, '');
+    const extension = file.split('.').pop()?.toLowerCase() ?? '';
+    if (!MEDIA_EXTENSIONS.has(extension)) {
+      return new Response('Unsupported media type', { status: 415 });
+    }
+    try {
+      return await net.fetch(pathToFileURL(file).toString());
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
 }
 
 let settings: SettingsStore;
@@ -92,6 +122,7 @@ app.whenReady().then(() => {
   jobs.pump();
 
   registerIpc({ settings, jobs, pipeline });
+  registerMediaProtocol();
 
   mainWindow = createWindow();
 

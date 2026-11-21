@@ -15,6 +15,7 @@ export const backendRequestSchema = z.object({
     'engine.build',
     'engine.list',
     'models.list',
+    'media.probe',
     'job.run',
     'job.cancel',
     'shutdown',

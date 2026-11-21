@@ -63,6 +63,10 @@ export function registerIpc(deps: IpcDeps): void {
           });
           return { ok: true, data };
         }
+        case 'media:probe': {
+          const data = await deps.pipeline.call('media.probe', { path: command.path });
+          return { ok: true, data };
+        }
         case 'files:pickVideo': {
           const win = BrowserWindow.fromWebContents(event.sender);
           if (win === null) return { ok: false, error: 'No window for dialog' };

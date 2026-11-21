@@ -1,6 +1,6 @@
-import type { JobSpec, JobStep, ModelInfo } from '@contracts';
+import type { JobSpec, JobStep, ModelInfo, VideoProbe } from '@contracts';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Field } from '../../components/ui/Field';
 import { FileInput } from '../../components/ui/FileInput';
@@ -8,7 +8,9 @@ import { NumberInput } from '../../components/ui/NumberInput';
 import { Section } from '../../components/ui/Section';
 import { Select } from '../../components/ui/Select';
 import { Switch } from '../../components/ui/Switch';
+import { call } from '../../runtime/bridge';
 import { createJob } from '../../runtime/create-job';
+import { basename, formatDuration, formatSize, mediaUrl } from '../../runtime/format';
 import { useModels } from '../../runtime/models';
 
 type Output = JobSpec['output'];
@@ -114,6 +116,7 @@ const containerOptions = [
  */
 export function BuilderView() {
   const [input, setInput] = useState<string | null>(null);
+  const [probe, setProbe] = useState<VideoProbe | null>(null);
   const [steps, setSteps] = useState<JobStep[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [output, setOutput] = useState<Output>({
@@ -126,6 +129,20 @@ export function BuilderView() {
   });
   const catalog = useModels() ?? [];
   const upscaleModels = catalog.filter((m) => m.category === 'upscale');
+
+  useEffect(() => {
+    setProbe(null);
+    if (input === null) return;
+    let cancelled = false;
+    void call<VideoProbe>({ type: 'media:probe', path: input })
+      .then((data) => {
+        if (!cancelled) setProbe(data);
+      })
+      .catch(() => undefined); // backend offline — the player still streams
+    return () => {
+      cancelled = true;
+    };
+  }, [input]);
 
   const add = (step: JobStep) => {
     setSteps((prev) => [...prev, step]);
@@ -168,6 +185,19 @@ export function BuilderView() {
       </header>
 
       <Section title="Source">
+        {input !== null && (
+          <div className="mb-3 flex flex-col gap-2.5">
+            {/* biome-ignore lint/a11y/useMediaCaption: preview of the user's own
+                source video — no caption track exists to attach */}
+            <video
+              src={mediaUrl(input)}
+              controls
+              preload="metadata"
+              className="max-h-[320px] w-full rounded-lg border border-hairline bg-black"
+            />
+            <SourceMeta probe={probe} name={basename(input)} />
+          </div>
+        )}
         <FileInput value={input} onPick={setInput} ariaLabel="Pick input video" />
       </Section>
 
@@ -589,5 +619,34 @@ function Chip({ onClick, children }: { onClick: () => void; children: React.Reac
       <Plus size={12} strokeWidth={1.5} className="text-faint" />
       {children}
     </button>
+  );
+}
+
+/** One quiet line of real source stats — answers "what am I about to process". */
+function SourceMeta({ probe, name }: { probe: VideoProbe | null; name: string }) {
+  if (probe === null) return null; // backend offline or still probing
+  const frames =
+    probe.fps !== null && probe.durationSeconds !== null
+      ? Math.round(probe.durationSeconds * probe.fps)
+      : null;
+  const stats = [
+    `${probe.width}×${probe.height}`,
+    probe.fps !== null ? `${probe.fps.toFixed(3).replace(/\.?0+$/, '')} fps` : null,
+    formatDuration(probe.durationSeconds),
+    probe.codec,
+    formatSize(probe.sizeBytes),
+    frames !== null ? `≈ ${frames.toLocaleString()} frames` : null,
+  ].filter((value): value is string => value !== null);
+
+  return (
+    <p className="truncate text-2xs text-muted" title={name}>
+      <span className="text-secondary">{name}</span>
+      {stats.map((value) => (
+        <span key={value}>
+          <span className="px-1.5 text-faint">·</span>
+          <span className="tabular">{value}</span>
+        </span>
+      ))}
+    </p>
   );
 }

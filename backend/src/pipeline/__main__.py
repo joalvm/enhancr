@@ -48,6 +48,10 @@ def handle(cmd: str, payload: dict) -> object:
         from .pipeline.engines.builder import engine_cache_dir
 
         return {"dir": str(engine_cache_dir())}
+    if cmd == "media.probe":
+        from .system.probe import probe_video
+
+        return probe_video(payload["path"])
     raise KeyError(cmd)
 
 

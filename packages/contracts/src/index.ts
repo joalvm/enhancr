@@ -10,4 +10,5 @@ export * from './backend-protocol.js';
 export * from './engine.js';
 export * from './ipc.js';
 export * from './job.js';
+export * from './media.js';
 export * from './settings.js';
