@@ -3,23 +3,53 @@ import { z } from 'zod';
 /**
  * Main ⇄ python backend protocol (one JSON object per line over stdio).
  *
- * Requests carry an integer `id`; the backend replies once per request with
- * the same id. Progress/log events carry no id and are matched to jobs by
- * `jobId`.
+ * Requests carry an integer `id`; the backend replies once per request with the same id.
+ * A long-running command (`job.run`) replies as soon as the work is accepted and reports
+ * through events instead. Events carry no id and are matched to jobs by `jobId`.
  */
+
+/** Bumped on any incompatible change; both sides refuse to talk when they disagree. */
+export const PROTOCOL_VERSION = 1;
+
+export const backendErrorCodeSchema = z.enum([
+  /** The payload does not describe valid work. */
+  'bad-request',
+  'unknown-command',
+  /** A model, plugin or engine the work depends on is not installed. */
+  'not-found',
+  /** A runtime binary the work needs (ffmpeg, VSPipe, the engine builder) is missing. */
+  'unavailable',
+  /** A job is already running — the GPU serves one at a time. */
+  'busy',
+  'engine-failed',
+  'cancelled',
+  /** VSPipe or ffmpeg failed, or the render is incomplete. */
+  'pipeline-failed',
+  'internal',
+]);
+export type BackendErrorCode = z.infer<typeof backendErrorCodeSchema>;
+
+/** An error that crosses a process boundary: the code decides, the message goes to the log. */
+export const backendErrorSchema = z.object({
+  code: backendErrorCodeSchema,
+  message: z.string(),
+});
+export type BackendError = z.infer<typeof backendErrorSchema>;
+
+export const backendCommandSchema = z.enum([
+  'system.info',
+  'models.list',
+  'media.probe',
+  'engine.build',
+  'job.run',
+  'job.cancel',
+  'shutdown',
+]);
+export type BackendCommand = z.infer<typeof backendCommandSchema>;
 
 export const backendRequestSchema = z.object({
   id: z.number().int(),
-  cmd: z.enum([
-    'system.info',
-    'engine.build',
-    'engine.list',
-    'models.list',
-    'media.probe',
-    'job.run',
-    'job.cancel',
-    'shutdown',
-  ]),
+  cmd: backendCommandSchema,
   payload: z.record(z.unknown()).default({}),
 });
 export type BackendRequest = z.infer<typeof backendRequestSchema>;
@@ -28,11 +58,23 @@ export const backendResponseSchema = z.object({
   id: z.number().int(),
   ok: z.boolean(),
   result: z.unknown().optional(),
-  error: z.string().optional(),
+  error: backendErrorSchema.optional(),
 });
 export type BackendResponse = z.infer<typeof backendResponseSchema>;
 
+/** What a running job is doing right now, in order. */
+export const jobStageSchema = z.enum(['engine', 'render', 'mux']);
+export type JobStage = z.infer<typeof jobStageSchema>;
+
 export const backendEventSchema = z.discriminatedUnion('type', [
+  /** First line the backend writes: the process is up and speaks `protocol`. */
+  z.object({ type: z.literal('ready'), protocol: z.number().int() }),
+  z.object({
+    type: z.literal('job.stage'),
+    jobId: z.string(),
+    stage: jobStageSchema,
+    label: z.string(),
+  }),
   z.object({
     type: z.literal('job.progress'),
     jobId: z.string(),
@@ -41,20 +83,16 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     fps: z.number().nullable(),
     etaSeconds: z.number().nullable(),
   }),
-  z.object({
-    type: z.literal('job.log'),
-    jobId: z.string(),
-    line: z.string(),
-  }),
+  z.object({ type: z.literal('job.log'), jobId: z.string(), line: z.string() }),
   z.object({
     type: z.literal('job.done'),
     jobId: z.string(),
     ok: z.boolean(),
-    error: z.string().optional(),
+    error: backendErrorSchema.optional(),
   }),
   z.object({
     type: z.literal('engine.progress'),
-    jobId: z.string(),
+    buildId: z.string(),
     phase: z.enum(['parsing', 'building', 'refitting', 'done']),
   }),
 ]);

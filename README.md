@@ -7,17 +7,14 @@ original ([investigación completa](../enhancr-src) — GPL-3.0 heredada).
 
 ## Estado
 
-Fase 0 del roadmap — esqueleto completo y verificable:
-
 - [x] Monorepo pnpm + TypeScript estricto + Biome
 - [x] Contratos zod compartidos (renderer ⇄ main ⇄ backend)
-- [x] Shell UI minimalista con design system de tokens (3 capas)
+- [x] Lugar de trabajo único: visor + cadena de mejoras + Result, con design system de tokens (3 capas, ver `docs/DESIGN.md`)
 - [x] Cola persistente, backends TensorRT/NCNN/DirectML/PyTorch en UI
 - [x] Backend python (`pipeline`) con protocolo JSONL por stdio
-- [x] Plantillas VapourSynth adaptadas del enhancr original (TRT upscale + RIFE)
-- [ ] Pipelines ejecutables end-to-end (Fase 1: entorno python reproducible)
-- [ ] Compilación/caché de engines TRT desde la UI (Fase 1)
-- [ ] Preview HLS + realtime mpv (Fase 3)
+- [x] Pipeline de restauración, upscale e interpolación ejecutable end-to-end desde la UI
+- [x] Compilación/caché de engines TRT desde la UI (Models → Optimize)
+- [ ] Preview HLS + realtime mpv
 
 ## Estructura
 
@@ -25,11 +22,12 @@ Fase 0 del roadmap — esqueleto completo y verificable:
 apps/desktop          Electron 34 + React 19 + Tailwind 4 (electron-vite/Vite)
   src/main            proceso principal: ventana, IPC, cola, cliente del pipeline
   src/preload         puente tipado (contextBridge, sandbox)
-  src/renderer        UI por features: queue, upscale, interpolate, restore, models, settings
+  src/renderer        UI por dominios: workspace (visor + cadena), queue, models, settings
 packages/contracts    esquemas zod — fuente única de los seams entre procesos
 backend               paquete python `pipeline` (src layout)
-  src/…/pipeline      plantillas VapourSynth + builder de engines TRT + encode/mux
+  src/…/pipeline      plan de render, engines TensorRT, encode/mux, catálogo de modelos
 skills                estándares agnósticos (arquitectura, estilo, rendimiento, git)
+docs                  DESIGN.md (sistema visual) y ARCHITECTURE.md
 ```
 
 ## Comandos

@@ -1,0 +1,28 @@
+import { useStore } from 'zustand';
+import { msg } from '../app/messages';
+import { DisclosureButton } from '../components/ui/DisclosureButton';
+import { QueueActive } from './QueueActive';
+import { selectJobCount, selectQueueOpen, selectSetQueueOpen } from './queue-selectors';
+import { queueStore } from './queue-store';
+
+/** The queue in one strip: how much is in it, and what is running right now. */
+export function QueueBar() {
+  const expanded = useStore(queueStore, selectQueueOpen);
+  const setOpen = useStore(queueStore, selectSetQueueOpen);
+  const count = useStore(queueStore, selectJobCount);
+
+  return (
+    <div
+      data-part="queue-bar"
+      className="hairline-t flex h-queuebar shrink-0 items-center gap-3 bg-surface pr-3 pl-1.5"
+    >
+      <div className="shrink-0">
+        <DisclosureButton expanded={expanded} onClick={() => setOpen(!expanded)}>
+          <span className="text-primary">{msg.queue.title}</span>
+          <span className="text-xs text-muted tabular-nums">{msg.queue.count(count)}</span>
+        </DisclosureButton>
+      </div>
+      <QueueActive />
+    </div>
+  );
+}

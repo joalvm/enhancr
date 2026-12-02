@@ -8,5 +8,7 @@
       "@contracts/*": ["../../packages/contracts/src/*"]
     }
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "electron.vite.config.ts"]
+  // Tests of renderer logic are checked with the renderer's own types, in tsconfig.web.json.
+  "include": ["src/main/**/*", "src/preload/**/*", "electron.vite.config.ts", "tests/node/**/*"],
+  "exclude": ["tests/node/renderer/**/*"]
 }

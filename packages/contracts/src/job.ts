@@ -1,42 +1,56 @@
 import { z } from 'zod';
+import { jobStageSchema } from './backend-protocol.js';
 
 /**
  * A job is one unit of work in the queue: one input video, an ordered list of
- * processing steps and one output target.
+ * processing steps and one output target. Every step accepts any frame size and
+ * format — the chain never assumes a resolution, aspect ratio or frame rate.
  */
+
+/** Stable identity of one step inside a chain: the UI keys and reorders by it. */
+const stepIdSchema = z
+  .string()
+  .uuid()
+  .default(() => crypto.randomUUID());
+
+const numStreamsSchema = z.number().int().min(1).max(16).default(4);
+
 export const jobStepKindSchema = z.enum(['interpolate', 'upscale', 'restore']);
 export type JobStepKind = z.infer<typeof jobStepKindSchema>;
 
 export const interpolateStepSchema = z.object({
+  id: stepIdSchema,
   kind: z.literal('interpolate'),
   /** Open: any model id from the catalog — curated or user-added. */
   model: z.string().min(1),
-  backend: z.enum(['tensorrt', 'ncnn', 'directml', 'pytorch']),
   multiplier: z.union([z.literal(2), z.literal(3), z.literal(4)]),
   sceneDetection: z.boolean(),
+  /** 0.05–1 — lower is more sensitive. */
   sceneThreshold: z.number().min(0.05).max(1).default(0.18),
-  frameskip: z.boolean(),
+  numStreams: numStreamsSchema,
 });
+export type InterpolateStep = z.infer<typeof interpolateStepSchema>;
 
 export const upscaleStepSchema = z.object({
+  id: stepIdSchema,
   kind: z.literal('upscale'),
   /** Open: any model id from the catalog — curated or user-added. */
   model: z.string().min(1),
-  backend: z.enum(['tensorrt', 'ncnn', 'directml', 'pytorch']),
-  scale: z.union([z.literal(2), z.literal(4)]),
-  fp16: z.boolean(),
-  tiling: z.boolean(),
+  /** Tile the frame before inference — for low VRAM. Larger frames tile on their own. */
+  tiling: z.boolean().default(false),
+  /** Tile size as `<width>x<height>`; the model's natural tile when omitted. */
   tileSize: z
     .string()
     .regex(/^\d+x\d+$/)
     .optional(),
-  numStreams: z.number().int().min(1).max(16),
+  numStreams: numStreamsSchema,
 });
+export type UpscaleStep = z.infer<typeof upscaleStepSchema>;
 
 /**
  * Restoration is a chain of independent, individually tuned modes composed in
  * a fixed, format-aware order: deband → temporal → ML denoise → spatial →
- * sharpen → grain. Every mode has its own enable flag and parameters.
+ * sharpen → grain → faces. Every mode has its own enable flag and parameters.
  */
 const debandModeSchema = z.object({
   /** neo-f3kdb on YUV444P16 — banded-gradient removal, anime's classic pass. */
@@ -97,11 +111,11 @@ const facesModeSchema = z.object({
 });
 
 export const restoreStepSchema = z.object({
+  id: stepIdSchema,
   kind: z.literal('restore'),
   /** ML denoiser model id (open catalog) — needed only when denoiseML is on. */
   model: z.string().min(1).nullish(),
-  backend: z.enum(['tensorrt', 'directml']).default('tensorrt'),
-  numStreams: z.number().int().min(1).max(16).default(4),
+  numStreams: numStreamsSchema,
   deband: debandModeSchema.default({ enabled: false }),
   temporal: temporalModeSchema.default({ enabled: false }),
   denoiseML: denoiseMLModeSchema.default({ enabled: false }),
@@ -110,6 +124,7 @@ export const restoreStepSchema = z.object({
   grain: grainModeSchema.default({ enabled: false }),
   faces: facesModeSchema.default({ enabled: false }),
 });
+export type RestoreStep = z.infer<typeof restoreStepSchema>;
 
 export const jobStepSchema = z.discriminatedUnion('kind', [
   interpolateStepSchema,
@@ -117,18 +132,16 @@ export const jobStepSchema = z.discriminatedUnion('kind', [
   restoreStepSchema,
 ]);
 export type JobStep = z.infer<typeof jobStepSchema>;
-export type InterpolateStep = z.infer<typeof interpolateStepSchema>;
-export type UpscaleStep = z.infer<typeof upscaleStepSchema>;
-export type RestoreStep = z.infer<typeof restoreStepSchema>;
 
 export const outputSettingsSchema = z.object({
   /** null → main resolves it to the app's output folder (Documents/Outputs by default). */
   directory: z.string().nullable(),
   container: z.enum(['mkv', 'mp4', 'webm']),
-  videoCodec: z.enum(['auto', 'av1', 'hevc', 'h264', 'libx265', 'libx264']),
+  videoCodec: z.enum(['auto', 'hevc', 'h264', 'av1']).default('auto'),
+  /** 1–51: lower is better quality and larger files. */
   quality: z.number().int().min(1).max(51).default(18),
+  /** Prefer the hardware encoder when the machine has one; software otherwise. */
   hardwareEncoder: z.boolean().default(true),
-  bitDepth: z.enum(['8', '10']).default('8'),
 });
 export type OutputSettings = z.infer<typeof outputSettingsSchema>;
 
@@ -147,6 +160,8 @@ export type JobStatus = z.infer<typeof jobStatusSchema>;
 export const jobStateSchema = z.object({
   spec: jobSpecSchema,
   status: jobStatusSchema,
+  /** What a running job is doing; null when idle or finished. */
+  stage: jobStageSchema.nullable().default(null),
   progress: z.number().min(0).max(1),
   fps: z.number().nullable(),
   etaSeconds: z.number().nullable(),

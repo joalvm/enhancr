@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import type { AppSettings, JobSpec, JobState } from './index';
+import { jobSpecSchema, jobStateSchema } from './job.js';
+import { appSettingsSchema } from './settings.js';
+
+/** What is true of the app at one moment: pushed as it changes, and there for the asking. */
+export const appStateSchema = z.object({
+  /** Whether the backend answers. */
+  connected: z.boolean(),
+  /** Whether the window fills the screen. */
+  maximized: z.boolean(),
+});
+export type AppState = z.infer<typeof appStateSchema>;
 
 /**
  * Renderer ⇄ main IPC contract.
@@ -11,23 +21,28 @@ import type { AppSettings, JobSpec, JobState } from './index';
 
 export const ipcCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('system:getInfo') }),
+  /** What the app knows about itself right now; a window that loads late asks instead of waiting to be told. */
+  z.object({ type: z.literal('app:getState') }),
   z.object({ type: z.literal('jobs:list') }),
-  z.object({ type: z.literal('jobs:create'), spec: z.custom<JobSpec>() }),
+  z.object({ type: z.literal('jobs:create'), spec: jobSpecSchema }),
   z.object({ type: z.literal('jobs:cancel'), id: z.string() }),
   z.object({ type: z.literal('jobs:remove'), id: z.string() }),
   z.object({ type: z.literal('jobs:retry'), id: z.string() }),
+  /** Opens the folder a finished job wrote its video to — never an arbitrary path from the renderer. */
+  z.object({ type: z.literal('jobs:reveal'), id: z.string() }),
   z.object({ type: z.literal('settings:get') }),
-  z.object({ type: z.literal('settings:set'), settings: z.custom<AppSettings>() }),
+  z.object({ type: z.literal('settings:set'), settings: appSettingsSchema }),
   z.object({ type: z.literal('models:list') }),
   z.object({ type: z.literal('models:buildEngine'), id: z.string() }),
   z.object({ type: z.literal('files:pickVideo') }),
   z.object({ type: z.literal('files:pickDirectory') }),
+  /** Opens one of the app's own folders in the file manager. */
+  z.object({ type: z.literal('shell:openFolder'), folder: z.enum(['outputs', 'models']) }),
   z.object({ type: z.literal('media:probe'), path: z.string() }),
   z.object({ type: z.literal('window:minimize') }),
   z.object({ type: z.literal('window:maximizeToggle') }),
   z.object({ type: z.literal('window:close') }),
 ]);
-
 export type IpcCommand = z.infer<typeof ipcCommandSchema>;
 
 export const ipcResultSchema = z.discriminatedUnion('ok', [
@@ -37,15 +52,23 @@ export const ipcResultSchema = z.discriminatedUnion('ok', [
 export type IpcResult = z.infer<typeof ipcResultSchema>;
 
 export const ipcEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('job:updated'), state: z.custom<JobState>() }),
+  z.object({ type: z.literal('job:updated'), state: jobStateSchema }),
   z.object({ type: z.literal('job:removed'), id: z.string() }),
   z.object({ type: z.literal('job:log'), id: z.string(), line: z.string() }),
   z.object({ type: z.literal('pipeline:status'), connected: z.boolean() }),
+  /** Whether the window fills the screen; sent on load and on every change. */
+  z.object({ type: z.literal('window:state'), maximized: z.boolean() }),
+  z.object({
+    type: z.literal('engine:progress'),
+    buildId: z.string(),
+    phase: z.enum(['parsing', 'building', 'refitting', 'done']),
+  }),
 ]);
-
 export type IpcEvent = z.infer<typeof ipcEventSchema>;
 
 export type RendererApi = {
   invoke(command: IpcCommand): Promise<IpcResult>;
   onEvent(listener: (event: IpcEvent) => void): () => void;
+  /** Absolute path of a file the user dropped on the window. */
+  getPathForFile(file: File): string;
 };

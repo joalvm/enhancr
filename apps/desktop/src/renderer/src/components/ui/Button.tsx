@@ -1,44 +1,42 @@
-import type { ReactNode } from 'react';
+import type { PropsWithChildren } from 'react';
+import { cn } from './cn';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-type ButtonSize = 'sm' | 'md';
 
 type ButtonProps = {
   variant?: ButtonVariant;
-  size?: ButtonSize;
   onClick?: () => void;
   disabled?: boolean;
-  ariaLabel?: string;
-  children: ReactNode;
+  /** The tooltip, and what a screen reader says when the label is not enough. */
+  title?: string;
 };
 
-const variantClass: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-foreground hover:bg-accent-hover',
-  secondary: 'bg-surface-raised text-primary border border-hairline-strong hover:bg-surface-hover',
-  ghost: 'text-secondary hover:text-primary hover:bg-surface-hover',
-  danger: 'text-danger border border-transparent hover:border-danger/30 hover:bg-danger/10',
+const BASE =
+  'inline-flex h-control shrink-0 items-center justify-center gap-1.5 rounded-sm px-3 text-xs font-emphasis transition-colors duration-100 disabled:pointer-events-none disabled:opacity-40';
+
+const VARIANT: Record<ButtonVariant, string> = {
+  primary: 'bg-accent-solid text-accent-foreground hover:bg-accent-solid-hover',
+  secondary: 'border border-control bg-surface-raised text-primary hover:bg-surface-hover',
+  ghost: 'h-control-sm text-secondary hover:bg-surface-hover hover:text-primary',
+  danger: 'text-danger hover:bg-danger/10',
 };
 
-const sizeClass: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-xs gap-1.5',
-  md: 'h-[30px] px-3 text-sm gap-2',
-};
-
+/** A text button; an icon next to the label goes inside `children`. */
 export function Button({
   variant = 'secondary',
-  size = 'md',
   onClick,
   disabled,
-  ariaLabel,
+  title,
   children,
-}: ButtonProps) {
+}: PropsWithChildren<ButtonProps>) {
   return (
     <button
       type="button"
-      aria-label={ariaLabel}
+      data-part="button"
+      title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex items-center justify-center rounded-md font-[510] transition-colors duration-100 disabled:pointer-events-none disabled:opacity-40 ${variantClass[variant]} ${sizeClass[size]}`}
+      className={cn(BASE, VARIANT[variant])}
     >
       {children}
     </button>

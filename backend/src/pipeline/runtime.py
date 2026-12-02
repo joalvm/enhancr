@@ -1,9 +1,10 @@
-"""Runtime layout: where binaries, plugins and models live.
+"""Runtime layout: where binaries, plugins, models and engines live.
 
 `ENHANCR_HOME` is the single root the desktop app points the backend at —
-inside it: `bin/` (ffmpeg, trtexec), `plugins/` (VapourSynth plugin DLLs) and
-`models/` (ONNX files, user-extensible). Everything else derives from here;
-the VapourSynth venv stays wherever python was launched from.
+inside it: `bin/` (ffmpeg, ffprobe, the TensorRT builder), `vs-portable/`
+(VSPipe with its own embedded Python), `plugins/` (VapourSynth plugin DLLs),
+`models/` (ONNX files, user-extensible) and `engines/` (compiled TensorRT
+engines). Everything derives from here.
 """
 
 from __future__ import annotations
@@ -42,13 +43,13 @@ def ffprobe_path() -> Path:
 
 
 def trtexec_path() -> Path | None:
-    """Engine builder binary. tensorrt_rtx matches the TRT-RTX 1.7 inference
-    runtime the v16.4 plugins link — plain trtexec builds engines the new
-    runtime rejects as malformed."""
+    """Engine builder binary. tensorrt_rtx matches the TRT-RTX runtime the
+    v16.4 plugins link — plain trtexec builds engines that runtime rejects."""
     for name in ("tensorrt_rtx.exe", "trtexec.exe"):
         candidate = bin_dir() / name
         if candidate.exists():
             return candidate
+
     return None
 
 
@@ -63,14 +64,9 @@ def plugin_path(name: str) -> Path:
     return plugins_dir() / name
 
 
-def model_path(model_id: str) -> Path:
-    """Any user-dropped ONNX: `<id>.onnx` in the models directory."""
-    return models_dir() / f"{model_id}.onnx"
-
-
 def engine_env(base: dict[str, str] | None = None) -> dict[str, str]:
-    """Environment for spawned pipeline processes: plugin dirs first on PATH
-    so runtime DLLs resolve next to their plugin — the top dir (DirectML,
+    """Environment for spawned processes: plugin dirs first on PATH so
+    runtime DLLs resolve next to their plugin — the top dir (DirectML,
     onnxruntime, the classic `_10` TRT family) plus the TRT-RTX subdir, which
     carries the `nvinfer_11` runtime the v16.4 plugins and the tensorrt_rtx
     builder link against."""

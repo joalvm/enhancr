@@ -16,3 +16,11 @@ where = ["src"]
 
 [project.scripts]
 pipeline = "pipeline.__main__:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "--import-mode=importlib"

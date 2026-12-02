@@ -1,10 +1,11 @@
 """Model catalog — the table that powers `models.list`.
 
-Open by design, like the original app: any `.onnx` file the user drops in the
-models directory shows up and runs. Curated entries add metadata (name,
-architecture, license) for models we know; everything else is catalogued from
-the filename. `installed` reflects whether the ONNX (or a compiled engine)
-is actually on disk.
+Open by design, like the original app: any `.onnx` file the user drops in
+the models directory shows up and runs. The curated table says which models
+are the best at what — the ones a new step starts from — and gives each its
+short name; everything else is catalogued from its filename. `installed`
+says the ONNX is on disk; `engineReady` says a TensorRT engine compiled for
+this machine is.
 """
 
 from __future__ import annotations
@@ -14,160 +15,191 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import runtime
+from ..engines.builder import resolve_engine
 
-_SCALE_RE = re.compile(r"(?:xsx|scale|^up|_up)?(\d)x|xsx(\d)|scale(\d)", re.IGNORECASE)
+# `4x-AnimeSharp`, `RealESRGAN_x4`, `2x_Nome`, `up2x-…`, `…-xsx2`, `scale2.0x`
+_SCALE_RE = re.compile(
+    r"(?:^|[x_-])(\d)x|xsx(\d)|scale(\d+)|up(\d+)x|[x_-]x(\d+)",
+    re.IGNORECASE,
+)
+
+# Architectures that only clean a picture, and waifu2x's denoise-only `noise0_model`.
+_DENOISE_RE = re.compile(r"drunet|scunet|nafnet|restormer|denoise|noise\d", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
 class ModelInfo:
     id: str
-    name: str
-    architecture: str
+    name: str  # the short name shown beside what the model is for
     category: str  # upscale | interpolate | restore
+    use: str | None  # what the catalog recommends it for, as the interface words it
+    recommended: bool  # in the short list a new step starts from
     license: str
     description: str
-    backends: tuple[str, ...]
-    recommended_for: tuple[str, ...]
+    scale: int | None  # upscale factor when known
     file: str  # filename inside the models directory
 
-    def as_json(self, size_mb: float | None) -> dict:
+    def as_json(self, size_mb: float | None, engine_ready: bool) -> dict:
         return {
             "id": self.id,
             "name": self.name,
-            "architecture": self.architecture,
             "category": self.category,
+            "use": self.use,
+            "recommended": self.recommended,
             "license": self.license,
             "description": self.description,
-            "backends": list(self.backends),
-            "recommendedFor": list(self.recommended_for),
+            "scale": self.scale,
+            "engineReady": engine_ready,
             "installed": size_mb is not None,
             "sizeMb": size_mb,
         }
 
 
+# The recommended ones lead their kind: that is the order a menu shows them in.
 CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo(
-        id="realesr-animevideov3",
-        name="RealESRGAN · anime video v3",
-        architecture="CompactSR",
+        id="2x-LiveActionV1",
+        name="LiveActionV1",
         category="upscale",
-        license="BSD-3",
-        description="The fastest anime video upscaler — realtime class, tiny engine.",
-        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
-        recommended_for=("anime",),
-        file="realesr-animevideov3.onnx",
+        use="liveAction",
+        recommended=True,
+        license="CC BY-NC-SA 4.0",
+        description="Fast 2× SPAN upscaler for real-life film and digital video — "
+        "sharpens detail without over-smoothing faces.",
+        scale=2,
+        file="2x-LiveActionV1.onnx",
     ),
     ModelInfo(
-        id="realesrgan-animevideo-x2",
-        name="RealESRGAN · anime video 2x",
-        architecture="SRVGGNet",
+        id="2x-AnimeSharpV4-Fast",
+        name="AnimeSharpV4 Fast",
         category="upscale",
-        license="BSD-3",
-        description="The classic anime video model — small, proven, still solid.",
-        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
-        recommended_for=("anime", "general"),
-        file="RealESRGANv2-animevideo-xsx2.onnx",
+        use="animation",
+        recommended=True,
+        license="CC BY-NC-SA 4.0",
+        description="Fast, faithful 2× upscaler for anime and drawings.",
+        scale=2,
+        file="2x-AnimeSharpV4-Fast.onnx",
     ),
     ModelInfo(
-        id="realesrgan-animevideo-x4",
-        name="RealESRGAN · anime video 4x",
-        architecture="SRVGGNet",
-        category="upscale",
-        license="BSD-3",
-        description="4x variant of the classic anime video model.",
-        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
-        recommended_for=("anime",),
-        file="RealESRGANv2-animevideo-xsx4.onnx",
-    ),
-    ModelInfo(
-        id="rife-4.10",
-        name="RIFE 4.10",
-        architecture="IFNet",
+        id="rife-4.26",
+        name="RIFE 4.26",
         category="interpolate",
+        use="anyVideo",
+        recommended=True,
         license="MIT",
-        description="Practical-RIFE frame interpolation — fast, general purpose.",
-        backends=("tensorrt", "tensorrt-rtx", "ncnn", "directml"),
-        recommended_for=("general", "anime"),
-        file="rife_v4.10.onnx",
+        description="Latest Practical-RIFE frame interpolation — fast, clean motion.",
+        scale=None,
+        file="rife_v4.26.onnx",
     ),
     ModelInfo(
         id="dpir",
-        name="DPIR · denoise",
-        architecture="DRUNet prior",
+        name="DRUNet",
         category="restore",
+        use="colorVideo",
+        recommended=True,
         license="Apache-2.0",
-        description="Plug-and-play denoising with an unfolding prior.",
-        backends=("tensorrt", "directml"),
-        recommended_for=("general",),
+        description="Blind denoiser with adjustable strength — cleans noise while preserving edges and texture.",
+        scale=None,
         file="drunet_color.onnx",
     ),
     ModelInfo(
-        id="drunet_gray",
-        name="DPIR · grayscale",
-        architecture="DRUNet prior",
+        id="drunet_deblocking",
+        name="DRUNet Deblock",
         category="restore",
+        use="compression",
+        recommended=True,
         license="Apache-2.0",
-        description="Blind denoiser prior for monochrome or low-chroma noise.",
-        backends=("tensorrt", "directml"),
-        recommended_for=("general",),
+        description="Removes compression blocking and banding from low-bitrate video.",
+        scale=None,
+        file="drunet_deblocking_color.onnx",
+    ),
+    ModelInfo(
+        id="drunet_gray",
+        name="DRUNet",
+        category="restore",
+        use="monochromeVideo",
+        recommended=True,
+        license="Apache-2.0",
+        description="Blind denoiser for black-and-white or low-chroma video.",
+        scale=None,
         file="drunet_gray.onnx",
     ),
 )
 
+_SEEN = frozenset(Path(model.file).stem for model in CATALOG)
 
-def native_scale(model_id: str) -> int:
-    """Scale inferred from the model filename — the plugin needs the exact
-    ratio the network outputs; a mismatch means wrong-sized frames."""
+
+def model_file(model_id: str) -> Path:
+    """Resolve a model id to its ONNX: curated mapping or `<id>.onnx`."""
+    known = next((model for model in CATALOG if model.id == model_id), None)
+    name = known.file if known else f"{model_id}.onnx"
+
+    return runtime.models_dir() / name
+
+
+def model_scale(model_id: str) -> int | None:
+    """A model's upscale factor: the curated one, else read from its filename, else unknown."""
+    known = next((model for model in CATALOG if model.id == model_id), None)
+    if known is not None:
+        return known.scale
+
     match = _SCALE_RE.search(model_id)
     if match:
         for group in match.groups():
             if group:
                 return int(group)
-    return 4
+
+    return None
 
 
-def model_file(model_id: str) -> Path:
-    """Resolve a model id to its ONNX: curated mapping or `<id>.onnx`."""
-    known = next((m for m in CATALOG if m.id == model_id), None)
-    name = known.file if known else f"{model_id}.onnx"
-    return runtime.models_dir() / name
+def model_category(model_id: str) -> str:
+    """What a model does, read from its filename: a scale it names enlarges the picture, come what may."""
+    lowered = model_id.lower()
+
+    if "rife" in lowered or "gmfss" in lowered:
+        return "interpolate"
+
+    if _SCALE_RE.search(model_id) is None and _DENOISE_RE.search(lowered):
+        return "restore"
+
+    return "upscale"
 
 
 def list_models() -> list[dict]:
+    """The catalog with the recommended models first, then whatever else the folder holds."""
     models_dir = runtime.models_dir()
-    result: list[dict] = []
-    seen: set[str] = set()
+    curated = [
+        model.as_json(_size(models_dir / model.file), resolve_engine(model.id) is not None)
+        for model in CATALOG
+    ]
+    added = [
+        _user_entry(path)
+        for path in sorted(models_dir.glob("*.onnx"))
+        if path.stem not in _SEEN
+    ] if models_dir.exists() else []
 
-    for model in CATALOG:
-        path = models_dir / model.file
-        size = path.stat().st_size / 1e6 if path.exists() else None
-        seen.add(Path(model.file).stem)
-        result.append(model.as_json(size))
-
-    if models_dir.exists():
-        for path in sorted(models_dir.glob("*.onnx")):
-            stem = path.stem
-            if stem in seen:
-                continue
-            seen.add(stem)
-            result.append(_dynamic_entry(stem, path.stat().st_size / 1e6))
-
-    return result
+    # A stable sort keeps the catalog's own order inside each half.
+    return sorted(curated + added, key=lambda model: not model["recommended"])
 
 
-def _dynamic_entry(stem: str, size_mb: float) -> dict:
-    """A user-added model: catalogue it from the filename alone."""
-    lowered = stem.lower()
-    category = "interpolate" if ("rife" in lowered or "gmfss" in lowered) else "upscale"
+def _size(path: Path) -> float | None:
+    return path.stat().st_size / 1e6 if path.exists() else None
+
+
+def _user_entry(path: Path) -> dict:
+    """A model the user added: catalogued from its filename alone."""
+    stem = path.stem
+
     return {
         "id": stem,
         "name": stem,
-        "architecture": "desconocida",
-        "category": category,
-        "license": "custom",
-        "description": "Modelo añadido por el usuario (ONNX en el directorio de modelos).",
-        "backends": ["tensorrt", "directml", "ncnn", "ort"],
-        "recommendedFor": [],
+        "category": model_category(stem),
+        "use": None,
+        "recommended": False,
+        "license": "Custom",
+        "description": "Added by the user (ONNX in the models folder).",
+        "scale": model_scale(stem),
+        "engineReady": resolve_engine(stem) is not None,
         "installed": True,
-        "sizeMb": size_mb,
+        "sizeMb": path.stat().st_size / 1e6,
     }

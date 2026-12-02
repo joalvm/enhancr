@@ -1,28 +1,27 @@
+import { SwitchFace } from './SwitchFace';
+
 type SwitchProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  label: string;
   disabled?: boolean;
-  label?: string;
 };
 
-export function Switch({ checked, onChange, disabled, label }: SwitchProps) {
+/** On or off, with one state name: "checked". */
+export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
   return (
     <button
       type="button"
+      data-part="switch"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      title={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-[18px] w-8 shrink-0 rounded-full border transition-colors duration-100 disabled:opacity-40 ${
-        checked ? 'border-accent bg-accent' : 'border-hairline-strong bg-surface-active'
-      }`}
+      className="inline-flex h-control-sm shrink-0 items-center rounded-sm disabled:opacity-40"
     >
-      <span
-        className={`absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full transition-[left] duration-100 ${
-          checked ? 'left-[15px] bg-white' : 'left-[3px] bg-secondary'
-        }`}
-      />
+      <SwitchFace checked={checked} />
     </button>
   );
 }

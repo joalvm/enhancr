@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type AppSettings, appSettingsSchema, defaultAppSettings } from '@contracts';
 
-/** Where finished renders land — one folder in Documents, nothing else. */
+/** Where finished renders land — inside the app's own folder in Documents. */
 export function defaultOutputDir(documents: string): string {
-  return path.join(documents, 'Outputs');
+  return path.join(documents, 'enhancr', 'outputs');
 }
 
 /**

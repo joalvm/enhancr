@@ -1,38 +1,31 @@
 import { z } from 'zod';
 
-export const themeSchema = z.enum(['system', 'light', 'dark']);
-export type Theme = z.infer<typeof themeSchema>;
-
+/**
+ * User preferences. Only settings that change behaviour live here: a switch
+ * that nothing reads is a lie in the UI.
+ */
 export const appSettingsSchema = z.object({
-  general: z
-    .object({
-      theme: themeSchema.default('system'),
-      language: z.enum(['en', 'es']).default('en'),
-      keepAwake: z.boolean().default(true),
-    })
-    .default({}),
   hardware: z
     .object({
+      /** Concurrent inference streams a new step starts with. */
       numStreams: z.number().int().min(1).max(16).default(4),
-      defaultBackend: z.enum(['tensorrt', 'tensorrt-rtx', 'ncnn', 'directml']).default('tensorrt'),
-      engineCacheDir: z.string().nullish(),
     })
     .default({}),
   paths: z
     .object({
-      /** Runtime root: bin/, plugins/, models/ live here — the backend's ENHANCR_HOME. */
+      /** Runtime root (bin/, plugins/, models/, engines/) — the backend's ENHANCR_HOME. Empty → the bundled one. */
       home: z.string().nullish(),
+      /** Interpreter that runs the backend package. Empty → the bundled one. */
       pythonEnv: z.string().nullish(),
-      ffmpeg: z.string().nullish(),
-      vsPipe: z.string().nullish(),
+      /** Where finished renders land. Empty → the app's output folder in Documents. */
       outputDir: z.string().nullish(),
     })
     .default({}),
   processing: z
     .object({
-      fp16ByDefault: z.boolean().default(true),
+      /** New upscale steps start with tiling on. */
       tilingByDefault: z.boolean().default(false),
-      frameSkipByDefault: z.boolean().default(false),
+      /** New interpolation steps start with scene detection on. */
       sceneDetectionByDefault: z.boolean().default(true),
     })
     .default({}),

@@ -1,185 +1,284 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import type { BackendEvent, BackendRequest, BackendResponse } from '@contracts';
+import {
+  type BackendCommand,
+  type BackendEvent,
+  type BackendRequest,
+  type BackendResponse,
+  backendEventSchema,
+  backendResponseSchema,
+  PROTOCOL_VERSION,
+} from '@contracts';
+import { BackendTransport, type SpawnBackend, type SpawnOptions } from './backend-transport';
+import { PipelineError } from './pipeline-error';
 
 type PipelineEvents = {
   event: (event: BackendEvent) => void;
+  /** True once the backend announced the protocol; false the moment it is gone. */
   status: (connected: boolean) => void;
 };
 
-type PipelineOptions = {
-  pythonEnv: string | null;
-  backendModule: string;
-  /** Runtime root (bin/plugins/models) — passed to the backend as ENHANCR_HOME. */
-  home: string | null;
+export type CallOptions = {
+  /** How long the command may take to answer; null waits however long it takes. */
+  timeoutMs: number | null;
 };
 
-type PendingRequest = {
+type Pending = {
   resolve: (value: unknown) => void;
-  reject: (reason: Error) => void;
-  timer: NodeJS.Timeout;
+  reject: (reason: PipelineError) => void;
+  timer: NodeJS.Timeout | null;
 };
+
+type State = 'stopped' | 'connecting' | 'ready';
+
+// How long a command may take to answer. A job is accepted at once; an engine
+// build answers only when the engine exists, which takes minutes.
+const DEFAULT_TIMEOUT_MS: number = 15_000;
+const TIMEOUTS: Partial<Record<BackendCommand, number | null>> = {
+  'engine.build': null,
+  shutdown: 5_000,
+};
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
 
 /**
- * Connection to the python backend (`python -m enhancr_backend`).
- *
- * Interface: `call(cmd, payload)` for request/response and `on` for the event
- * stream. Everything else — process lifecycle, JSONL framing, request
- * correlation, timeouts, restart — is the implementation. The main process
- * never touches the child process directly.
+ * The python backend as one call surface: `call(cmd, payload)` for
+ * request/response, `on('event')` for what jobs report while they run.
+ * Everything else — process lifetime, the handshake, JSONL framing, request
+ * correlation, deadlines, reconnection with backoff — is the implementation.
  */
 export class PipelineClient {
-  private child: ChildProcessWithoutNullStreams | null = null;
-  private readonly pending = new Map<number, PendingRequest>();
-  private nextId = 1;
-  private buffer = '';
+  private readonly listeners: Partial<PipelineEvents>;
+  private readonly pending = new Map<number, Pending>();
+  private readonly options: SpawnOptions;
+  private readonly spawnBackend: SpawnBackend | null;
+  private transport: BackendTransport | null = null;
+  private state: State = 'stopped';
   private started = false;
+  private nextId = 1;
+  private failures = 0;
+  private reconnect: NodeJS.Timeout | null = null;
 
   constructor(
-    private readonly options: PipelineOptions,
-    private readonly listeners: Partial<PipelineEvents> = {},
-  ) {}
+    options: { pythonEnv: string | null; backendModule: string; home: string | null },
+    listeners: Partial<PipelineEvents> = {},
+    spawnBackend: SpawnBackend | null = null,
+  ) {
+    this.listeners = listeners;
+    this.spawnBackend = spawnBackend;
+    this.options = {
+      command: options.pythonEnv ?? 'python',
+      // -I: nothing from the user's site interferes; -X utf8: a path with
+      // accents or CJK characters crosses the pipe intact.
+      args: ['-I', '-X', 'utf8', '-m', options.backendModule],
+      env: options.home === null ? process.env : { ...process.env, ENHANCR_HOME: options.home },
+    };
+  }
 
-  on<K extends keyof PipelineEvents>(key: K, fn: PipelineEvents[K]): void {
-    this.listeners[key] = fn;
+  on<K extends keyof PipelineEvents>(key: K, listener: PipelineEvents[K]): void {
+    this.listeners[key] = listener;
+  }
+
+  get connected(): boolean {
+    return this.state === 'ready';
   }
 
   start(): void {
-    if (this.started) return;
+    if (this.started) {
+      return;
+    }
+
     this.started = true;
-    this.spawn();
+    this.open();
   }
 
+  /** Stops for good: no answer is coming, nothing restarts. */
   stop(): void {
     this.started = false;
-    this.rejectAll(new Error('Pipeline shutting down'));
-    if (this.child) {
-      this.child.kill();
-      this.child = null;
-    }
+    this.clearReconnect();
+    this.transport?.close();
+    this.transport = null;
+    this.setState('stopped');
+    this.rejectAll(new PipelineError('disconnected', 'The backend was stopped'));
   }
 
-  call(cmd: BackendRequest['cmd'], payload: Record<string, unknown> = {}): Promise<unknown> {
-    const child = this.child;
-    if (!child) {
-      return Promise.reject(new Error('Pipeline not connected'));
+  async call(
+    cmd: BackendCommand,
+    payload: Record<string, unknown> = {},
+    options: Partial<CallOptions> = {},
+  ): Promise<unknown> {
+    // `??` would take "no deadline" (null) for "not specified".
+    const timeoutMs =
+      options.timeoutMs === undefined
+        ? Object.hasOwn(TIMEOUTS, cmd)
+          ? TIMEOUTS[cmd]
+          : DEFAULT_TIMEOUT_MS
+        : options.timeoutMs;
+
+    if (this.state !== 'ready' || this.transport === null) {
+      throw new PipelineError('disconnected', 'The backend is not connected');
     }
-    const id = this.nextId++;
+
+    const id = this.nextId;
+    this.nextId += 1;
+
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`Pipeline request '${cmd}' timed out`));
-      }, 15_000);
+      const timer =
+        timeoutMs === null
+          ? null
+          : setTimeout(() => {
+              this.pending.delete(id);
+              reject(new PipelineError('timeout', `The backend did not answer '${cmd}' in time`));
+            }, timeoutMs);
 
       this.pending.set(id, { resolve, reject, timer });
-      this.write({ id, cmd, payload });
+      this.transport?.send({ id, cmd, payload } satisfies BackendRequest);
     });
   }
 
-  isRunning(): boolean {
-    return this.child !== null;
+  private open(): void {
+    this.setState('connecting');
+
+    const transport = new BackendTransport({
+      line: (text) => this.onLine(text),
+      diagnostic: (text) => console.error('[backend]', text.trim()),
+      exited: (code) => this.onExit(code),
+      failed: (message) => {
+        console.error('[backend] could not start:', message);
+        this.onExit(null);
+      },
+    });
+
+    this.transport = transport;
+    transport.open(this.options, this.spawnBackend ?? undefined);
   }
 
-  private spawn(): void {
-    const python = this.options.pythonEnv ?? 'python';
-    const env: NodeJS.ProcessEnv = this.options.home
-      ? { ...process.env, ENHANCR_HOME: this.options.home }
-      : process.env;
+  private onLine(text: string): void {
+    let raw: unknown;
+
     try {
-      this.child = spawn(python, ['-I', '-m', this.options.backendModule], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-        env,
-      });
-      this.child.on('error', (error) => {
-        console.error('[pipeline] spawn error:', error.message);
-      });
-    } catch (error) {
-      console.error('[pipeline] spawn threw:', error instanceof Error ? error.message : error);
-      this.listeners.status?.(false);
-      this.retryLater();
-      return;
-    }
-
-    const stdout = this.child.stdout;
-    stdout.setEncoding('utf-8');
-    stdout.on('data', (chunk: string) => this.onData(chunk));
-
-    this.child.stderr.setEncoding('utf-8');
-    this.child.stderr.on('data', (chunk: string) => {
-      console.error('[pipeline-stderr]', chunk.trim());
-      // stderr is diagnostics only — surface it as a pipeline-less log line.
-      this.listeners.event?.({ type: 'job.log', jobId: 'system', line: chunk.trim() });
-    });
-
-    this.child.on('exit', (code) => {
-      console.error('[pipeline] backend exited with code', code);
-      this.child = null;
-      this.listeners.status?.(false);
-      this.rejectAll(new Error('Pipeline exited unexpectedly'));
-      if (this.started) this.retryLater();
-    });
-
-    this.listeners.status?.(true);
-  }
-
-  private retryLater(): void {
-    if (!this.started) return;
-    setTimeout(() => this.spawn(), 2_000);
-  }
-
-  private onData(chunk: string): void {
-    this.buffer += chunk;
-    for (const line of this.buffer.split('\n').slice(0, -1)) {
-      if (line.trim().length === 0) continue;
-      this.handleLine(line);
-    }
-    const lastNewline = this.buffer.lastIndexOf('\n');
-    this.buffer = lastNewline === -1 ? this.buffer : this.buffer.slice(lastNewline + 1);
-  }
-
-  private handleLine(line: string): void {
-    let message: unknown;
-    try {
-      message = JSON.parse(line);
+      raw = JSON.parse(text);
     } catch {
-      return; // non-JSON line on stdout — ignore, never crash the app
+      return; // not JSON: nothing here can act on it
     }
 
-    if (isResponse(message)) {
-      const pending = this.pending.get(message.id);
-      if (pending) {
-        clearTimeout(pending.timer);
-        this.pending.delete(message.id);
-        // Unwrap the envelope: callers get the backend payload directly, and
-        // backend errors reject like any other failure.
-        if (message.ok) pending.resolve(message.result);
-        else pending.reject(new Error(message.error ?? 'Backend error'));
+    if (typeof raw === 'object' && raw !== null && 'id' in raw) {
+      const response = backendResponseSchema.safeParse(raw);
+      const settled = response.success ? this.settle(response.data) : false;
+
+      if (!settled) {
+        console.error('[backend] malformed or unsolicited response:', text);
       }
+
       return;
     }
 
-    if (isEvent(message)) {
-      this.listeners.event?.(message);
+    const event = backendEventSchema.safeParse(raw);
+
+    if (!event.success) {
+      console.error('[backend] unknown event:', text);
+      return;
+    }
+
+    this.onEvent(event.data);
+  }
+
+  private settle(response: BackendResponse): boolean {
+    const pending = this.pending.get(response.id);
+
+    if (pending === undefined) {
+      return false;
+    }
+
+    this.pending.delete(response.id);
+    this.clearTimer(pending);
+
+    if (!response.ok) {
+      const error = response.error;
+      pending.reject(
+        new PipelineError(error?.code ?? 'internal', error?.message ?? 'Backend error'),
+      );
+
+      return true;
+    }
+
+    pending.resolve(response.result);
+
+    return true;
+  }
+
+  private onEvent(event: BackendEvent): void {
+    if (event.type !== 'ready') {
+      this.listeners.event?.(event);
+
+      return;
+    }
+
+    // Connected means "it answered": the announcement is the handshake.
+    if (event.protocol === PROTOCOL_VERSION) {
+      this.failures = 0;
+      this.setState('ready');
+
+      return;
+    }
+
+    console.error(
+      `[backend] speaks protocol ${String(event.protocol)}, this app expects ${String(PROTOCOL_VERSION)}`,
+    );
+    this.transport?.close();
+  }
+
+  private onExit(code: number | null): void {
+    if (this.transport === null) {
+      return; // already gone: a failed start reports twice
+    }
+
+    console.error('[backend] exited with code', code);
+    this.transport = null;
+    this.setState('stopped');
+    this.rejectAll(new PipelineError('disconnected', 'The backend disconnected'));
+
+    if (this.started) {
+      this.scheduleReconnect();
     }
   }
 
-  private write(request: BackendRequest): void {
-    this.child?.stdin.write(`${JSON.stringify(request)}\n`);
+  private scheduleReconnect(): void {
+    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** this.failures);
+    this.failures += 1;
+
+    this.reconnect = setTimeout(() => {
+      this.reconnect = null;
+      this.open();
+    }, delay);
   }
 
-  private rejectAll(reason: Error): void {
+  private clearReconnect(): void {
+    if (this.reconnect !== null) {
+      clearTimeout(this.reconnect);
+      this.reconnect = null;
+    }
+  }
+
+  private setState(state: State): void {
+    const wasConnected = this.connected;
+    this.state = state;
+
+    if (wasConnected !== this.connected) {
+      this.listeners.status?.(this.connected);
+    }
+  }
+
+  private rejectAll(reason: PipelineError): void {
     for (const pending of this.pending.values()) {
-      clearTimeout(pending.timer);
+      this.clearTimer(pending);
       pending.reject(reason);
     }
+
     this.pending.clear();
   }
-}
 
-function isResponse(value: unknown): value is BackendResponse {
-  return typeof value === 'object' && value !== null && 'id' in value && 'ok' in value;
-}
-
-function isEvent(value: unknown): value is BackendEvent {
-  return typeof value === 'object' && value !== null && 'type' in value && !('id' in value);
+  private clearTimer(pending: Pending): void {
+    if (pending.timer !== null) {
+      clearTimeout(pending.timer);
+    }
+  }
 }

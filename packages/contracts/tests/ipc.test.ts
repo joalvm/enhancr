@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { ipcCommandSchema, ipcEventSchema } from '../src/ipc.js';
+import { appSettingsSchema, defaultAppSettings } from '../src/settings.js';
+
+const spec = {
+  id: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0',
+  inputPath: 'C:/videos/clip.mp4',
+  output: {
+    directory: null,
+    container: 'mkv',
+    videoCodec: 'auto',
+    quality: 18,
+    hardwareEncoder: true,
+  },
+  steps: [
+    { id: '11111111-2222-4333-8444-555555555555', kind: 'upscale', model: 'm', tiling: false },
+  ],
+  createdAt: 1,
+};
+
+describe('IPC commands', () => {
+  it('jobs:create refuses a spec that is not a job', () => {
+    const parsed = ipcCommandSchema.safeParse({
+      type: 'jobs:create',
+      spec: { ...spec, steps: [] },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it('jobs:create accepts a whole job', () => {
+    const parsed = ipcCommandSchema.safeParse({ type: 'jobs:create', spec });
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it('settings:set refuses settings the schema does not know', () => {
+    const parsed = ipcCommandSchema.safeParse({
+      type: 'settings:set',
+      settings: { hardware: { numStreams: 0 } },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe('the backend status', () => {
+  it('can be asked for, not only waited on: a window that loads late must not miss it', () => {
+    expect(ipcCommandSchema.safeParse({ type: 'app:getState' }).success).toBe(true);
+  });
+});
+
+describe('opening folders', () => {
+  it('jobs:reveal names a job; no command opens whatever path the renderer sends', () => {
+    expect(ipcCommandSchema.safeParse({ type: 'jobs:reveal', id: 'a' }).success).toBe(true);
+    expect(ipcCommandSchema.safeParse({ type: 'shell:openPath', path: 'C:/Windows' }).success).toBe(
+      false,
+    );
+    expect(
+      ipcCommandSchema.safeParse({ type: 'shell:openFolder', folder: 'C:/Windows' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('IPC events', () => {
+  it('window:state says whether the window fills the screen', () => {
+    expect(ipcEventSchema.safeParse({ type: 'window:state', maximized: true }).success).toBe(true);
+    expect(ipcEventSchema.safeParse({ type: 'window:state' }).success).toBe(false);
+  });
+
+  it('job:updated carries a whole, valid job state', () => {
+    const state = {
+      spec,
+      status: 'running',
+      stage: 'render',
+      progress: 0.5,
+      fps: 12.5,
+      etaSeconds: 10,
+      currentFrame: 50,
+      totalFrames: 100,
+      error: null,
+      startedAt: 1,
+      finishedAt: null,
+    };
+
+    expect(ipcEventSchema.safeParse({ type: 'job:updated', state }).success).toBe(true);
+    expect(
+      ipcEventSchema.safeParse({ type: 'job:updated', state: { ...state, progress: 1.5 } }).success,
+    ).toBe(false);
+  });
+
+  it('job:log names the job and carries one line', () => {
+    const parsed = ipcEventSchema.parse({
+      type: 'job:log',
+      id: 'a',
+      line: 'Script evaluation done',
+    });
+
+    expect(parsed.type).toBe('job:log');
+  });
+});
+
+describe('settings', () => {
+  it('come from an empty object — the defaults are the schema', () => {
+    expect(appSettingsSchema.parse({})).toEqual(defaultAppSettings);
+  });
+
+  it('forget the keys an older version saved', () => {
+    const parsed = appSettingsSchema.parse({
+      general: { theme: 'dark', language: 'es', keepAwake: true },
+      hardware: { defaultBackend: 'tensorrt', engineCacheDir: null },
+    });
+
+    expect(parsed).not.toHaveProperty('general');
+    expect(parsed.hardware).not.toHaveProperty('defaultBackend');
+  });
+});

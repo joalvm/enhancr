@@ -38,18 +38,24 @@ renderer ──(IpcCommand/IpcEvent, zod)──► main ──(BackendRequest/Ba
 | `engines.builder` | `engine_path`, `build_engine`, `is_cached`  | trtexec, dynamic shapes, tácticas, cache por GPU  |
 | `jobs.runner`     | `run(spec, emit)`, `cancel(id)`             | scripts VapourSynth, engine resolution, stream y4m→ffmpeg, parseo de progreso |
 
-## Renderer por features
+## Renderer por dominios
 
 ```
 src/renderer/src/
-  app/            raíz: App.tsx compone cromo + features (tabla tipada de vistas)
-  runtime/        módulos por tema: bridge, eventos, stores (nav, jobs, settings, system)
-  components/     primitivas ui/ + cromo (TitleBar, Sidebar, StatusBar)
-  features/<f>/   slice: index.ts (barril) + vista + componentes propios
+  app/            raíz: App.tsx (barra de título + Workspace + un diálogo), event-pump, messages.ts
+  bridge/         lo único que toca window.enhancr
+  chrome/         la barra de título
+  components/ui/  primitivas sin texto propio (Button, Select, Field, Dialog…)
+  shell/          stores vanilla de zustand compartidos: conexión, modelos, ajustes, sistema, ventana, overlay
+  workspace/      el lugar de trabajo: store de la cadena, lib/ (lógica pura con tests), inspector/, viewer/
+  queue/ models/ settings/   la cola y los dos diálogos
+  media/ styles/  formato de datos de vídeo; tokens y estilos
 ```
 
-Las features no se importan entre sí: hablan por stores del `runtime/`. La app importa
-la feature por su `index.ts`.
+Los dominios no se importan entre sí: comparten estado por los stores de `shell/` y
+controles por `components/ui/`. `app/messages.ts` es el único sitio con texto de
+interfaz. Toda decisión que se pueda probar vive en un `lib/` sin React, probada por
+`tests/node/renderer`.
 
 ## Pipeline de video (lo que NO se puede romper)
 
@@ -64,7 +70,15 @@ Reglas completas y presupuestos: skill `performance`.
 
 ## Backend python
 
-- src layout (`backend/src/pipeline`), stdlib pura, python ≥3.11.
+- src layout (`backend/src/pipeline`), stdlib pura, python ≥3.11. Solo los módulos que
+  corre el Python embebido de VSPipe (`render/inference.py`, `render/steps.py`) importan
+  numpy y vapoursynth.
 - Un loop JSONL en `__main__.py`; tabla de comandos en `handle()`.
-- Plantillas de script VapourSynth en `pipeline/{upscale,interpolate}/trt.py` — heredadas
-  del enhancr original y adaptadas (config JSON, fp16, streams, tiling, VMAF, SCDetect).
+- `render/plan.py` convierte un spec en plan de renderizado (rutas resueltas, requisitos
+  comprobados) antes de pedir un fotograma; `render/chain.py` es la entrada de VSPipe y
+  arma el clip: la fuente y cada paso en orden.
+- `engines/` compila y cachea engines TensorRT por GPU; `jobs/` ejecuta un plan de
+  principio a fin; `encode/` elige el encoder según lo que el ffmpeg de la máquina
+  sabe escribir y hace el mux final.
+- `models/catalog.py` lista los modelos curados y cualquier `.onnx` que el usuario
+  deje en la carpeta de modelos; su categoría y factor se leen del nombre del archivo.
