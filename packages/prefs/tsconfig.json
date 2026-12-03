@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@contracts": ["../contracts/src"],
+      "@contracts/*": ["../contracts/src/*"],
+      "@i18n": ["../i18n/src"],
+      "@i18n/*": ["../i18n/src/*"]
+    }
+  },
+  "include": ["src", "tests"]
+}

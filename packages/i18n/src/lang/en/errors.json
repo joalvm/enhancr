@@ -1,0 +1,15 @@
+{
+  "bad-request": "The job settings are not valid.",
+  "unknown-command": "The processing backend did not recognize the request.",
+  "not-found": "A required model, plugin, or file could not be found.",
+  "unavailable": "A required runtime tool (VSPipe, ffmpeg, or engine builder) is missing.",
+  "busy": "Another job is already using the graphics card.",
+  "engine-failed": "Could not optimize the AI model for this graphics card.",
+  "cancelled": "The job was cancelled.",
+  "pipeline-failed": "Processing stopped before the video finished.",
+  "internal": "An unexpected error happened in the processing backend.",
+  "disconnected": "The processing backend stopped unexpectedly.",
+  "timeout": "The processing backend took too long to respond.",
+  "protocol": "The processing backend version does not match this app.",
+  "unknown": "Something went wrong while processing this video."
+}

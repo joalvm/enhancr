@@ -12,18 +12,18 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # noqa: E402 — the steps are siblings of this file
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from vapoursynth import core  # noqa: E402
+import color as color_tags
+import steps
+from vapoursynth import core
 
-import color as color_tags  # noqa: E402
-import steps  # noqa: E402
-
-# `plan` is the path the backend passes through --arg: one read for the whole render.
-with open(os.path.abspath(plan), encoding="utf-8") as plan_file:  # noqa: S601 — the path is the backend's own, in a private workspace
+# `plan` is injected into globals by VSPipe via `--arg plan=<path>`.
+PLAN_PATH: str = globals()["plan"]
+with open(os.path.abspath(PLAN_PATH), encoding="utf-8") as plan_file:
     PLAN = json.load(plan_file)
 
-core.num_threads = max(1, os.cpu_count() // 2)
+core.num_threads = max(1, (os.cpu_count() or 2) // 2)
 
 # Libraries a plugin resolves by name but VapourSynth's loader cannot find
 # (it searches a restricted path) are loaded from the runtime first.

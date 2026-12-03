@@ -16,12 +16,48 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'ui',
+          include: ['packages/ui/tests/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+        },
+      },
+      {
         resolve: {
-          alias: { '@contracts': resolve(import.meta.dirname, 'packages/contracts/src/index.ts') },
+          alias: {
+            '@contracts': resolve(import.meta.dirname, 'packages/contracts/src/index.ts'),
+          },
+        },
+        test: {
+          name: 'i18n',
+          include: ['packages/i18n/tests/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+        },
+      },
+      {
+        resolve: {
+          alias: {
+            '@contracts': resolve(import.meta.dirname, 'packages/contracts/src/index.ts'),
+            '@i18n': resolve(import.meta.dirname, 'packages/i18n/src/index.ts'),
+          },
+        },
+        test: {
+          name: 'prefs',
+          include: ['packages/prefs/tests/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+        },
+      },
+      {
+        resolve: {
+          alias: {
+            '@contracts': resolve(import.meta.dirname, 'packages/contracts/src/index.ts'),
+            '@i18n': resolve(import.meta.dirname, 'packages/i18n/src/index.ts'),
+            '@ui': resolve(import.meta.dirname, 'packages/ui/src/index.ts'),
+          },
         },
         test: {
           name: 'desktop-node',
-          include: ['apps/desktop/tests/node/**/*.test.ts'],
+          include: ['apps/desktop/tests/unit-node/**/*.test.ts'],
           environment: 'node',
         },
       },

@@ -11,9 +11,11 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 SHUTDOWN_GRACE_SECONDS = 15
 
@@ -34,19 +36,27 @@ class Backend:
             encoding="utf-8",
             errors="replace",
         )
-        threading.Thread(target=self._collect, args=(self._process.stdout, self._on_line), daemon=True).start()
-        threading.Thread(target=self._collect, args=(self._process.stderr, self.stderr.append), daemon=True).start()
+        threading.Thread(
+            target=self._collect, args=(self._process.stdout, self._on_line), daemon=True
+        ).start()
+        threading.Thread(
+            target=self._collect, args=(self._process.stderr, self.stderr.append), daemon=True
+        ).start()
 
     def request(self, cmd: str, **payload: Any) -> int:
         assert self._process.stdin is not None
         request_id = self._next_id
         self._next_id += 1
-        self._process.stdin.write(json.dumps({"id": request_id, "cmd": cmd, "payload": payload}) + "\n")
+        self._process.stdin.write(
+            json.dumps({"id": request_id, "cmd": cmd, "payload": payload}) + "\n"
+        )
         self._process.stdin.flush()
 
         return request_id
 
-    def wait_for(self, matches: Callable[[dict[str, Any]], bool], timeout: float = 120) -> dict[str, Any]:
+    def wait_for(
+        self, matches: Callable[[dict[str, Any]], bool], timeout: float = 120
+    ) -> dict[str, Any]:
         """The first message that satisfies `matches`; fails naming what was seen instead."""
         deadline = time.monotonic() + timeout
         with self._changed:
@@ -58,7 +68,8 @@ class Backend:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or not self._changed.wait(remaining):
                     raise AssertionError(
-                        f"no matching message within {timeout}s.\nstdout: {self.messages}\nstderr: {self.stderr}"
+                        f"no matching message within {timeout}s.\n"
+                        f"stdout: {self.messages}\nstderr: {self.stderr}"
                     )
 
     def of_job(self, job_id: str, kind: str) -> list[dict[str, Any]]:
@@ -81,7 +92,7 @@ class Backend:
     def reply_to(self, request_id: int, timeout: float = 120) -> dict[str, Any]:
         return self.wait_for(lambda message: message.get("id") == request_id, timeout)
 
-    def __enter__(self) -> "Backend":
+    def __enter__(self) -> Backend:
         self.wait_for(lambda message: message.get("type") == "ready", timeout=60)
 
         return self
@@ -104,7 +115,9 @@ class Backend:
             sink(line)
 
 
-def upscale_spec(source: Path, out_dir: Path, job_id: str | None = None, **step: Any) -> dict[str, Any]:
+def upscale_spec(
+    source: Path, out_dir: Path, job_id: str | None = None, **step: Any
+) -> dict[str, Any]:
     return spec(
         source,
         out_dir,
@@ -113,7 +126,13 @@ def upscale_spec(source: Path, out_dir: Path, job_id: str | None = None, **step:
     )
 
 
-def spec(source: Path, out_dir: Path, steps: list[dict[str, Any]], job_id: str | None = None, **output: Any) -> dict[str, Any]:
+def spec(
+    source: Path,
+    out_dir: Path,
+    steps: list[dict[str, Any]],
+    job_id: str | None = None,
+    **output: Any,
+) -> dict[str, Any]:
     return {
         "id": job_id or str(uuid.uuid4()),
         "inputPath": str(source),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobStageSchema } from './backend-protocol.js';
+import { backendErrorCodeSchema, jobStageSchema } from './backend-protocol.js';
 
 /**
  * A job is one unit of work in the queue: one input video, an ordered list of
@@ -116,13 +116,13 @@ export const restoreStepSchema = z.object({
   /** ML denoiser model id (open catalog) — needed only when denoiseML is on. */
   model: z.string().min(1).nullish(),
   numStreams: numStreamsSchema,
-  deband: debandModeSchema.default({ enabled: false }),
-  temporal: temporalModeSchema.default({ enabled: false }),
-  denoiseML: denoiseMLModeSchema.default({ enabled: false }),
-  spatial: spatialModeSchema.default({ enabled: false }),
-  sharpen: sharpenModeSchema.default({ enabled: false }),
-  grain: grainModeSchema.default({ enabled: false }),
-  faces: facesModeSchema.default({ enabled: false }),
+  deband: debandModeSchema.prefault({ enabled: false }),
+  temporal: temporalModeSchema.prefault({ enabled: false }),
+  denoiseML: denoiseMLModeSchema.prefault({ enabled: false }),
+  spatial: spatialModeSchema.prefault({ enabled: false }),
+  sharpen: sharpenModeSchema.prefault({ enabled: false }),
+  grain: grainModeSchema.prefault({ enabled: false }),
+  faces: facesModeSchema.prefault({ enabled: false }),
 });
 export type RestoreStep = z.infer<typeof restoreStepSchema>;
 
@@ -157,6 +157,16 @@ export type JobSpec = z.infer<typeof jobSpecSchema>;
 export const jobStatusSchema = z.enum(['queued', 'running', 'completed', 'failed', 'cancelled']);
 export type JobStatus = z.infer<typeof jobStatusSchema>;
 
+/** Machine-readable failure cause across backend and transport, translated in the UI. */
+export const jobErrorCodeSchema = z.enum([
+  ...backendErrorCodeSchema.options,
+  'disconnected',
+  'timeout',
+  'protocol',
+  'unknown',
+]);
+export type JobErrorCode = z.infer<typeof jobErrorCodeSchema>;
+
 export const jobStateSchema = z.object({
   spec: jobSpecSchema,
   status: jobStatusSchema,
@@ -168,6 +178,8 @@ export const jobStateSchema = z.object({
   currentFrame: z.number().nullable(),
   totalFrames: z.number().nullable(),
   error: z.string().nullable(),
+  /** Machine-readable error code for localized display; raw detail stays in `error` and logs. */
+  errorCode: jobErrorCodeSchema.nullable().default(null),
   startedAt: z.number().nullable(),
   finishedAt: z.number().nullable(),
 });

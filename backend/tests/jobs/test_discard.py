@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pipeline.jobs import execute
 from pipeline.protocol import Log
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Channel:
@@ -20,7 +22,9 @@ class Channel:
         self.sent.append(message)
 
 
-HELD = PermissionError(32, "The process cannot access the file because it is being used by another process")
+HELD = PermissionError(
+    32, "The process cannot access the file because it is being used by another process"
+)
 
 
 def test_the_folder_is_gone_once_nothing_holds_it(tmp_path: Path) -> None:

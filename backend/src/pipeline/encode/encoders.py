@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 _HEADER = "Supported pixel formats:"
 PROBE_TIMEOUT_SECONDS = 60
@@ -19,32 +23,44 @@ def available(ffmpeg: Path) -> frozenset[str]:
 
 def pixel_formats(ffmpeg: Path, encoder: str) -> frozenset[str]:
     """The pixel formats an encoder accepts, in its own order of preference."""
-    return _cached(f"formats:{ffmpeg}:{encoder}", ffmpeg, [f"-h", f"encoder={encoder}"], _parse_formats)
+    return _cached(
+        f"formats:{ffmpeg}:{encoder}", ffmpeg, ["-h", f"encoder={encoder}"], _parse_formats
+    )
 
 
-def works(ffmpeg: Path, encoder: str, width: int, height: int, pixel_format: str) -> bool:
-    """Whether this machine can really encode one such frame.
-
-    ffmpeg lists every encoder it was built with; whether the GPU behind a
-    hardware one exists, or accepts a frame that small, only an encode says.
-    An encode that never answers says no: a wedged encoder is skipped and the
-    job goes on in software, instead of dying on the probe."""
+def works(  # noqa: PLR0913, PLR0917 — stable 5-arg probe signature used by callers and tests
+    ffmpeg: Path, encoder: str, width: int, height: int, pixel_format: str
+) -> bool:
+    """Whether this machine can really encode one such frame."""
     key = (str(ffmpeg), encoder, width, height, pixel_format)
 
     if key not in _capable:
-        _capable[key] = _probe(ffmpeg, encoder, width, height, pixel_format)
+        _capable[key] = _probe(ffmpeg, encoder, (width, height), pixel_format)
 
     return _capable[key]
 
 
-def _probe(ffmpeg: Path, encoder: str, width: int, height: int, pixel_format: str) -> bool:
+def _probe(ffmpeg: Path, encoder: str, size: tuple[int, int], pixel_format: str) -> bool:
+    width, height = size
     try:
         probe = subprocess.run(
             [
-                str(ffmpeg), "-v", "error",
-                "-f", "lavfi", "-i", f"color=black:s={width}x{height}:r=24",
-                "-frames:v", "1", "-c:v", encoder, "-pix_fmt", pixel_format,
-                "-f", "null", "-",
+                str(ffmpeg),
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color=black:s={width}x{height}:r=24",
+                "-frames:v",
+                "1",
+                "-c:v",
+                encoder,
+                "-pix_fmt",
+                pixel_format,
+                "-f",
+                "null",
+                "-",
             ],
             capture_output=True,
             timeout=PROBE_TIMEOUT_SECONDS,
@@ -56,7 +72,9 @@ def _probe(ffmpeg: Path, encoder: str, width: int, height: int, pixel_format: st
     return probe.returncode == 0
 
 
-def _cached(key: str, ffmpeg: Path, arguments: list[str], parse) -> frozenset[str]:
+def _cached(
+    key: str, ffmpeg: Path, arguments: list[str], parse: Callable[[str], list[str]]
+) -> frozenset[str]:
     if key not in _cache:
         listing = subprocess.run(
             [str(ffmpeg), "-hide_banner", *arguments],
@@ -73,10 +91,9 @@ def _cached(key: str, ffmpeg: Path, arguments: list[str], parse) -> frozenset[st
 
 
 def _parse_encoders(listing: str) -> list[str]:
-    names = []
+    names: list[str] = []
     for line in listing.splitlines():
         columns = line.split()
-        # " V....D hevc_nvenc  NVIDIA NVENC HEVC encoder" — flags, name, description.
         if len(columns) >= 2 and columns[0][0] in "VAS" and "." in columns[0]:
             names.append(columns[1])
 

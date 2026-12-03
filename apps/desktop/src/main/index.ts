@@ -1,12 +1,13 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { IpcEvent } from '@contracts';
-import { app, type BrowserWindow, Menu, powerSaveBlocker, shell } from 'electron';
+import { app, type BrowserWindow, Menu, nativeTheme, powerSaveBlocker, shell } from 'electron';
 import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
 import { resolveRuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, SettingsStore } from './services/settings';
+import { applyWindowAppearance, resolveStartupTheme } from './window/appearance';
 import { createWindow } from './window/create-window';
 import { grantMediaScheme, registerMediaProtocol } from './window/media-protocol';
 
@@ -69,7 +70,12 @@ app.whenReady().then(async () => {
   pipeline.start();
   await jobs.load();
 
-  mainWindow = createWindow();
+  const initialTheme = resolveStartupTheme(
+    settings.get().appearance,
+    nativeTheme.shouldUseDarkColors,
+  );
+  mainWindow = createWindow(initialTheme);
+  applyWindowAppearance(mainWindow, initialTheme);
   syncWindowState();
   mainWindow.on('maximize', syncWindowState);
   mainWindow.on('unmaximize', syncWindowState);

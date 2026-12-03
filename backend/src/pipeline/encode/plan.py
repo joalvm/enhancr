@@ -7,9 +7,12 @@ are the ones the source declared. Nothing here assumes a format.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from typing import TYPE_CHECKING
 
 from ..errors import UNAVAILABLE, BackendError
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 NVENC = {"hevc": "hevc_nvenc", "h264": "h264_nvenc", "av1": "av1_nvenc"}
 SOFTWARE = {"hevc": "libx265", "h264": "libx264", "av1": "libsvtav1"}
@@ -69,7 +72,11 @@ def encoder_candidates(container: str, codec: str, hardware: bool) -> list[str]:
         # WebM holds AV1 and VP9 only.
         return (["av1_nvenc"] if hardware else []) + ["libsvtav1", "libvpx-vp9"]
 
-    wanted = ("hevc", "h264", "av1") if codec == "auto" else (codec,) + tuple(c for c in CODEC_ORDER if c != codec)
+    wanted = (
+        ("hevc", "h264", "av1")
+        if codec == "auto"
+        else (codec, *tuple(c for c in CODEC_ORDER if c != codec))
+    )
 
     return ([NVENC[c] for c in wanted] if hardware else []) + [SOFTWARE[c] for c in wanted]
 
@@ -107,16 +114,16 @@ def color_args(
     """Tags the file carries so every player shows the colors the source had."""
     args: list[str] = []
 
-    if MATRICES.get(matrix):
+    if matrix in MATRICES:
         args += ["-colorspace", MATRICES[matrix]]
 
-    if TRANSFERS.get(transfer):
+    if transfer is not None and transfer in TRANSFERS:
         args += ["-color_trc", TRANSFERS[transfer]]
 
-    if PRIMARIES.get(primaries):
+    if primaries is not None and primaries in PRIMARIES:
         args += ["-color_primaries", PRIMARIES[primaries]]
 
-    if RANGES.get(sample_range):
+    if sample_range is not None and sample_range in RANGES:
         args += ["-color_range", RANGES[sample_range]]
 
     return args

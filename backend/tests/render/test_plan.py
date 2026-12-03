@@ -33,9 +33,11 @@ def _field(number: int, payload: bytes) -> bytes:
 
 
 def _onnx(dims: list[Any], elem_type: int = 1) -> bytes:
-    """The smallest ModelProto whose single input declares `dims` (ints, or names for dynamic axes)."""
+    """Smallest ModelProto whose single input declares `dims` (ints or dynamic axis names)."""
     shape = b"".join(
-        _field(1, b"\x08" + _varint(dim)) if isinstance(dim, int) else _field(1, _field(2, dim.encode()))
+        _field(1, b"\x08" + _varint(dim))
+        if isinstance(dim, int)
+        else _field(1, _field(2, dim.encode()))
         for dim in dims
     )
     tensor = b"\x08" + _varint(elem_type) + _field(2, shape)  # elem_type + shape
@@ -86,7 +88,13 @@ def job(*steps: dict[str, Any], **overrides: Any) -> dict[str, Any]:
     return {
         "id": JOB,
         "inputPath": str(Path(overrides.pop("input", "C:/nowhere/clip.mp4"))),
-        "output": {"directory": None, "container": "mkv", "videoCodec": "auto", "quality": 18, "hardwareEncoder": True},
+        "output": {
+            "directory": None,
+            "container": "mkv",
+            "videoCodec": "auto",
+            "quality": 18,
+            "hardwareEncoder": True,
+        },
         "steps": list(steps),
         **overrides,
     }
@@ -100,7 +108,10 @@ def test_a_job_comes_back_as_a_plan_with_every_path_resolved(fake_runtime: Path)
 
     assert plan["jobId"] == JOB
     inference = plan["steps"][0]["inference"]
-    assert Path(inference["onnx"]).read_bytes() == (fake_runtime / "models" / "2x-LiveActionV1.onnx").read_bytes()
+    assert (
+        Path(inference["onnx"]).read_bytes()
+        == (fake_runtime / "models" / "2x-LiveActionV1.onnx").read_bytes()
+    )
     assert inference["scale"] == 2
     assert inference["engine"] is None
     assert Path(plan["plugins"]["lsmas"]).exists()
@@ -128,7 +139,9 @@ def test_a_missing_input_video_is_named(fake_runtime: Path) -> None:
 
 def test_a_missing_model_is_named(fake_runtime: Path) -> None:
     with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "upscale", "model": "ghost"}, input=str(fake_runtime.parent / "clip.mp4")))
+        build_plan(
+            job({"kind": "upscale", "model": "ghost"}, input=str(fake_runtime.parent / "clip.mp4"))
+        )
 
     assert failure.value.code == "not-found"
     assert "ghost" in failure.value.message
@@ -136,7 +149,9 @@ def test_a_missing_model_is_named(fake_runtime: Path) -> None:
 
 def test_a_model_with_a_fixed_input_size_cannot_take_whole_frames(fake_runtime: Path) -> None:
     with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "upscale", "model": "fixed"}, input=str(fake_runtime.parent / "clip.mp4")))
+        build_plan(
+            job({"kind": "upscale", "model": "fixed"}, input=str(fake_runtime.parent / "clip.mp4"))
+        )
 
     assert failure.value.code == "bad-request"
     assert "512×512" in failure.value.message
@@ -153,7 +168,12 @@ def test_each_enabled_mode_requires_its_plugin(fake_runtime: Path) -> None:
     (fake_runtime / "plugins" / "neo-f3kdb.dll").unlink()
 
     with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "restore", "deband": {"enabled": True}}, input=str(fake_runtime.parent / "clip.mp4")))
+        build_plan(
+            job(
+                {"kind": "restore", "deband": {"enabled": True}},
+                input=str(fake_runtime.parent / "clip.mp4"),
+            )
+        )
 
     assert failure.value.code == "not-found"
     assert "neo-f3kdb.dll" in failure.value.message
@@ -163,7 +183,12 @@ def test_faces_needs_its_models(fake_runtime: Path) -> None:
     (fake_runtime / "models" / "faces" / "yunet-merged.onnx").unlink()
 
     with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "restore", "faces": {"enabled": True}}, input=str(fake_runtime.parent / "clip.mp4")))
+        build_plan(
+            job(
+                {"kind": "restore", "faces": {"enabled": True}},
+                input=str(fake_runtime.parent / "clip.mp4"),
+            )
+        )
 
     assert failure.value.code == "not-found"
     assert "yunet-merged.onnx" in failure.value.message
@@ -181,7 +206,12 @@ def test_an_incomplete_runtime_stops_the_job_before_it_starts(fake_runtime: Path
 
 def test_scene_detection_turns_off_without_its_plugin(fake_runtime: Path) -> None:
     (fake_runtime / "plugins" / "misc.dll").unlink()
-    interpolate = {"kind": "interpolate", "model": "rife-4.26", "multiplier": 2, "sceneDetection": True}
+    interpolate = {
+        "kind": "interpolate",
+        "model": "rife-4.26",
+        "multiplier": 2,
+        "sceneDetection": True,
+    }
 
     plan = build_plan(job(interpolate, input=str(fake_runtime.parent / "clip.mp4")))
 
@@ -207,7 +237,9 @@ def test_a_half_precision_model_is_marked_in_the_plan(fake_runtime: Path) -> Non
     (fake_runtime / "models" / "half.onnx").write_bytes(_onnx([1, 3, "h", "w"], elem_type=10))
 
     full = build_plan(job(UPSCALE, input=str(fake_runtime.parent / "clip.mp4")))
-    half = build_plan(job({"kind": "upscale", "model": "half"}, input=str(fake_runtime.parent / "clip.mp4")))
+    half = build_plan(
+        job({"kind": "upscale", "model": "half"}, input=str(fake_runtime.parent / "clip.mp4"))
+    )
 
     assert full["steps"][0]["inference"]["half"] is False
     assert half["steps"][0]["inference"]["half"] is True

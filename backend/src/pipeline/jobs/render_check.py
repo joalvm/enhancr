@@ -9,12 +9,15 @@ clip promised was written, and the file is not empty.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import PIPELINE_FAILED, BackendError
 
+if TYPE_CHECKING:
+    from pathlib import Path
 
-def check_render(
+
+def check_render(  # noqa: PLR0913, PLR0917 — stable 5-arg verification signature tested directly
     vspipe_code: int, ffmpeg_code: int, written: int | None, promised: int, file: Path
 ) -> None:
     """Raises unless the render is whole."""

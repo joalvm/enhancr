@@ -1,4 +1,4 @@
-"""Engine builds on request: the build runs on the caller's thread and its phases reach the UI as events."""
+"""Engine builds on request: runs on caller's thread and streams build phases to UI."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from .fit import Build, build_engine_resilient
 
 BuildReport = Callable[[Path | BackendError], None]
 
-# The builder's own wording decides the phase; anything else is just output.
 _PHASES = (
     ("parsing", re.compile(r"\bparsing\b", re.IGNORECASE)),
     ("building", re.compile(r"\bbuilding\b", re.IGNORECASE)),
@@ -20,7 +19,9 @@ _PHASES = (
 )
 
 
-def build(onnx: Path, model_id: str, build_id: str, channel: Channel, report: BuildReport) -> None:
+def build(  # noqa: PLR0913, PLR0917 — matches Backend.Build callback protocol
+    onnx: Path, model_id: str, build_id: str, channel: Channel, report: BuildReport
+) -> None:
     phase: str | None = None
 
     def on_output(line: str) -> None:

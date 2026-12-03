@@ -34,7 +34,9 @@ def test_a_line_split_across_reads_is_not_cut_in_two() -> None:
     tracker = ProgressTracker()
 
     assert tracker.feed("Script eval", now=0.0) == []
-    assert tracker.feed("uation done in 1.3 seconds\n", now=0.0) == [Line("Script evaluation done in 1.3 seconds")]
+    assert tracker.feed("uation done in 1.3 seconds\n", now=0.0) == [
+        Line("Script evaluation done in 1.3 seconds")
+    ]
 
 
 def test_the_announcement_becomes_the_contract() -> None:

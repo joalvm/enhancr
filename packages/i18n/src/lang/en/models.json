@@ -1,0 +1,37 @@
+{
+  "title": "Models",
+  "close": "Close",
+  "hint": "To add a model, drop its .onnx file into the models folder. It shows up here, ready to use.",
+  "openFolder": "Open models folder",
+  "engineReady": "Optimized",
+  "engineMissing": "Not optimized yet",
+  "engineHint": "Optimizing adapts a model to this graphics card, so it runs faster. Once is enough.",
+  "build": "Optimize",
+  "buildDone": "Optimized",
+  "buildFailed": "Optimizing failed",
+  "missing": "Not installed",
+  "none": "No models of this kind yet",
+  "scale": "{{scale}}× bigger",
+  "tagged": "{{name}} {{scale}}×",
+  "others": "Other models",
+  "categories": {
+    "upscale": "Increase resolution",
+    "interpolate": "Smooth motion",
+    "restore": "Clean up picture"
+  },
+  "uses": {
+    "liveAction": "For real-life video",
+    "animation": "For anime and drawings",
+    "anyVideo": "For any video",
+    "colorVideo": "For color video",
+    "compression": "For compressed video",
+    "monochromeVideo": "For black-and-white video"
+  },
+  "phases": {
+    "parsing": "Reading",
+    "building": "Building",
+    "refitting": "Adjusting",
+    "done": "Done"
+  },
+  "loading": "Loading the models…"
+}

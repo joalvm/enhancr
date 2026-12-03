@@ -1,4 +1,5 @@
 {
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
     "includes": [
       "**",
@@ -24,23 +25,76 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 10
+          }
+        },
+        "noUselessLoneBlockStatements": "error",
+        "useSimplifiedLogicExpression": "error"
+      },
       "correctness": {
         "noUnusedVariables": "error",
+        "noUnusedImports": "error",
         "noUndeclaredVariables": "error",
-        "useExhaustiveDependencies": "warn"
+        "useExhaustiveDependencies": "error"
       },
-      "suspicious": {
-        "noExplicitAny": "error",
-        "noConsole": "off"
+      "nursery": {
+        "noFloatingPromises": "error"
       },
       "style": {
         "useConst": "error",
         "noParameterAssign": "error",
         "useImportType": "error",
-        "noNonNullAssertion": "warn"
+        "useExportType": "error",
+        "noNonNullAssertion": "error",
+        "useBlockStatements": "error",
+        "noUselessElse": "error",
+        "noNestedTernary": "error",
+        "noDefaultExport": "error",
+        "useConsistentArrayType": {
+          "level": "error",
+          "options": {
+            "syntax": "shorthand"
+          }
+        }
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noDoubleEquals": "error",
+        "noConsole": "off"
       }
     }
   },
+  "overrides": [
+    {
+      "includes": [
+        "**/*.config.ts",
+        "**/*.config.mjs",
+        "**/*.config.cjs",
+        "**/.dependency-cruiser.cjs"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "**/tests/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    }
+  ],
   "css": {
     "parser": {
       "tailwindDirectives": true

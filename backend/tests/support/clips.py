@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from pipeline import runtime
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 ENCODE = {
     "h264": ("-c:v", "libx264", "-pix_fmt", "yuv420p"),
@@ -50,8 +52,13 @@ def make_clip(
     path.parent.mkdir(parents=True, exist_ok=True)
     command = [
         str(runtime.ffmpeg_path()),
-        "-v", "error", "-y",
-        "-f", "lavfi", "-i", PATTERNS[pattern].format(size=f"{size[0]}x{size[1]}", rate=rate),
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        PATTERNS[pattern].format(size=f"{size[0]}x{size[1]}", rate=rate),
     ]
 
     if audio:
@@ -64,7 +71,9 @@ def make_clip(
         command += ["-c:a", audio, "-shortest"]
 
     command.append(str(path))
-    made = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    made = subprocess.run(
+        command, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
 
     if made.returncode != 0:
         raise RuntimeError(f"could not make the test clip {path.name}: {made.stderr.strip()}")
@@ -79,11 +88,13 @@ def probe(path: Path) -> dict[str, Any]:
     result = subprocess.run(
         [
             str(runtime.ffprobe_path()),
-            "-v", "error",
+            "-v",
+            "error",
             "-count_frames",
             "-show_entries",
             "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,nb_read_frames:format=duration",
-            "-of", "json",
+            "-of",
+            "json",
             str(path),
         ],
         check=True,
@@ -124,8 +135,18 @@ def gray_frames(path: Path, count: int = 4) -> np.ndarray:
     width, height = dimensions(path)
     raw = subprocess.run(
         [
-            str(runtime.ffmpeg_path()), "-v", "error", "-i", str(path),
-            "-frames:v", str(count), "-f", "rawvideo", "-pix_fmt", "gray", "-",
+            str(runtime.ffmpeg_path()),
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-frames:v",
+            str(count),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "gray",
+            "-",
         ],
         check=True,
         capture_output=True,

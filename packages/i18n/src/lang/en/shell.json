@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "enhancr"
+  },
+  "titlebar": {
+    "noVideo": "No video loaded",
+    "models": "Models",
+    "settings": "Settings",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "backend": {
+    "connecting": "Starting up…",
+    "noGpu": "No graphics card detected"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "reload": "Reload"
+  }
+}

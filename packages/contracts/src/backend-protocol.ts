@@ -50,7 +50,7 @@ export type BackendCommand = z.infer<typeof backendCommandSchema>;
 export const backendRequestSchema = z.object({
   id: z.number().int(),
   cmd: backendCommandSchema,
-  payload: z.record(z.unknown()).default({}),
+  payload: z.record(z.string(), z.unknown()).default({}),
 });
 export type BackendRequest = z.infer<typeof backendRequestSchema>;
 

@@ -12,6 +12,7 @@ import type { JobStore } from './services/jobs';
 import type { PipelineClient } from './services/pipeline';
 import type { RuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, type SettingsStore } from './services/settings';
+import { applyWindowAppearance } from './window/appearance';
 
 export type IpcDeps = {
   settings: SettingsStore;
@@ -53,14 +54,19 @@ async function run(
   event: IpcMainInvokeEvent,
   deps: IpcDeps,
 ): Promise<unknown> {
+  if (command.type.startsWith('jobs:')) {
+    return runJobCommand(command, deps);
+  }
+
+  if (command.type.startsWith('window:')) {
+    return runWindowCommand(command, event);
+  }
+
+  return runGeneralCommand(command, event, deps);
+}
+
+async function runJobCommand(command: IpcCommand, deps: IpcDeps): Promise<unknown> {
   switch (command.type) {
-    case 'system:getInfo':
-      return deps.pipeline.call('system.info');
-    case 'app:getState':
-      return appStateSchema.parse({
-        connected: deps.pipeline.connected,
-        maximized: windowOf(event)?.isMaximized() ?? false,
-      }) satisfies AppState;
     case 'jobs:list':
       return deps.jobs.list();
     case 'jobs:create':
@@ -79,29 +85,82 @@ async function run(
     case 'jobs:remove':
       deps.jobs.remove(command.id);
       return null;
-    case 'jobs:retry': {
-      const state = deps.jobs.retry(command.id);
+    case 'jobs:retry':
+      return retryJob(command.id, deps);
+    case 'jobs:reveal':
+      return revealJob(command.id, deps);
+    default:
+      throw new Error(`Unhandled job command: ${command.type}`);
+  }
+}
 
-      if (state === undefined) {
-        throw new Error('Only a failed or cancelled job can be retried');
-      }
+function retryJob(id: string, deps: IpcDeps): unknown {
+  const state = deps.jobs.retry(id);
 
-      return state;
-    }
-    case 'jobs:reveal': {
-      // The folder comes from what the job was created with, never from the renderer.
-      const job = deps.jobs.list().find((entry) => entry.spec.id === command.id);
+  if (state === undefined) {
+    throw new Error('Only a failed or cancelled job can be retried');
+  }
 
-      if (job === undefined) {
-        throw new Error('There is no job with that id');
-      }
+  return state;
+}
 
-      const folder = job.spec.output.directory ?? outputDir(deps);
+async function revealJob(id: string, deps: IpcDeps): Promise<string> {
+  // The folder comes from what the job was created with, never from the renderer.
+  const job = deps.jobs.list().find((entry) => entry.spec.id === id);
 
-      await fs.mkdir(folder, { recursive: true });
+  if (job === undefined) {
+    throw new Error('There is no job with that id');
+  }
 
-      return deps.openPath(folder);
-    }
+  const folder = job.spec.output.directory ?? outputDir(deps);
+
+  await fs.mkdir(folder, { recursive: true });
+
+  return deps.openPath(folder);
+}
+
+function runWindowCommand(command: IpcCommand, event: IpcMainInvokeEvent): unknown {
+  const window = windowOf(event);
+
+  if (command.type === 'window:minimize') {
+    window?.minimize();
+    return null;
+  }
+
+  if (command.type === 'window:close') {
+    window?.close();
+    return null;
+  }
+
+  if (window === null) {
+    return null;
+  }
+
+  if (window.isMaximized()) {
+    window.unmaximize();
+    return false;
+  }
+
+  window.maximize();
+  return true;
+}
+
+async function runGeneralCommand(
+  command: IpcCommand,
+  event: IpcMainInvokeEvent,
+  deps: IpcDeps,
+): Promise<unknown> {
+  switch (command.type) {
+    case 'system:getInfo':
+      return deps.pipeline.call('system.info');
+    case 'app:getState':
+      return appStateSchema.parse({
+        connected: deps.pipeline.connected,
+        maximized: windowOf(event)?.isMaximized() ?? false,
+      }) satisfies AppState;
+    case 'app:setAppearance':
+      applyWindowAppearance(windowOf(event), command.theme);
+      return null;
     case 'settings:get':
       return deps.settings.get();
     case 'settings:set':
@@ -109,8 +168,6 @@ async function run(
     case 'models:list':
       return deps.pipeline.call('models.list');
     case 'models:buildEngine':
-      // Engine compilation is GPU-specific and slow: the backend answers once
-      // the engine exists, however long that takes.
       return deps.pipeline.call('engine.build', { modelId: command.id });
     case 'files:pickVideo':
       return (await pick(event, { properties: ['openFile'], filters: [VIDEO_FILTER] }))[0] ?? null;
@@ -124,29 +181,8 @@ async function run(
     }
     case 'media:probe':
       return deps.pipeline.call('media.probe', { path: command.path });
-    case 'window:minimize':
-      windowOf(event)?.minimize();
-      return null;
-    case 'window:maximizeToggle': {
-      const window = windowOf(event);
-
-      if (window === null) {
-        return null;
-      }
-
-      if (window.isMaximized()) {
-        window.unmaximize();
-
-        return false;
-      }
-
-      window.maximize();
-
-      return true;
-    }
-    case 'window:close':
-      windowOf(event)?.close();
-      return null;
+    default:
+      throw new Error(`Unhandled command: ${command.type}`);
   }
 }
 

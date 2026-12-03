@@ -9,6 +9,7 @@ import platform
 import subprocess
 import sys
 from dataclasses import dataclass
+from typing import Any
 
 _NVIDIA_QUERY = "name,memory.total,driver_version"
 
@@ -20,7 +21,7 @@ class Gpu:
     vram_mb: int | None
     driver_version: str | None
 
-    def as_json(self) -> dict:
+    def as_json(self) -> dict[str, Any]:
         return {
             "vendor": self.vendor,
             "name": self.name,
@@ -74,7 +75,7 @@ def gpu_memory_mb() -> int | None:
     return None if gpu is None else gpu.vram_mb
 
 
-def system_info() -> dict:
+def system_info() -> dict[str, Any]:
     from .. import runtime
 
     ffmpeg = runtime.ffmpeg_path()

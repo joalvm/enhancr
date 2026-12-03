@@ -71,9 +71,9 @@ class ProgressTracker:
             self._pending += chunk
             # A carriage return ends a progress update just like a newline does.
             *lines, self._pending = re.split(r"[\r\n]", self._pending)
-            outcomes = [outcome for line in lines if (outcome := self._read(line.strip(), now)) is not None]
-
-        return outcomes
+            return [
+                outcome for line in lines if (outcome := self._read(line.strip(), now)) is not None
+            ]
 
     def _read(self, line: str, now: float) -> Outcome | None:
         if line == "":

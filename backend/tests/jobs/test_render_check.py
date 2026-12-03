@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from pipeline.errors import BackendError
 from pipeline.jobs.render_check import check_render
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture
@@ -18,11 +21,15 @@ def file(tmp_path: Path) -> Path:
     return made
 
 
-def test_both_processes_done_and_every_frame_written_is_a_render(tmp_path: Path, file: Path) -> None:
+def test_both_processes_done_and_every_frame_written_is_a_render(
+    tmp_path: Path, file: Path
+) -> None:
     check_render(0, 0, 146, 146, file)
 
 
-def test_a_vspipe_that_died_halfway_is_a_failure_even_if_ffmpeg_was_happy(tmp_path: Path, file: Path) -> None:
+def test_a_vspipe_that_died_halfway_is_a_failure_even_if_ffmpeg_was_happy(
+    tmp_path: Path, file: Path
+) -> None:
     with pytest.raises(BackendError) as failure:
         check_render(1, 0, 73, 146, file)
 
@@ -30,7 +37,9 @@ def test_a_vspipe_that_died_halfway_is_a_failure_even_if_ffmpeg_was_happy(tmp_pa
     assert "VSPipe exited with code 1" in failure.value.message
 
 
-def test_a_short_render_is_a_failure_even_when_both_exit_codes_are_zero(tmp_path: Path, file: Path) -> None:
+def test_a_short_render_is_a_failure_even_when_both_exit_codes_are_zero(
+    tmp_path: Path, file: Path
+) -> None:
     # The pipe hides the cause: VSPipe closes early, ffmpeg sees a clean end of input.
     with pytest.raises(BackendError) as failure:
         check_render(0, 0, 73, 146, file)

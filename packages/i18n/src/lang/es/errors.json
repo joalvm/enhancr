@@ -1,0 +1,15 @@
+{
+  "bad-request": "La configuración del trabajo no es válida.",
+  "unknown-command": "El motor de proceso no reconoció la petición.",
+  "not-found": "Falta un modelo, plugin o archivo necesario.",
+  "unavailable": "Falta una herramienta del entorno (VSPipe, ffmpeg o compilador de motores).",
+  "busy": "Otro trabajo ya está usando la tarjeta gráfica.",
+  "engine-failed": "No se pudo optimizar el modelo de IA para esta tarjeta gráfica.",
+  "cancelled": "El trabajo se canceló.",
+  "pipeline-failed": "El proceso se detuvo antes de terminar el vídeo.",
+  "internal": "Ocurrió un error inesperado en el motor de proceso.",
+  "disconnected": "El motor de proceso se detuvo inesperadamente.",
+  "timeout": "El motor de proceso tardó demasiado en responder.",
+  "protocol": "La versión del motor de proceso no coincide con la aplicación.",
+  "unknown": "Algo salió mal al procesar este vídeo."
+}

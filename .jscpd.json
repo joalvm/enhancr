@@ -1,0 +1,17 @@
+{
+  "minTokens": 70,
+  "threshold": 0,
+  "format": ["typescript", "tsx", "python"],
+  "path": ["packages/contracts/src", "apps/desktop/src", "backend/src"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/out/**",
+    "**/.venv/**",
+    "**/tests/**",
+    "**/*.test.*",
+    "**/*.d.ts",
+    "**/generated/**"
+  ],
+  "reporters": ["console"]
+}

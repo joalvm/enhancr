@@ -1,0 +1,157 @@
+{
+  "viewer": {
+    "drop": "Arrastra un vídeo aquí",
+    "dropHint": "Cualquier formato, tamaño o velocidad de fotogramas",
+    "browse": "Elegir vídeo",
+    "change": "Cambiar vídeo",
+    "play": "Reproducir (Espacio)",
+    "pause": "Pausar (Espacio)",
+    "stepBack": "Fotograma anterior (←)",
+    "stepForward": "Fotograma siguiente (→)",
+    "seek": "Posición",
+    "frameOf": "{{frame}} / {{total}} fotogramas",
+    "probeFailed": "No se pudo leer el vídeo",
+    "previewUnavailable": "Este vídeo no se puede previsualizar aquí",
+    "previewHint": "Se puede procesar igualmente — añade una mejora y ponlo en la cola"
+  },
+  "facts": {
+    "unknown": "—",
+    "audio_one": "sonido",
+    "audio_other": "{{count}} pistas de audio",
+    "subtitles_one": "subtítulos",
+    "subtitles_other": "{{count}} pistas de subtítulos",
+    "noAudio": "sin sonido",
+    "fps": "{{rate}} fps",
+    "frames": "{{count}} fotogramas"
+  },
+  "chain": {
+    "title": "Mejoras",
+    "count_one": "{{count}} mejora",
+    "count_other": "{{count}} mejoras",
+    "source": "Tu vídeo",
+    "add": "Añadir mejora",
+    "empty": "Todavía no se aplica ninguna mejora al vídeo.",
+    "moveUp": "Mover antes",
+    "moveDown": "Mover después",
+    "remove": "Quitar"
+  },
+  "step": {
+    "name": {
+      "restore": "Limpiar imagen",
+      "upscale": "Aumentar resolución",
+      "interpolate": "Suavizar movimiento"
+    },
+    "whatItDoes": {
+      "restore": "Quita ruido, parpadeo y bandas, enfoca y mejora rostros",
+      "upscale": "Hace la imagen más grande y nítida",
+      "interpolate": "Añade fotogramas para un movimiento más fluido"
+    },
+    "nothingOn": "Nada activado todavía",
+    "more": "+{{count}} más",
+    "bigger": "{{scale}}× más grande",
+    "sizeByModel": "Tamaño fijado por el modelo",
+    "tiled": "Procesado por bloques",
+    "moreFrames": "{{multiplier}}× más fotogramas"
+  },
+  "restore": {
+    "fix": {
+      "denoiseML": "Quitar ruido",
+      "temporal": "Reducir parpadeo",
+      "deband": "Suavizar bandas de color",
+      "spatial": "Suavizar ruido residual",
+      "sharpen": "Enfocar",
+      "grain": "Añadir grano de cine",
+      "faces": "Mejorar rostros"
+    },
+    "fixHint": {
+      "denoiseML": "Limpia el grano y las motas de la imagen",
+      "temporal": "Calma el ruido que vibra entre fotogramas",
+      "deband": "Suaviza los saltos visibles en cielos y degradados",
+      "spatial": "Una segunda pasada suave que limpia lo que quedó",
+      "sharpen": "Hace más nítidos los bordes y detalles",
+      "grain": "Devuelve textura para que la imagen limpia parezca natural",
+      "faces": "Restaura rostros borrosos o pixelados"
+    },
+    "noiseModel": "Modelo de IA",
+    "noiseModelHint": "El modelo encargado de quitar el ruido",
+    "noiseLevel": "Nivel de ruido",
+    "noiseLevelHint": "Cuánto ruido tiene el vídeo, de 1 a 100",
+    "radius": "Radio de bandas",
+    "radiusHint": "Hasta qué distancia analiza alrededor de cada píxel",
+    "brightnessThreshold": "Umbral de brillo",
+    "colorThreshold": "Umbral de color",
+    "motionThreshold": "Umbral de movimiento",
+    "motionThresholdHint": "Más alto tolera más movimiento",
+    "blockSize": "Tamaño de bloque",
+    "strength": "Intensidad",
+    "seed": "Semilla de grano",
+    "seedHint": "Cambia el patrón del grano",
+    "fidelity": "Fidelidad facial",
+    "fidelityHint": "Más alto mantiene el rostro original; más bajo deja que la IA lo redibuje",
+    "maxFaces": "Máximo de rostros por fotograma",
+    "advancedEmpty": "Activa un ajuste arriba para ver sus opciones finas."
+  },
+  "upscale": {
+    "model": "Modelo de IA",
+    "modelHint": "Cada modelo amplía la imagen según su propio factor",
+    "sizeByModel": "Tamaño fijado por el modelo",
+    "makesIt": "Lo deja en {{size}}",
+    "tiling": "Procesar por bloques",
+    "tilingHint": "Divide cada fotograma en partes para tarjetas con menos memoria. Más lento.",
+    "tileSize": "Tamaño de bloque",
+    "tileSizeAuto": "Automático (512)"
+  },
+  "interpolate": {
+    "smoothness": "Fluidez",
+    "smoothnessHint": "Más fotogramas por segundo da un movimiento más fluido y un archivo más grande",
+    "framesNoFps": "{{multiplier}}×",
+    "framesWithFps": "{{multiplier}}× · {{rate}} fps",
+    "model": "Modelo de IA",
+    "sceneDetection": "Detectar cortes de escena",
+    "sceneDetectionHint": "Evita mezclar fotogramas entre dos escenas distintas",
+    "sceneThreshold": "Sensibilidad de corte"
+  },
+  "result": {
+    "title": "Resultado",
+    "format": "Formato",
+    "saveTo": "Guardar en",
+    "change": "Cambiar…",
+    "openFolder": "Abrir carpeta",
+    "formats": {
+      "mkv": "MKV",
+      "mp4": "MP4",
+      "webm": "WebM"
+    },
+    "formatHint": {
+      "mkv": "Máxima calidad. Conserva todo. Recomendado.",
+      "mp4": "Funciona en la mayoría de móviles y televisores.",
+      "webm": "Para páginas web."
+    },
+    "encoding": "Codificación de vídeo",
+    "codecs": {
+      "auto": "Automática",
+      "hevc": "HEVC (H.265)",
+      "h264": "H.264",
+      "av1": "AV1"
+    },
+    "codecHint": {
+      "auto": "La app elige la mejor opción para este formato",
+      "hevc": "Gran calidad para su tamaño. Móviles y televisores modernos",
+      "h264": "Se reproduce en cualquier sitio. Archivos más grandes",
+      "av1": "Archivos más pequeños. Tarda más en generarse"
+    },
+    "webmCodecs": "AV1 · VP9",
+    "quality": "Calidad",
+    "qualityHint": "Más bajo significa mayor calidad y tamaño. 18 es un buen equilibrio.",
+    "hardware": "Usar la tarjeta gráfica para codificar",
+    "hardwareHint": "Mucho más rápido. Desactívalo si el resultado no se reproduce bien."
+  },
+  "submit": {
+    "add": "Añadir a la cola",
+    "added": "Añadido",
+    "failed": "No añadido",
+    "needsVideo": "Abre un vídeo primero",
+    "needsStep": "Añade al menos una mejora",
+    "needsFix": "Activa al menos un ajuste"
+  }
+}

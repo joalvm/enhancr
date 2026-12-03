@@ -1,0 +1,57 @@
+/**
+ * Layer 2 — Semantic tokens for light theme.
+ * Solid surfaces with clear tone separation; never translucent white washes.
+ */
+
+:root,
+[data-theme="light"],
+[data-theme="light-contrast"] {
+  color-scheme: light;
+
+  /* ---- Surfaces ---- */
+  --stage: var(--primitive-black);
+  --canvas: var(--primitive-neutral-light-2);
+  --surface: var(--primitive-neutral-light-1);
+  --modal: var(--primitive-neutral-light-1);
+  --surface-raised: var(--primitive-neutral-light-3);
+  --surface-hover: var(--primitive-neutral-light-4);
+  --surface-active: var(--primitive-neutral-light-5);
+  --overlay: var(--primitive-neutral-light-1);
+  --well: var(--primitive-neutral-light-2);
+
+  /* ---- Floating shadows (never on static panels or cards) ---- */
+  --shadow-float: 0 8px 24px rgba(17, 21, 29, 0.14), 0 1px 3px rgba(17, 21, 29, 0.08);
+  --shadow-modal: 0 24px 64px rgba(17, 21, 29, 0.24), 0 2px 8px rgba(17, 21, 29, 0.12);
+  --thumb-shadow: 0 1px 3px rgba(17, 21, 29, 0.28);
+
+  /* ---- Borders ---- */
+  --border: var(--primitive-neutral-light-4);
+  --border-strong: var(--primitive-neutral-light-6);
+  --border-control: var(--primitive-neutral-light-7);
+
+  /* ---- Text ---- */
+  --text-primary: var(--primitive-neutral-light-12);
+  --text-secondary: var(--primitive-neutral-light-11);
+  --text-muted: var(--primitive-neutral-light-10);
+  --text-faint: var(--primitive-neutral-light-9);
+
+  /* ---- Accent ---- */
+  --accent: var(--primitive-blue-light-11);
+  --accent-hover: var(--primitive-blue-light-10);
+  --accent-solid: var(--primitive-blue-light-9);
+  --accent-solid-hover: var(--primitive-blue-light-10);
+  --accent-foreground: var(--primitive-white);
+  --accent-subtle: var(--primitive-blue-light-4);
+  --accent-faint: var(--primitive-blue-light-3);
+
+  /* ---- Status ---- */
+  --success: var(--primitive-green-light-11);
+  --warning: var(--primitive-amber-light-11);
+  --danger: var(--primitive-red-light-11);
+
+  /* ---- Tracks, focus & scrim ---- */
+  --track: var(--primitive-neutral-light-5);
+  --track-strong: var(--primitive-neutral-light-6);
+  --focus-ring: var(--primitive-blue-light-9);
+  --scrim: rgba(17, 21, 29, 0.45);
+}

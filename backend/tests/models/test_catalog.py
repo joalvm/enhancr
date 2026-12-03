@@ -1,12 +1,15 @@
-"""What the catalog recommends, what a model is called, and how an added one is taken for — read from its filename alone."""
+"""Catalog recommendations, display names and user-added models parsed from filename."""
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from pipeline.models import catalog
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture
@@ -85,7 +88,9 @@ def test_every_kind_has_a_recommended_model() -> None:
 
 
 def test_the_first_recommended_upscaler_is_for_live_action() -> None:
-    upscales = [model for model in catalog.CATALOG if model.category == "upscale" and model.recommended]
+    upscales = [
+        model for model in catalog.CATALOG if model.category == "upscale" and model.recommended
+    ]
 
     assert upscales[0].use == "liveAction"
 
@@ -100,7 +105,9 @@ def test_a_recommended_model_that_is_not_on_disk_is_said_so(models_dir: Path) ->
     assert listed["sizeMb"] is None
 
 
-def test_an_added_model_is_listed_by_its_file_name_without_a_recommendation(models_dir: Path) -> None:
+def test_an_added_model_is_listed_by_its_file_name_without_a_recommendation(
+    models_dir: Path,
+) -> None:
     (models_dir / "drunet_deblocking_gray.onnx").write_bytes(b"x" * 1000)
 
     listed = {model["id"]: model for model in catalog.list_models()}

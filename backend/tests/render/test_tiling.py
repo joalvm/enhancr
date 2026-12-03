@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pipeline.render.tiling import ALIGN, OVERLAP, tile_for
+from pipeline.render.tiling import ALIGN, OVERLAP, pad_for, tile_for
 
 
 def test_a_frame_the_engine_takes_runs_whole() -> None:
@@ -55,7 +55,35 @@ def test_a_user_tile_larger_than_the_frame_means_no_tiling() -> None:
     [(1, 1), (31, 17), (33, 1), (854, 480), (1, 9000)],
 )
 def test_a_split_axis_always_tiles_whole_grid_cells(width: int, height: int) -> None:
-    size, _ = tile_for(width, height, ceiling=(4096, 4096), scale=4, output_cap=2048) or (None, None)
+    size, _ = tile_for(width, height, ceiling=(4096, 4096), scale=4, output_cap=2048) or (
+        None,
+        None,
+    )
 
     # An axis is either left whole (the tile equals the frame) or split into grid-aligned tiles.
-    assert size is None or all(tile == frame or tile >= ALIGN for tile, frame in zip(size, [width, height], strict=True))
+    assert size is None or all(
+        tile == frame or tile >= ALIGN for tile, frame in zip(size, [width, height], strict=True)
+    )
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "expected_pad"),
+    [
+        (854, 480, (42, 32)),
+        (1920, 1080, (0, 8)),
+        (1280, 720, (0, 48)),
+        (64, 64, (0, 0)),
+        (17, 31, (47, 33)),
+    ],
+)
+def test_padding_always_lands_on_the_64px_inference_grid(
+    width: int, height: int, expected_pad: tuple[int, int]
+) -> None:
+    right, bottom = pad_for(width, height)
+
+    assert ALIGN == 64
+    assert (right, bottom) == expected_pad
+    assert (width + right) % 64 == 0
+    assert (height + bottom) % 64 == 0
+    assert width + right >= 64
+    assert height + bottom >= 64

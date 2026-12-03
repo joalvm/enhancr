@@ -1,4 +1,4 @@
-"""The processing steps: each one takes a clip of any size and format and hands its output to the next.
+"""Processing steps: each takes a clip of any size/format and hands output to the next.
 
 Runs inside VSPipe's embedded Python.
 """
@@ -11,12 +11,11 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-import vapoursynth as vs
-from vapoursynth import core
-
 import restore
+import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
 from inference import infer, pad, unpad, writable_plane
+from vapoursynth import core
 
 Step = Callable[[dict[str, Any], vs.VideoNode, Color, vs.VideoNode], vs.VideoNode]
 
@@ -32,7 +31,9 @@ def load(plan: dict[str, Any]) -> vs.VideoNode:
     return source
 
 
-def apply(step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode) -> vs.VideoNode:
+def apply(
+    step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
+) -> vs.VideoNode:
     step_filter = _STEPS.get(step["kind"])
     if step_filter is None:
         raise ValueError(f"Unsupported step kind: {step['kind']}")
@@ -83,7 +84,9 @@ def announce(clip: vs.VideoNode, source: vs.VideoNode, color: Color) -> None:
     sys.stderr.flush()
 
 
-def _upscale(step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode) -> vs.VideoNode:
+def _upscale(
+    step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
+) -> vs.VideoNode:
     inference = step["inference"]
     padded, right, bottom = pad(to_rgb(clip, color))
     fixed = inference.get("fixed")
@@ -102,30 +105,33 @@ def _upscale(step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.
         requested=step.get("tile"),
     )
 
-    return unpad(out, right, bottom, padded.width, padded.height)
+    return unpad(out, right, bottom, (padded.width, padded.height))
 
 
-def _interpolate(step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode) -> vs.VideoNode:
+def _interpolate(
+    step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
+) -> vs.VideoNode:
+    del source
     multi = int(step["multiplier"])
 
     if step["sceneDetection"]:
         core.std.LoadPlugin(path=step["misc"])
-        # Scene cuts live in the TIMEPOINT, not in a clip switch: RIFE at
-        # timepoint 0 returns the held source frame exactly, so a 0 across a
-        # cut replaces the garbage blend.
         clip = core.misc.SCDetect(clip=clip, threshold=float(step["sceneThreshold"]))
 
-    source, right, bottom = pad(to_rgb(clip, color))
-    # One model call per in-between frame: every input, the constant ones
-    # included, must carry as many frames as there are calls.
+    padded, right, bottom = pad(to_rgb(clip, color))
+    inputs = _rife_inputs(padded, multi, bool(step["sceneDetection"]))
+    output = infer(inputs, step["inference"], step["streams"], auto=False)
+    out = _interleave_frames(padded, output, multi)
+    return unpad(out, right, bottom, (padded.width, padded.height))
+
+
+def _rife_inputs(source: vs.VideoNode, multi: int, scene_detection: bool) -> list[vs.VideoNode]:
     calls = source.num_frames * (multi - 1)
     initial = core.std.Interleave([source] * (multi - 1))
     terminal = source.std.DuplicateFrames(frames=source.num_frames - 1).std.Trim(first=1)
     terminal = core.std.Interleave([terminal] * (multi - 1))
 
-    if step["sceneDetection"]:
-        # The carrier keeps SCDetect's props; Interleave of (multi - 1) copies
-        # maps output frame k to source frame k // (multi - 1), like `initial`.
+    if scene_detection:
         carrier = core.std.Interleave(
             [source.std.ShufflePlanes(planes=[0], colorfamily=vs.GRAY)] * (multi - 1)
         )
@@ -138,8 +144,7 @@ def _interpolate(step: dict[str, Any], clip: vs.VideoNode, color: Color, source:
             ]
         ).std.Loop(source.num_frames)
 
-    # vsmlrt.get_rife_input(): a normalized meshgrid per axis and its multiplier.
-    inputs = [
+    return [
         initial,
         terminal,
         timepoint,
@@ -149,24 +154,17 @@ def _interpolate(step: dict[str, Any], clip: vs.VideoNode, color: Color, source:
         source.std.BlankClip(format=vs.GRAYS, color=2 / (source.height - 1), length=calls),
     ]
 
-    # Interpolation must see whole frames: motion does not stop at a tile border.
-    output = infer(inputs, step["inference"], step["streams"], auto=False)
 
-    # Per source frame i: [source[i], output[(multi-1)*i + k] for each k] — the
-    # in-between frames in temporal order, for any multiplier. SelectEvery
-    # requires cycle ≥ 2, so 2x keeps the direct two-clip interleave.
+def _interleave_frames(source: vs.VideoNode, output: vs.VideoNode, multi: int) -> vs.VideoNode:
     if multi == 2:
-        out = core.std.Interleave([source, output])
-    else:
-        between = [output.std.SelectEvery(multi - 1, index) for index in range(multi - 1)]
-        out = core.std.Interleave([source] + between)
+        return core.std.Interleave([source, output])
 
-    return unpad(out, right, bottom, source.width, source.height)
+    between = [output.std.SelectEvery(multi - 1, index) for index in range(multi - 1)]
+    return core.std.Interleave([source, *between])
 
 
 def _timepoint_writer(multi: int) -> Callable[[int, vs.VideoFrame], vs.VideoFrame]:
-    def write(n, f):
-        # VSPipe calls callbacks by keyword: the parameters must be named n and f.
+    def write(n: int, f: vs.VideoFrame) -> vs.VideoFrame:
         out = f.copy()
         held = f.props.get("_SceneChangeNext")
         writable_plane(out, 0)[...] = 0.0 if held else (n % (multi - 1) + 1) / multi
@@ -175,11 +173,12 @@ def _timepoint_writer(multi: int) -> Callable[[int, vs.VideoFrame], vs.VideoFram
     return write
 
 
-def _meshgrid(clip: vs.VideoNode, values: np.ndarray, length: int) -> vs.VideoNode:
+def _meshgrid(clip: vs.VideoNode, values: np.ndarray[Any, Any], length: int) -> vs.VideoNode:
     """A one-frame GRAYS clip holding `values`, repeated to `length` frames."""
     blank = clip.std.BlankClip(format=vs.GRAYS, length=1)
 
-    def fill(n, f):
+    def fill(n: int, f: vs.VideoFrame) -> vs.VideoFrame:
+        del n
         out = f.copy()
         writable_plane(out, 0)[...] = values
         return out
@@ -210,7 +209,7 @@ def _output_format(source: vs.VideoNode) -> vs.VideoFormat:
 
 
 def _y4m_depth(bits: int) -> int:
-    """The pipe carries 8, 10, 12, 14 and 16 bits — never up from 8, never below what the source has."""
+    """The pipe carries 8, 10, 12, 14 and 16 bits without upscaling 8-bit sources."""
     for depth in (8, 10, 12, 14, 16):
         if bits <= depth:
             return depth

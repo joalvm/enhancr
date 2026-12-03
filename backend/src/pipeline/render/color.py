@@ -40,7 +40,7 @@ class Color:
             self.matrix = "709"
 
     @classmethod
-    def of(cls, clip: vs.VideoNode) -> "Color":
+    def of(cls, clip: vs.VideoNode) -> Color:
         props = clip.get_frame(0).props
         return cls(props.get("_Matrix"), clip.height)
 

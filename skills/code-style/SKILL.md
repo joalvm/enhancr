@@ -170,4 +170,8 @@ Antes de comprobar algo delante de una llamada, leer qué garantiza la llamada y
 | Error declarado junto a quien lo lanza | Archivo propio con el nombre de la clase   |
 | `export` de una auxiliar interna       | Quitar `export`                            |
 | `${count}`                             | `${String(count)}`                         |
-| `eslint-disable` sin motivo escrito    | Arreglar el código, o discutir la regla    |
+
+## Referencias
+
+- Backend Python (Ruff, Pyright estricto, dataclasses inmutables y techos espejo) →
+  [references/python.md](references/python.md)

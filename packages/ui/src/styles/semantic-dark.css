@@ -1,0 +1,96 @@
+/**
+ * Layer 2 — Semantic tokens for dark theme.
+ * Derived from the dark neutral ramp (never inverted from light).
+ * Includes a pre-hydration OS fallback when `data-theme` is not yet set.
+ */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --stage: var(--primitive-black);
+    --canvas: var(--primitive-neutral-dark-1);
+    --surface: var(--primitive-neutral-dark-2);
+    --modal: var(--primitive-neutral-dark-3);
+    --surface-raised: var(--primitive-neutral-dark-4);
+    --surface-hover: var(--primitive-neutral-dark-5);
+    --surface-active: var(--primitive-neutral-dark-6);
+    --overlay: var(--primitive-neutral-dark-4);
+    --well: var(--primitive-neutral-dark-1);
+
+    --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.5);
+    --thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+    --border: var(--primitive-neutral-dark-4);
+    --border-strong: var(--primitive-neutral-dark-6);
+    --border-control: var(--primitive-neutral-dark-8);
+
+    --text-primary: var(--primitive-neutral-dark-12);
+    --text-secondary: var(--primitive-neutral-dark-11);
+    --text-muted: var(--primitive-neutral-dark-10);
+    --text-faint: var(--primitive-neutral-dark-9);
+
+    --accent: var(--primitive-blue-dark-11);
+    --accent-hover: var(--primitive-blue-dark-12);
+    --accent-solid: var(--primitive-blue-dark-9);
+    --accent-solid-hover: var(--primitive-blue-dark-10);
+    --accent-foreground: var(--primitive-white);
+    --accent-subtle: var(--primitive-blue-dark-5);
+    --accent-faint: var(--primitive-blue-dark-4);
+
+    --success: var(--primitive-green-dark-11);
+    --warning: var(--primitive-amber-dark-11);
+    --danger: var(--primitive-red-dark-11);
+
+    --track: var(--primitive-neutral-dark-5);
+    --track-strong: var(--primitive-neutral-dark-7);
+    --focus-ring: var(--primitive-blue-dark-11);
+    --scrim: rgba(0, 0, 0, 0.62);
+  }
+}
+
+[data-theme="dark"],
+[data-theme="dark-contrast"] {
+  color-scheme: dark;
+
+  --stage: var(--primitive-black);
+  --canvas: var(--primitive-neutral-dark-1);
+  --surface: var(--primitive-neutral-dark-2);
+  --modal: var(--primitive-neutral-dark-3);
+  --surface-raised: var(--primitive-neutral-dark-4);
+  --surface-hover: var(--primitive-neutral-dark-5);
+  --surface-active: var(--primitive-neutral-dark-6);
+  --overlay: var(--primitive-neutral-dark-4);
+  --well: var(--primitive-neutral-dark-1);
+
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.5);
+  --thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  --border: var(--primitive-neutral-dark-4);
+  --border-strong: var(--primitive-neutral-dark-6);
+  --border-control: var(--primitive-neutral-dark-8);
+
+  --text-primary: var(--primitive-neutral-dark-12);
+  --text-secondary: var(--primitive-neutral-dark-11);
+  --text-muted: var(--primitive-neutral-dark-10);
+  --text-faint: var(--primitive-neutral-dark-9);
+
+  --accent: var(--primitive-blue-dark-11);
+  --accent-hover: var(--primitive-blue-dark-12);
+  --accent-solid: var(--primitive-blue-dark-9);
+  --accent-solid-hover: var(--primitive-blue-dark-10);
+  --accent-foreground: var(--primitive-white);
+  --accent-subtle: var(--primitive-blue-dark-5);
+  --accent-faint: var(--primitive-blue-dark-4);
+
+  --success: var(--primitive-green-dark-11);
+  --warning: var(--primitive-amber-dark-11);
+  --danger: var(--primitive-red-dark-11);
+
+  --track: var(--primitive-neutral-dark-5);
+  --track-strong: var(--primitive-neutral-dark-7);
+  --focus-ring: var(--primitive-blue-dark-11);
+  --scrim: rgba(0, 0, 0, 0.62);
+}

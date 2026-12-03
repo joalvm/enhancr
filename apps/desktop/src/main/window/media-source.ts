@@ -21,7 +21,7 @@ const VIDEO_TYPES: Readonly<Record<string, string>> = {
 export type ByteRange = { start: number; end: number };
 
 /** The scheme's host. Chromium refuses a standard scheme whose host is empty. */
-export const MEDIA_HOST = 'localhost';
+const MEDIA_HOST = 'localhost';
 
 /** The video type a file is served as, or null for what is not a video. */
 export function typeOf(file: string): string | null {

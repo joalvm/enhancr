@@ -45,7 +45,11 @@ export default defineConfig({
     resolve: {
       alias: {
         '@contracts': resolve(__dirname, '../../packages/contracts/src'),
-        '@': resolve(__dirname, 'src/renderer/src'),
+        '@i18n': resolve(__dirname, '../../packages/i18n/src'),
+        '@prefs': resolve(__dirname, '../../packages/prefs/src'),
+        '@ui/styles': resolve(__dirname, '../../packages/ui/src/styles/index.css'),
+        '@ui': resolve(__dirname, '../../packages/ui/src'),
+        '@': resolve(__dirname, 'src/renderer'),
       },
     },
     build: {

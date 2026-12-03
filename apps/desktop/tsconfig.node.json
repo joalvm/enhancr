@@ -1,6 +1,7 @@
 {
-  "extends": "@enhancr/tsconfig/node.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023"],
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
@@ -9,6 +10,11 @@
     }
   },
   // Tests of renderer logic are checked with the renderer's own types, in tsconfig.web.json.
-  "include": ["src/main/**/*", "src/preload/**/*", "electron.vite.config.ts", "tests/node/**/*"],
-  "exclude": ["tests/node/renderer/**/*"]
+  "include": [
+    "src/main/**/*",
+    "src/preload/**/*",
+    "electron.vite.config.ts",
+    "tests/unit-node/**/*"
+  ],
+  "exclude": ["tests/unit-node/renderer/**/*"]
 }

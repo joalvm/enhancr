@@ -18,15 +18,26 @@ def test_matroska_keeps_every_track_as_it_is() -> None:
 
     assert plan is not None
     assert plan.args == (
-        "-map", "0:v:0",
-        "-map", "1:1",
-        "-map", "1:2",
-        "-map", "1:3",
-        "-map", "1:t?",
-        "-map_metadata", "1", "-map_chapters", "1",
-        "-c:v", "copy",
-        "-c:a", "copy",
-        "-c:s", "copy",
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:1",
+        "-map",
+        "1:2",
+        "-map",
+        "1:3",
+        "-map",
+        "1:t?",
+        "-map_metadata",
+        "1",
+        "-map_chapters",
+        "1",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "copy",
+        "-c:s",
+        "copy",
     )
     assert plan.notes == ()
 
@@ -39,8 +50,8 @@ def test_mp4_keeps_the_audio_it_can_hold() -> None:
     plan = mux_plan("mp4", "hevc", [VIDEO, AAC, SRT])
 
     assert plan is not None
-    assert ("-c:a", "copy") == plan.args[plan.args.index("-c:a"):plan.args.index("-c:a") + 2]
-    assert ("-c:s", "mov_text") == plan.args[plan.args.index("-c:s"):plan.args.index("-c:s") + 2]
+    assert plan.args[plan.args.index("-c:a") : plan.args.index("-c:a") + 2] == ("-c:a", "copy")
+    assert plan.args[plan.args.index("-c:s") : plan.args.index("-c:s") + 2] == ("-c:s", "mov_text")
     assert "-tag:v" in plan.args and "hvc1" in plan.args
     assert plan.notes == ()
 
@@ -50,7 +61,7 @@ def test_mp4_re_encodes_only_the_audio_it_cannot_hold_and_says_so() -> None:
 
     assert plan is not None
     assert "-c:a" in plan.args and "aac" in plan.args
-    assert ("-c:v", "copy") == plan.args[plan.args.index("-c:v"):plan.args.index("-c:v") + 2]
+    assert plan.args[plan.args.index("-c:v") : plan.args.index("-c:v") + 2] == ("-c:v", "copy")
     assert plan.notes == ("MP4 cannot hold flac audio — the audio is re-encoded, the video is not",)
 
 
@@ -75,4 +86,4 @@ def test_webm_keeps_opus_as_it_is() -> None:
     plan = mux_plan("webm", "av1", [VIDEO, Stream(1, "audio", "opus")])
 
     assert plan is not None
-    assert ("-c:a", "copy") == plan.args[plan.args.index("-c:a"):plan.args.index("-c:a") + 2]
+    assert plan.args[plan.args.index("-c:a") : plan.args.index("-c:a") + 2] == ("-c:a", "copy")

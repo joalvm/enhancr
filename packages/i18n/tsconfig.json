@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@contracts": ["../contracts/src"],
+      "@contracts/*": ["../contracts/src/*"]
+    }
+  },
+  "include": ["src", "tests"]
+}

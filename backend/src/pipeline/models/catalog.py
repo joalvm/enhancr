@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .. import runtime
 from ..engines.builder import resolve_engine
@@ -39,7 +40,7 @@ class ModelInfo:
     scale: int | None  # upscale factor when known
     file: str  # filename inside the models directory
 
-    def as_json(self, size_mb: float | None, engine_ready: bool) -> dict:
+    def as_json(self, size_mb: float | None, engine_ready: bool) -> dict[str, Any]:
         return {
             "id": self.id,
             "name": self.name,
@@ -98,7 +99,10 @@ CATALOG: tuple[ModelInfo, ...] = (
         use="colorVideo",
         recommended=True,
         license="Apache-2.0",
-        description="Blind denoiser with adjustable strength — cleans noise while preserving edges and texture.",
+        description=(
+            "Blind denoiser with adjustable strength — cleans noise while preserving edges "
+            "and texture."
+        ),
         scale=None,
         file="drunet_color.onnx",
     ),
@@ -153,7 +157,7 @@ def model_scale(model_id: str) -> int | None:
 
 
 def model_category(model_id: str) -> str:
-    """What a model does, read from its filename: a scale it names enlarges the picture, come what may."""
+    """Category read from a model's filename; a named scale always indicates upscaling."""
     lowered = model_id.lower()
 
     if "rife" in lowered or "gmfss" in lowered:
@@ -165,18 +169,18 @@ def model_category(model_id: str) -> str:
     return "upscale"
 
 
-def list_models() -> list[dict]:
+def list_models() -> list[dict[str, Any]]:
     """The catalog with the recommended models first, then whatever else the folder holds."""
     models_dir = runtime.models_dir()
     curated = [
         model.as_json(_size(models_dir / model.file), resolve_engine(model.id) is not None)
         for model in CATALOG
     ]
-    added = [
-        _user_entry(path)
-        for path in sorted(models_dir.glob("*.onnx"))
-        if path.stem not in _SEEN
-    ] if models_dir.exists() else []
+    added = (
+        [_user_entry(path) for path in sorted(models_dir.glob("*.onnx")) if path.stem not in _SEEN]
+        if models_dir.exists()
+        else []
+    )
 
     # A stable sort keeps the catalog's own order inside each half.
     return sorted(curated + added, key=lambda model: not model["recommended"])
@@ -186,7 +190,7 @@ def _size(path: Path) -> float | None:
     return path.stat().st_size / 1e6 if path.exists() else None
 
 
-def _user_entry(path: Path) -> dict:
+def _user_entry(path: Path) -> dict[str, Any]:
     """A model the user added: catalogued from its filename alone."""
     stem = path.stem
 

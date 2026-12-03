@@ -66,7 +66,9 @@ def read(source: Path) -> dict[str, Any]:
     )
 
     if result.returncode != 0:
-        reason = result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "ffprobe failed"
+        reason = (
+            result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "ffprobe failed"
+        )
         raise BackendError(BAD_REQUEST, f"Cannot read {source.name}: {reason}")
 
     return json.loads(result.stdout)
@@ -89,7 +91,9 @@ def describe(raw: dict[str, Any], path: str = "") -> dict[str, Any]:
         "width": int(first.get("width") or 0),
         "height": int(first.get("height") or 0),
         "fps": _rate(str(first.get("r_frame_rate") or "")),
-        "durationSeconds": _rounded(_first_number(container.get("duration"), first.get("duration"))),
+        "durationSeconds": _rounded(
+            _first_number(container.get("duration"), first.get("duration"))
+        ),
         "frameCount": int(frames) if str(frames or "").isdigit() and int(frames) > 0 else None,
         "pixFmt": first.get("pix_fmt") or None,
         "bitDepth": _depth(first),
@@ -100,7 +104,11 @@ def describe(raw: dict[str, Any], path: str = "") -> dict[str, Any]:
 
 def streams(raw: dict[str, Any]) -> list[Stream]:
     return [
-        Stream(index=int(item.get("index", 0)), type=str(item.get("codec_type", "data")), codec=str(item.get("codec_name", "")))
+        Stream(
+            index=int(item.get("index", 0)),
+            type=str(item.get("codec_type", "data")),
+            codec=str(item.get("codec_name", "")),
+        )
         for item in raw.get("streams") or []
     ]
 

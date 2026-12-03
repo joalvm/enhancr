@@ -1,0 +1,70 @@
+/**
+ * Layer 1 — Primitives.
+ * 12-step neutral, accent and status ramps for light and dark derivations.
+ * Components must never reference these tokens directly; use semantic tokens.
+ */
+
+:root {
+  /* ---- Neutral ramp: dark (cool obsidian, stepped elevation) ---- */
+  --primitive-neutral-dark-1: #0d0e11;
+  --primitive-neutral-dark-2: #15171b;
+  --primitive-neutral-dark-3: #1b1e23;
+  --primitive-neutral-dark-4: #23272f;
+  --primitive-neutral-dark-5: #2c313b;
+  --primitive-neutral-dark-6: #363c48;
+  --primitive-neutral-dark-7: #444b59;
+  --primitive-neutral-dark-8: #5b6475;
+  --primitive-neutral-dark-9: #7c8698;
+  --primitive-neutral-dark-10: #939cab;
+  --primitive-neutral-dark-11: #bcc3ce;
+  --primitive-neutral-dark-12: #eef0f3;
+
+  /* ---- Neutral ramp: light (crisp cool paper + slate ink) ---- */
+  --primitive-neutral-light-1: #ffffff;
+  --primitive-neutral-light-2: #f2f4f7;
+  --primitive-neutral-light-3: #e9ecf1;
+  --primitive-neutral-light-4: #dfe3ea;
+  --primitive-neutral-light-5: #d2d8e2;
+  --primitive-neutral-light-6: #c2c9d6;
+  --primitive-neutral-light-7: #858e9e;
+  --primitive-neutral-light-8: #6a7384;
+  --primitive-neutral-light-9: #586173;
+  --primitive-neutral-light-10: #495264;
+  --primitive-neutral-light-11: #343c4b;
+  --primitive-neutral-light-12: #11151d;
+
+  /* ---- Accent ramp: blue (one accent across the whole app) ---- */
+  --primitive-blue-dark-4: #1d3560;
+  --primitive-blue-dark-5: #224075;
+  --primitive-blue-dark-9: #2b6be6;
+  --primitive-blue-dark-10: #3a79f0;
+  --primitive-blue-dark-11: #6ba3ff;
+  --primitive-blue-dark-12: #9bc0ff;
+
+  --primitive-blue-light-3: #e8f0fe;
+  --primitive-blue-light-4: #d6e4fd;
+  --primitive-blue-light-9: #1e56cc;
+  --primitive-blue-light-10: #1746ab;
+  --primitive-blue-light-11: #1648b8;
+  --primitive-blue-light-12: #0f3285;
+
+  /* ---- Status ramps (AA on standard, AAA on high contrast) ---- */
+  --primitive-green-dark-11: #3ecf8e;
+  --primitive-green-dark-12: #72e6b0;
+  --primitive-green-light-11: #136f3a;
+  --primitive-green-light-12: #0b4f28;
+
+  --primitive-amber-dark-11: #e8b23e;
+  --primitive-amber-dark-12: #f7ce6e;
+  --primitive-amber-light-11: #8a5000;
+  --primitive-amber-light-12: #613600;
+
+  --primitive-red-dark-11: #f57373;
+  --primitive-red-dark-12: #ff9c9c;
+  --primitive-red-light-11: #b91c1c;
+  --primitive-red-light-12: #871010;
+
+  /* ---- Absolute extremes ---- */
+  --primitive-black: #000000;
+  --primitive-white: #ffffff;
+}

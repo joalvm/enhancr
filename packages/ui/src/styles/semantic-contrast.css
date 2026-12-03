@@ -1,0 +1,51 @@
+/**
+ * Layer 2 — High-contrast theme overlays.
+ * Guarantees WCAG AAA (7:1) text contrast and 4.5:1 border/focus contrast,
+ * with a 2px inner focus ring for unambiguous keyboard tracking.
+ */
+
+[data-theme="light-contrast"] {
+  --focus-ring-width: 2px;
+
+  --border: var(--primitive-neutral-light-7);
+  --border-strong: var(--primitive-neutral-light-9);
+  --border-control: var(--primitive-neutral-light-10);
+
+  --text-primary: var(--primitive-black);
+  --text-secondary: var(--primitive-neutral-light-12);
+  --text-muted: var(--primitive-neutral-light-11);
+  --text-faint: var(--primitive-neutral-light-11);
+
+  --accent: var(--primitive-blue-light-12);
+  --accent-hover: var(--primitive-blue-light-12);
+  --accent-solid: var(--primitive-blue-light-12);
+  --accent-solid-hover: var(--primitive-blue-light-10);
+  --focus-ring: var(--primitive-blue-light-12);
+
+  --success: var(--primitive-green-light-12);
+  --warning: var(--primitive-amber-light-12);
+  --danger: var(--primitive-red-light-12);
+}
+
+[data-theme="dark-contrast"] {
+  --focus-ring-width: 2px;
+
+  --border: var(--primitive-neutral-dark-7);
+  --border-strong: var(--primitive-neutral-dark-9);
+  --border-control: var(--primitive-neutral-dark-10);
+
+  --text-primary: var(--primitive-white);
+  --text-secondary: var(--primitive-neutral-dark-12);
+  --text-muted: var(--primitive-neutral-dark-11);
+  --text-faint: var(--primitive-neutral-dark-11);
+
+  --accent: var(--primitive-blue-dark-12);
+  --accent-hover: var(--primitive-white);
+  --accent-solid: var(--primitive-blue-light-12);
+  --accent-solid-hover: var(--primitive-blue-light-10);
+  --focus-ring: var(--primitive-blue-dark-12);
+
+  --success: var(--primitive-green-dark-12);
+  --warning: var(--primitive-amber-dark-12);
+  --danger: var(--primitive-red-dark-12);
+}

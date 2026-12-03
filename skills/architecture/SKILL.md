@@ -124,3 +124,5 @@ final.
   [references/desktop-runtime.md](references/desktop-runtime.md)
 - Modelo de dominio, validación, identidad y escritura en disco →
   [references/domain-and-disk.md](references/domain-and-disk.md)
+- Backend Python, capas del pipeline y aislamiento de VapourSynth →
+  [references/python-backend.md](references/python-backend.md)

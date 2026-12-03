@@ -1,13 +1,21 @@
 {
-  "extends": "@enhancr/tsconfig/web.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "baseUrl": ".",
     "paths": {
       "@contracts": ["../../packages/contracts/src"],
       "@contracts/*": ["../../packages/contracts/src/*"],
-      "@": ["src/renderer/src"],
-      "@/*": ["src/renderer/src/*"]
+      "@i18n": ["../../packages/i18n/src"],
+      "@i18n/*": ["../../packages/i18n/src/*"],
+      "@prefs": ["../../packages/prefs/src"],
+      "@prefs/*": ["../../packages/prefs/src/*"],
+      "@ui": ["../../packages/ui/src"],
+      "@ui/*": ["../../packages/ui/src/*"],
+      "@": ["src/renderer"],
+      "@/*": ["src/renderer/*"]
     }
   },
-  "include": ["src/renderer/src/**/*", "src/preload/index.d.ts", "tests/node/renderer/**/*"]
+  "include": ["src/renderer/**/*", "src/preload/index.d.ts", "tests/unit-node/renderer/**/*"]
 }

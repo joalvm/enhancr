@@ -1,5 +1,5 @@
 {
-  "extends": "@enhancr/tsconfig/base.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     // The preload bridge takes a DOM `File` and old saved steps get their id from `crypto`:
     // platform globals everywhere these contracts are loaded.

@@ -1,4 +1,4 @@
-"""A hardware encoder that is asked and never answers is taken as unusable — the job goes on in software."""
+"""A hardware encoder that never answers is treated as unusable so the job falls back."""
 
 from __future__ import annotations
 

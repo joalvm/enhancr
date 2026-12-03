@@ -1,4 +1,4 @@
-"""Padding, tiling and plugin loading shared by every inference — whatever the frame's size or format.
+"""Padding, tiling and plugin loading shared by every inference.
 
 Runs inside VSPipe's embedded Python.
 """
@@ -9,28 +9,15 @@ from typing import Any
 
 import numpy as np
 import vapoursynth as vs
+from tiling import OUTPUT_TILE, pad_for, tile_for
 from vapoursynth import core
-
-from tiling import ALIGN, OUTPUT_TILE, tile_for
-
-# Engine profiles start here, so a smaller side is padded up to it.
-MIN_SIDE = 32
 
 _loaded: set[str] = set()
 
 
 def pad(clip: vs.VideoNode) -> tuple[vs.VideoNode, int, int]:
-    """Extends the frame to the inference grid with its own edge pixels.
-
-    Returns the padded clip and the (right, bottom) padding added."""
-    right = max(0, -clip.width % ALIGN)
-    bottom = max(0, -clip.height % ALIGN)
-
-    if clip.width + right < MIN_SIDE:
-        right = MIN_SIDE - clip.width
-
-    if clip.height + bottom < MIN_SIDE:
-        bottom = MIN_SIDE - clip.height
+    """Extends the frame to the inference grid with its own edge pixels."""
+    right, bottom = pad_for(clip.width, clip.height)
 
     if right or bottom:
         clip = clip.std.AddBorders(right=right, bottom=bottom)
@@ -38,8 +25,11 @@ def pad(clip: vs.VideoNode) -> tuple[vs.VideoNode, int, int]:
     return clip, right, bottom
 
 
-def unpad(clip: vs.VideoNode, right: int, bottom: int, padded_width: int, padded_height: int) -> vs.VideoNode:
+def unpad(
+    clip: vs.VideoNode, right: int, bottom: int, padded_size: tuple[int, int]
+) -> vs.VideoNode:
     """Crops what `pad` added, scaled by whatever the model did to the frame."""
+    padded_width, padded_height = padded_size
     crop_right = round(right * clip.width / padded_width)
     crop_bottom = round(bottom * clip.height / padded_height)
 
@@ -49,7 +39,7 @@ def unpad(clip: vs.VideoNode, right: int, bottom: int, padded_width: int, padded
     return clip
 
 
-def infer(
+def infer(  # noqa: PLR0913 — keyword-only options keep call sites explicit
     inputs: list[vs.VideoNode],
     inference: dict[str, Any],
     streams: int,
@@ -58,24 +48,23 @@ def infer(
     scale: int = 1,
     requested: list[int] | None = None,
 ) -> vs.VideoNode:
-    """Runs a model over the input clips through the plugin the plan resolved.
-
-    A frame that does not fit the engine, or whose output would not fit VRAM,
-    tiles itself unless `auto` is off (interpolation must see whole frames to
-    track motion); `requested` is a tile size the user chose."""
+    """Runs a model over the input clips through the plugin the plan resolved."""
     load_plugin(inference["plugin"])
 
     model = getattr(core, inference["namespace"]).Model
     keywords: dict[str, Any] = {}
 
     if auto or requested is not None:
+        raw_ceiling = inference.get("ceiling")
+        ceiling = (int(raw_ceiling[0]), int(raw_ceiling[1])) if raw_ceiling else None
+        req_tile = (int(requested[0]), int(requested[1])) if requested is not None else None
         size = tile_for(
             inputs[0].width,
             inputs[0].height,
-            ceiling=tuple(inference["ceiling"]) if inference.get("ceiling") else None,
+            ceiling=ceiling,
             scale=scale,
             output_cap=OUTPUT_TILE if auto else None,
-            requested=tuple(requested) if requested is not None else None,
+            requested=req_tile,
         )
         if size is not None:
             keywords["tilesize"], keywords["overlap"] = size
@@ -92,7 +81,7 @@ def infer(
 
 
 def _at_precision(clip: vs.VideoNode, half: bool) -> vs.VideoNode:
-    """Converts a clip between float32 and float16, keeping its color family (RGB or GRAY)."""
+    """Converts a clip between float32 and float16, keeping its color family."""
     if clip.format.color_family == vs.RGB:
         target = vs.RGBH if half else vs.RGBS
     elif clip.format.color_family == vs.GRAY:
@@ -103,8 +92,8 @@ def _at_precision(clip: vs.VideoNode, half: bool) -> vs.VideoNode:
     return clip if clip.format.id == target else clip.resize.Point(format=target)
 
 
-def writable_plane(frame: vs.VideoFrame, index: int) -> np.ndarray:
-    """A writable view of one plane of a frame the caller already copied — on any VapourSynth API."""
+def writable_plane(frame: vs.VideoFrame, index: int) -> np.ndarray[Any, Any]:
+    """A writable view of one plane of a frame the caller already copied."""
     if vs.__api_version__.api_major >= 4:
         return np.asarray(frame[index])
 

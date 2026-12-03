@@ -9,13 +9,15 @@ stdout.
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import threading
 from dataclasses import dataclass
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
-from .errors import BackendError
+if TYPE_CHECKING:
+    from .errors import BackendError
 
 PROTOCOL_VERSION = 1
 
@@ -109,7 +111,12 @@ def _event(message: Event) -> dict[str, Any]:
     if isinstance(message, Ready):
         return {"type": "ready", "protocol": message.protocol}
     if isinstance(message, Stage):
-        return {"type": "job.stage", "jobId": message.job_id, "stage": message.stage, "label": message.label}
+        return {
+            "type": "job.stage",
+            "jobId": message.job_id,
+            "stage": message.stage,
+            "label": message.label,
+        }
     if isinstance(message, Progress):
         return {
             "type": "job.progress",
@@ -122,7 +129,7 @@ def _event(message: Event) -> dict[str, Any]:
     if isinstance(message, Log):
         return {"type": "job.log", "jobId": message.job_id, "line": message.line}
     if isinstance(message, Done):
-        body = {"type": "job.done", "jobId": message.job_id, "ok": message.ok}
+        body: dict[str, Any] = {"type": "job.done", "jobId": message.job_id, "ok": message.ok}
         if message.error is not None:
             body["error"] = message.error.as_json()
         return body
@@ -148,6 +155,7 @@ class Channel:
 
 
 def stdio_channel() -> Channel:
-    """Stdout as UTF-8 — the app on the other side speaks UTF-8, whatever the console's code page."""
-    sys.stdout.reconfigure(encoding="utf-8")
+    """Stdout as UTF-8 regardless of the console's code page."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     return Channel(sys.stdout)

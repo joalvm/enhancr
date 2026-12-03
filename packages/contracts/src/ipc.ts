@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { jobSpecSchema, jobStateSchema } from './job.js';
-import { appSettingsSchema } from './settings.js';
+import { appSettingsSchema, themeIdSchema } from './settings.js';
 
 /** What is true of the app at one moment: pushed as it changes, and there for the asking. */
 export const appStateSchema = z.object({
@@ -23,6 +23,8 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('system:getInfo') }),
   /** What the app knows about itself right now; a window that loads late asks instead of waiting to be told. */
   z.object({ type: z.literal('app:getState') }),
+  /** Syncs Electron nativeTheme and BrowserWindow background with the active renderer theme. */
+  z.object({ type: z.literal('app:setAppearance'), theme: themeIdSchema }),
   z.object({ type: z.literal('jobs:list') }),
   z.object({ type: z.literal('jobs:create'), spec: jobSpecSchema }),
   z.object({ type: z.literal('jobs:cancel'), id: z.string() }),

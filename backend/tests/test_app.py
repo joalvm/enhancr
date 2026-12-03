@@ -107,13 +107,21 @@ def test_the_gpu_serves_one_job_at_a_time() -> None:
     channel = Channel(out)
     backend = Backend(channel, JobService(channel, run, accept), build_engine=refuse_build)
     first = request(1, "job.run", spec=job())
-    second = request(2, "job.run", spec={"id": "11111111-2222-4333-8444-555555555555", "steps": [{}]})
-    serve(io.StringIO("".join(json.dumps(line) + "\n" for line in [first, second])), channel, backend)
+    second = request(
+        2, "job.run", spec={"id": "11111111-2222-4333-8444-555555555555", "steps": [{}]}
+    )
+    serve(
+        io.StringIO("".join(json.dumps(line) + "\n" for line in [first, second])), channel, backend
+    )
     messages = [json.loads(line) for line in out.getvalue().splitlines()]
 
     assert started.is_set()
     assert messages[1] == {"id": 1, "ok": True, "result": {"accepted": True}}
-    assert messages[2] == {"id": 2, "ok": False, "error": {"code": "busy", "message": "A job is already running — it finishes first"}}
+    assert messages[2] == {
+        "id": 2,
+        "ok": False,
+        "error": {"code": "busy", "message": "A job is already running — it finishes first"},
+    }
 
 
 def test_cancel_reaches_the_running_job() -> None:
@@ -131,7 +139,12 @@ def test_cancel_reaches_the_running_job() -> None:
 
     assert seen == [True]
     assert messages[2] == {"id": 2, "ok": True, "result": {"cancelled": True}}
-    assert messages[3] == {"type": "job.done", "jobId": JOB, "ok": False, "error": {"code": "cancelled", "message": "Cancelled by the user"}}
+    assert messages[3] == {
+        "type": "job.done",
+        "jobId": JOB,
+        "ok": False,
+        "error": {"code": "cancelled", "message": "Cancelled by the user"},
+    }
 
 
 def test_cancelling_a_job_that_is_not_running_is_not_an_error() -> None:
@@ -164,8 +177,10 @@ def test_an_unknown_command_answers_and_the_loop_lives_on() -> None:
 def test_a_line_that_cannot_be_answered_is_dropped() -> None:
     out = io.StringIO()
     channel = Channel(out)
-    backend = Backend(channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build)
-    serve(io.StringIO("not json\n{\"cmd\": \"models.list\"}\n"), channel, backend)
+    backend = Backend(
+        channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build
+    )
+    serve(io.StringIO('not json\n{"cmd": "models.list"}\n'), channel, backend)
     messages = [json.loads(line) for line in out.getvalue().splitlines()]
 
     assert len(messages) == 1  # only the ready announcement
@@ -201,13 +216,22 @@ def test_losing_the_app_cancels_the_running_job_too() -> None:
 def test_engine_build_refuses_a_model_without_an_onnx() -> None:
     out = io.StringIO()
     channel = Channel(out)
-    backend = Backend(channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build)
-    serve(io.StringIO(json.dumps(request(1, "engine.build", modelId="no-such-model")) + "\n"), channel, backend)
+    backend = Backend(
+        channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build
+    )
+    serve(
+        io.StringIO(json.dumps(request(1, "engine.build", modelId="no-such-model")) + "\n"),
+        channel,
+        backend,
+    )
     replies = [json.loads(line) for line in out.getvalue().splitlines()]
 
     assert replies[0]["type"] == "ready"
     assert replies[1] == {
         "id": 1,
         "ok": False,
-        "error": {"code": "not-found", "message": "No ONNX for 'no-such-model' — install the model first"},
+        "error": {
+            "code": "not-found",
+            "message": "No ONNX for 'no-such-model' — install the model first",
+        },
     }

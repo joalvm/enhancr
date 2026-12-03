@@ -1,8 +1,10 @@
 import path from 'node:path';
+import type { ThemeId } from '@contracts';
 import { app, BrowserWindow } from 'electron';
+import { themeBackgroundColor } from './appearance';
 
 /** The app's one window: frameless and sandboxed, with the renderer's own title bar. */
-export function createWindow(): BrowserWindow {
+export function createWindow(initialTheme: ThemeId): BrowserWindow {
   const window = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -10,7 +12,7 @@ export function createWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     frame: false,
-    backgroundColor: '#0e0f12',
+    backgroundColor: themeBackgroundColor(initialTheme),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,

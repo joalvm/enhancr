@@ -7,9 +7,9 @@ leave no seam (the official wrapper's convention).
 
 from __future__ import annotations
 
-# Every inference pads to this grid: engine profiles start at 32 and
-# RIFE-class models need it, so a tile is a whole number of them.
-ALIGN = 32
+# Every inference pads to this grid: engine profiles start at 64 and
+# RIFE 4.26's 4-level pyramid needs multiples of 64, so a tile is a whole number of them.
+ALIGN = 64
 
 # A tile's output side never exceeds this, whatever the frame: a 4× model on
 # a 4K frame would otherwise ask for a 16K buffer per stream.
@@ -20,7 +20,7 @@ OUTPUT_TILE = 2048
 OVERLAP = 32
 
 
-def tile_for(
+def tile_for(  # noqa: PLR0913 — keyword-only constraints keep tiling policy explicit
     width: int,
     height: int,
     *,
@@ -56,6 +56,20 @@ def tile_for(
     overlap_y = min(OVERLAP, tile_h // 4) if tile_h < height else 0
 
     return [tile_w, tile_h], [overlap_x, overlap_y]
+
+
+def pad_for(width: int, height: int) -> tuple[int, int]:
+    """(right, bottom) pixels to add so both sides sit on the inference grid."""
+    right = -width % ALIGN
+    bottom = -height % ALIGN
+
+    if width + right < ALIGN:
+        right = ALIGN - width
+
+    if height + bottom < ALIGN:
+        bottom = ALIGN - height
+
+    return right, bottom
 
 
 def _align_down(value: int) -> int:

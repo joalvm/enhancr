@@ -7,6 +7,7 @@ boundary whatever the console's code page is.
 
 from __future__ import annotations
 
+import io
 import signal
 import sys
 
@@ -19,7 +20,8 @@ from .render.plan import build_plan
 
 def main() -> int:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
 
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # lifetime owned by the main process
     channel = Channel(sys.stdout)

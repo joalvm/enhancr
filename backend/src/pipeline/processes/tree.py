@@ -10,8 +10,11 @@ cancel stops a render at once.
 from __future__ import annotations
 
 import ctypes
-import subprocess
 from ctypes import wintypes
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import subprocess
 
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
@@ -34,10 +37,17 @@ class _BasicLimitInformation(ctypes.Structure):
 
 
 class _IoCounters(ctypes.Structure):
-    _fields_ = [(name, ctypes.c_uint64) for name in (
-        "ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
-        "ReadTransferCount", "WriteTransferCount", "OtherTransferCount",
-    )]
+    _fields_ = [
+        (name, ctypes.c_uint64)
+        for name in (
+            "ReadOperationCount",
+            "WriteOperationCount",
+            "OtherOperationCount",
+            "ReadTransferCount",
+            "WriteTransferCount",
+            "OtherTransferCount",
+        )
+    ]
 
 
 class _ExtendedLimitInformation(ctypes.Structure):
@@ -59,7 +69,10 @@ class ProcessTree:
         self._kernel32.CreateJobObjectW.restype = wintypes.HANDLE
         self._kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
         self._kernel32.SetInformationJobObject.argtypes = [
-            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
         ]
         self._kernel32.OpenProcess.restype = wintypes.HANDLE
         self._kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
@@ -81,7 +94,7 @@ class ProcessTree:
         ):
             raise ctypes.WinError(ctypes.get_last_error())
 
-    def add(self, process: subprocess.Popen[bytes]) -> None:
+    def add(self, process: subprocess.Popen[Any]) -> None:
         handle = self._kernel32.OpenProcess(
             _PROCESS_SET_QUOTA | _PROCESS_TERMINATE, False, process.pid
         )
@@ -93,9 +106,9 @@ class ProcessTree:
             raise ctypes.WinError(ctypes.get_last_error())
 
         try:
-            if not self._kernel32.AssignProcessToJobObject(self._job, handle):
-                if process.poll() is None:
-                    raise ctypes.WinError(ctypes.get_last_error())
+            assigned = self._kernel32.AssignProcessToJobObject(self._job, handle)
+            if not assigned and process.poll() is None:
+                raise ctypes.WinError(ctypes.get_last_error())
         finally:
             self._kernel32.CloseHandle(handle)
 

@@ -14,11 +14,12 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+
 from ..errors import BUSY, INTERNAL, BackendError
 from ..protocol import Channel, Done
 
-JobRunner = Callable[[dict, Channel, threading.Event], None]
-JobPlanner = Callable[[dict], dict]
+JobRunner = Callable[[dict[str, Any], Channel, threading.Event], None]
+JobPlanner = Callable[[dict[str, Any]], dict[str, Any]]
 
 # A cancelled render kills its processes at once, so this only bounds a
 # backend that is wedged: after it, the job object takes the processes down.

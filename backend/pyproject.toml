@@ -18,9 +18,122 @@ where = ["src"]
 pipeline = "pipeline.__main__:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=9"]
+dev = [
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
+  "ruff>=0.17.6",
+  "pyright>=1.1.414",
+  "import-linter>=2.17",
+  "vulture>=2.16",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib --strict-markers --strict-config"
+filterwarnings = ["error"]
+markers = [
+  "gpu: requires real GPU, TensorRT and VapourSynth runtime",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = [
+  "E",     # pycodestyle errors
+  "F",     # pyflakes
+  "W",     # pycodestyle warnings
+  "I",     # isort
+  "N",     # pep8-naming
+  "UP",    # pyupgrade
+  "B",     # flake8-bugbear
+  "SIM",   # flake8-simplify
+  "RET",   # flake8-return (no else after return, etc.)
+  "C90",   # mccabe complexity
+  "PLR",   # pylint refactor (max args, max statements, max branches)
+  "TD",    # disallow undocumented TODO
+  "FIX",   # disallow FIXME/TODO/XXX/HACK
+  "TC",    # flake8-type-checking
+  "RUF",   # ruff-specific rules
+]
+ignore = [
+  "PLR2004", # magic values are fine in domain math/video formulas
+  "RUF001",  # intentional unicode typography (en-dash, ellipsis, times)
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-statements = 20
+max-branches = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR0913", "PLR0915", "PLR0912", "C901"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+include = ["src"]
+venvPath = "."
+venv = ".venv"
+stubPath = "typings"
+extraPaths = ["src", "src/pipeline/render"]
+reportMissingTypeStubs = "none"
+reportUnknownMemberType = "none"
+reportUnknownVariableType = "none"
+reportUnknownArgumentType = "none"
+
+[tool.importlinter]
+root_package = "pipeline"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Pipeline layered architecture"
+type = "layers"
+layers = [
+  "pipeline.__main__",
+  "pipeline.app",
+  "pipeline.jobs",
+  "pipeline.render | pipeline.encode",
+  "pipeline.models",
+  "pipeline.engines",
+  "pipeline.system | pipeline.processes",
+  "pipeline.protocol",
+  "pipeline.runtime | pipeline.errors",
+]
+exhaustive = false
+
+[[tool.importlinter.contracts]]
+name = "Control modules never import VapourSynth or NumPy"
+type = "forbidden"
+source_modules = [
+  "pipeline.__main__",
+  "pipeline.app",
+  "pipeline.errors",
+  "pipeline.protocol",
+  "pipeline.runtime",
+  "pipeline.models",
+  "pipeline.system",
+  "pipeline.processes",
+  "pipeline.engines",
+  "pipeline.encode",
+  "pipeline.jobs",
+  "pipeline.render.plan",
+  "pipeline.render.plan_inputs",
+]
+forbidden_modules = [
+  "vapoursynth",
+  "numpy",
+]

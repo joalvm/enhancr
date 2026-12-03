@@ -15,13 +15,23 @@ from pipeline.encode.plan import (
 
 def test_auto_tries_the_hardware_hevc_first_and_never_runs_out_of_options() -> None:
     assert encoder_candidates("mkv", "auto", True) == [
-        "hevc_nvenc", "h264_nvenc", "av1_nvenc", "libx265", "libx264", "libsvtav1",
+        "hevc_nvenc",
+        "h264_nvenc",
+        "av1_nvenc",
+        "libx265",
+        "libx264",
+        "libsvtav1",
     ]
 
 
 def test_a_named_codec_comes_first_in_hardware_and_in_software() -> None:
     assert encoder_candidates("mp4", "h264", True) == [
-        "h264_nvenc", "hevc_nvenc", "av1_nvenc", "libx264", "libx265", "libsvtav1",
+        "h264_nvenc",
+        "hevc_nvenc",
+        "av1_nvenc",
+        "libx264",
+        "libx265",
+        "libsvtav1",
     ]
 
 
@@ -62,10 +72,14 @@ def test_depth_survives_when_the_encoder_lacks_the_chroma_layout() -> None:
 
 def test_the_color_tags_become_ffmpeg_options() -> None:
     assert color_args("170m", 16, 9, 1) == [
-        "-colorspace", "smpte170m",
-        "-color_trc", "smpte2084",
-        "-color_primaries", "bt2020",
-        "-color_range", "pc",
+        "-colorspace",
+        "smpte170m",
+        "-color_trc",
+        "smpte2084",
+        "-color_primaries",
+        "bt2020",
+        "-color_range",
+        "pc",
     ]
 
 
@@ -76,6 +90,13 @@ def test_a_tag_nobody_declared_is_not_invented() -> None:
 
 def test_the_encode_command_is_the_encoder_its_quality_and_the_format() -> None:
     assert encode_args("hevc_nvenc", 18, "yuv420p10le") == [
-        "-c:v", "hevc_nvenc", "-rc", "vbr", "-cq", "18", "-pix_fmt", "yuv420p10le",
+        "-c:v",
+        "hevc_nvenc",
+        "-rc",
+        "vbr",
+        "-cq",
+        "18",
+        "-pix_fmt",
+        "yuv420p10le",
     ]
     assert encode_args("libx265", 20, "yuv420p")[:4] == ["-c:v", "libx265", "-crf", "20"]

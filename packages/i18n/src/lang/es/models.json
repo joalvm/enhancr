@@ -1,0 +1,37 @@
+{
+  "title": "Modelos",
+  "close": "Cerrar",
+  "hint": "Para añadir un modelo, deja su archivo .onnx en la carpeta de modelos. Aparecerá aquí listo para usar.",
+  "openFolder": "Abrir carpeta de modelos",
+  "engineReady": "Optimizado",
+  "engineMissing": "Aún sin optimizar",
+  "engineHint": "Optimizar adapta un modelo a esta tarjeta gráfica para que vaya más rápido. Solo hace falta una vez.",
+  "build": "Optimizar",
+  "buildDone": "Optimizado",
+  "buildFailed": "Error al optimizar",
+  "missing": "No instalado",
+  "none": "Aún no hay modelos de este tipo",
+  "scale": "{{scale}}× más grande",
+  "tagged": "{{name}} {{scale}}×",
+  "others": "Otros modelos",
+  "categories": {
+    "upscale": "Aumentar resolución",
+    "interpolate": "Suavizar movimiento",
+    "restore": "Limpiar imagen"
+  },
+  "uses": {
+    "liveAction": "Para vídeo real",
+    "animation": "Para anime y dibujo",
+    "anyVideo": "Para cualquier vídeo",
+    "colorVideo": "Para vídeo en color",
+    "compression": "Para vídeo comprimido",
+    "monochromeVideo": "Para vídeo en blanco y negro"
+  },
+  "phases": {
+    "parsing": "Leyendo",
+    "building": "Compilando",
+    "refitting": "Ajustando",
+    "done": "Listo"
+  },
+  "loading": "Cargando modelos…"
+}

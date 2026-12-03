@@ -11,15 +11,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ELEM_FLOAT16 = 10
 ELEM_FLOAT32 = 1
+
+Dim = int | str | None
 
 
 @dataclass
 class InputInfo:
     name: str
-    dims: list  # int (static), str (dynamic param) or None (unknown)
+    dims: list[Dim]
     elem_type: int = ELEM_FLOAT32
 
 
@@ -35,25 +41,8 @@ def _varint(buf: bytes, pos: int) -> tuple[int, int]:
         shift += 7
 
 
-def _skip(buf: bytes, pos: int, wire: int) -> int:
-    if wire == 0:
-        _, pos = _varint(buf, pos)
-        return pos
-    if wire == 1:
-        return pos + 8
-    if wire == 5:
-        return pos + 4
-    if wire == 2:
-        length, pos = _varint(buf, pos)
-        return pos + length
-    raise ValueError(f"unsupported wire type {wire}")
-
-
-def _walk(buf: bytes, start: int, end: int):
-    """Yield (field, wire, start, end) for each field of one message.
-
-    For length-delimited fields start/end bound the payload; for varints
-    start is the decoded value and end marks the position after it."""
+def _walk(buf: bytes, start: int, end: int) -> Iterator[tuple[int, int, int | None, int]]:
+    """Yield (field, wire, start_or_value, end) for each field of one message."""
     pos = start
     while pos < end:
         key, pos = _varint(buf, pos)
@@ -70,31 +59,28 @@ def _walk(buf: bytes, start: int, end: int):
             raise ValueError(f"unsupported wire type {wire}")
 
 
-def _submessage(buf: bytes, start: int, end: int, want: int):
+def _submessage(buf: bytes, start: int, end: int, want: int) -> tuple[int, int] | None:
     for field, wire, s, e in _walk(buf, start, end):
-        if field == want and wire == 2:
+        if field == want and wire == 2 and s is not None:
             return s, e
     return None
 
 
 def _string(buf: bytes, start: int, end: int, want: int) -> str | None:
     for field, wire, s, e in _walk(buf, start, end):
-        if field == want and wire == 2:
+        if field == want and wire == 2 and s is not None:
             return buf[s:e].decode("utf-8", "replace")
     return None
 
 
-def _dim(buf: bytes, start: int, end: int):
-    """One Dimension: dim_value (varint) wins, else dim_param (string).
-
-    -1 encodes a dynamic axis; the unsigned varint decode shows it as 2**64-1
-    — map anything outside signed 64-bit range (or negative) to None."""
-    value = None
-    param = None
+def _dim(buf: bytes, start: int, end: int) -> Dim:
+    """One Dimension: dim_value (varint) wins, else dim_param (string)."""
+    value: int | None = None
+    param: str | None = None
     for field, wire, s, e in _walk(buf, start, end):
-        if field == 1 and wire == 0:
+        if field == 1 and wire == 0 and s is not None:
             value = s if 0 <= s < 2**63 else None
-        elif field == 2 and wire == 2:
+        elif field == 2 and wire == 2 and s is not None:
             param = buf[s:e].decode("utf-8", "replace")
     return value if value is not None else param
 
@@ -110,10 +96,7 @@ def takes_half(model_inputs: list[InputInfo]) -> bool:
 
 
 def fixed_size(model_inputs: list[InputInfo]) -> tuple[int, int] | None:
-    """(height, width) the first rank-4 input insists on.
-
-    A model with static spatial dims (a 512×512 face restorer) cannot take a
-    whole frame of any size; None means the model accepts any dimensions."""
+    """(height, width) the first rank-4 input insists on, or None for dynamic inputs."""
     for info in model_inputs:
         dims = info.dims
         if len(dims) != 4:
@@ -136,20 +119,24 @@ def _value_infos(onnx_path: Path, field: int) -> list[InputInfo]:
 
     result: list[InputInfo] = []
     for gfield, wire, s, e in _walk(buf, graph[0], graph[1]):
-        if gfield != field or wire != 2:  # ValueInfoProto
+        if gfield != field or wire != 2 or s is None:
             continue
-        name = _string(buf, s, e, 1) or "?"
-        elem_type = ELEM_FLOAT32
-        dims: list = []
-        declared = _submessage(buf, s, e, 2)  # ValueInfoProto.type (TypeProto)
-        tensor = _submessage(buf, declared[0], declared[1], 1) if declared else None
-        if tensor is not None:  # TypeProto.tensor_type
-            for tfield, twire, ts, te in _walk(buf, tensor[0], tensor[1]):
-                if tfield == 1 and twire == 0:
-                    elem_type = ts
-                elif tfield == 2 and twire == 2:  # Tensor.shape
-                    for dfield, dwire, ds, de in _walk(buf, ts, te):
-                        if dfield == 1 and dwire == 2:
-                            dims.append(_dim(buf, ds, de))
-        result.append(InputInfo(name=name, dims=dims, elem_type=elem_type))
+        result.append(_parse_value_info(buf, s, e))
     return result
+
+
+def _parse_value_info(buf: bytes, start: int, end: int) -> InputInfo:
+    name = _string(buf, start, end, 1) or "?"
+    elem_type = ELEM_FLOAT32
+    dims: list[Dim] = []
+    declared = _submessage(buf, start, end, 2)
+    tensor = _submessage(buf, declared[0], declared[1], 1) if declared is not None else None
+    if tensor is not None:
+        for tfield, twire, ts, te in _walk(buf, tensor[0], tensor[1]):
+            if tfield == 1 and twire == 0 and ts is not None:
+                elem_type = ts
+            elif tfield == 2 and twire == 2 and ts is not None:
+                for dfield, dwire, ds, de in _walk(buf, ts, te):
+                    if dfield == 1 and dwire == 2 and ds is not None:
+                        dims.append(_dim(buf, ds, de))
+    return InputInfo(name=name, dims=dims, elem_type=elem_type)

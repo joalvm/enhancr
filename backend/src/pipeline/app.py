@@ -12,16 +12,18 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from . import errors
 from .engines.service import BuildReport, build
 from .errors import BackendError
-from .jobs.service import JobService
 from .models.catalog import list_models, model_file
 from .protocol import PROTOCOL_VERSION, Channel, Ready, Response, parse_request
 from .system.info import system_info
 from .system.probe import probe_video
+
+if TYPE_CHECKING:
+    from .jobs.service import JobService
 
 Reply = Callable[[Any], None]
 Handler = Callable[[dict[str, Any], Reply], None]
@@ -37,25 +39,28 @@ def serve(stdin: TextIO, channel: Channel, backend: Backend) -> int:
             continue
 
         reply = _reply_once(channel, request.id)
-
         if request.cmd == "shutdown":
             reply(None)
             break
 
-        handler = backend.handler(request.cmd)
-        if handler is None:
-            reply(BackendError(errors.UNKNOWN_COMMAND, f"Unknown command: {request.cmd}"))
-            continue
-
-        try:
-            handler(request.payload, reply)
-        except BackendError as error:
-            reply(error)
-        except Exception as error:  # one failed command must not kill the loop
-            reply(BackendError(errors.INTERNAL, str(error)))
+        _dispatch(backend, request.cmd, request.payload, reply)
 
     backend.close()
     return 0
+
+
+def _dispatch(backend: Backend, cmd: str, payload: dict[str, Any], reply: Reply) -> None:
+    handler = backend.handler(cmd)
+    if handler is None:
+        reply(BackendError(errors.UNKNOWN_COMMAND, f"Unknown command: {cmd}"))
+        return
+
+    try:
+        handler(payload, reply)
+    except BackendError as error:
+        reply(error)
+    except Exception as error:  # one failed command must not kill the loop
+        reply(BackendError(errors.INTERNAL, str(error)))
 
 
 def _reply_once(channel: Channel, request_id: int) -> Reply:
@@ -109,7 +114,11 @@ class Backend:
         build_id = str(payload.get("buildId") or model_id)
 
         if not onnx.exists():
-            reply(BackendError(errors.NOT_FOUND, f"No ONNX for '{model_id}' — install the model first"))
+            reply(
+                BackendError(
+                    errors.NOT_FOUND, f"No ONNX for '{model_id}' — install the model first"
+                )
+            )
             return
 
         threading.Thread(

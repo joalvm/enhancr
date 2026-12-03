@@ -15,8 +15,8 @@ Todo puro y probado en entorno node.
 ## Identidad
 
 - El id de una entidad es su **ruta relativa** dentro del repositorio de datos. Cada segmento es
-  opaco, aleatorio y estable: `newId()` de `@mandor/schema`, 12 caracteres de Crockford en
-  minúscula. Lo acuña main o la importación; nunca la ventana.
+  opaco, aleatorio y estable (UUID o identificador aleatorio de longitud fija). Lo acuña main o la
+  importación; nunca la ventana.
 - El nombre visible vive dentro del archivo: `name`, o `title` en el front matter de un doc.
   Renombrar = reescribir ese campo; el archivo no se mueve y el historial lo sigue. Mover entre
   contenedores sí mueve el archivo, con el mismo id.

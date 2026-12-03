@@ -3,51 +3,31 @@ import {
   type BackendEvent,
   type BackendRequest,
   type BackendResponse,
-  backendEventSchema,
-  backendResponseSchema,
   PROTOCOL_VERSION,
 } from '@contracts';
 import { BackendTransport, type SpawnBackend, type SpawnOptions } from './backend-transport';
 import { PipelineError } from './pipeline-error';
+import {
+  backendSpawnOptions,
+  type CallOptions,
+  type PendingCall,
+  type PipelineEvents,
+  parseIncomingLine,
+  reconnectDelayMs,
+  timeoutForCommand,
+} from './pipeline-framing';
 
-type PipelineEvents = {
-  event: (event: BackendEvent) => void;
-  /** True once the backend announced the protocol; false the moment it is gone. */
-  status: (connected: boolean) => void;
-};
-
-export type CallOptions = {
-  /** How long the command may take to answer; null waits however long it takes. */
-  timeoutMs: number | null;
-};
-
-type Pending = {
-  resolve: (value: unknown) => void;
-  reject: (reason: PipelineError) => void;
-  timer: NodeJS.Timeout | null;
-};
+export type { CallOptions };
 
 type State = 'stopped' | 'connecting' | 'ready';
-
-// How long a command may take to answer. A job is accepted at once; an engine
-// build answers only when the engine exists, which takes minutes.
-const DEFAULT_TIMEOUT_MS: number = 15_000;
-const TIMEOUTS: Partial<Record<BackendCommand, number | null>> = {
-  'engine.build': null,
-  shutdown: 5_000,
-};
-const RECONNECT_BASE_MS = 1_000;
-const RECONNECT_MAX_MS = 30_000;
 
 /**
  * The python backend as one call surface: `call(cmd, payload)` for
  * request/response, `on('event')` for what jobs report while they run.
- * Everything else — process lifetime, the handshake, JSONL framing, request
- * correlation, deadlines, reconnection with backoff — is the implementation.
  */
 export class PipelineClient {
   private readonly listeners: Partial<PipelineEvents>;
-  private readonly pending = new Map<number, Pending>();
+  private readonly pending = new Map<number, PendingCall>();
   private readonly options: SpawnOptions;
   private readonly spawnBackend: SpawnBackend | null;
   private transport: BackendTransport | null = null;
@@ -64,13 +44,7 @@ export class PipelineClient {
   ) {
     this.listeners = listeners;
     this.spawnBackend = spawnBackend;
-    this.options = {
-      command: options.pythonEnv ?? 'python',
-      // -I: nothing from the user's site interferes; -X utf8: a path with
-      // accents or CJK characters crosses the pipe intact.
-      args: ['-I', '-X', 'utf8', '-m', options.backendModule],
-      env: options.home === null ? process.env : { ...process.env, ENHANCR_HOME: options.home },
-    };
+    this.options = backendSpawnOptions(options);
   }
 
   on<K extends keyof PipelineEvents>(key: K, listener: PipelineEvents[K]): void {
@@ -105,13 +79,7 @@ export class PipelineClient {
     payload: Record<string, unknown> = {},
     options: Partial<CallOptions> = {},
   ): Promise<unknown> {
-    // `??` would take "no deadline" (null) for "not specified".
-    const timeoutMs =
-      options.timeoutMs === undefined
-        ? Object.hasOwn(TIMEOUTS, cmd)
-          ? TIMEOUTS[cmd]
-          : DEFAULT_TIMEOUT_MS
-        : options.timeoutMs;
+    const timeoutMs = timeoutForCommand(cmd, options.timeoutMs);
 
     if (this.state !== 'ready' || this.transport === null) {
       throw new PipelineError('disconnected', 'The backend is not connected');
@@ -152,33 +120,31 @@ export class PipelineClient {
   }
 
   private onLine(text: string): void {
-    let raw: unknown;
+    const message = parseIncomingLine(text);
 
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      return; // not JSON: nothing here can act on it
+    if (message.kind === 'ignore') {
+      return;
     }
 
-    if (typeof raw === 'object' && raw !== null && 'id' in raw) {
-      const response = backendResponseSchema.safeParse(raw);
-      const settled = response.success ? this.settle(response.data) : false;
-
-      if (!settled) {
+    if (message.kind === 'response') {
+      if (!this.settle(message.response)) {
         console.error('[backend] malformed or unsolicited response:', text);
       }
 
       return;
     }
 
-    const event = backendEventSchema.safeParse(raw);
-
-    if (!event.success) {
-      console.error('[backend] unknown event:', text);
+    if (message.kind === 'malformed-response') {
+      console.error('[backend] malformed or unsolicited response:', message.raw);
       return;
     }
 
-    this.onEvent(event.data);
+    if (message.kind === 'unknown-event') {
+      console.error('[backend] unknown event:', message.raw);
+      return;
+    }
+
+    this.onEvent(message.event);
   }
 
   private settle(response: BackendResponse): boolean {
@@ -242,7 +208,7 @@ export class PipelineClient {
   }
 
   private scheduleReconnect(): void {
-    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** this.failures);
+    const delay = reconnectDelayMs(this.failures);
     this.failures += 1;
 
     this.reconnect = setTimeout(() => {
@@ -276,7 +242,7 @@ export class PipelineClient {
     this.pending.clear();
   }
 
-  private clearTimer(pending: Pending): void {
+  private clearTimer(pending: PendingCall): void {
     if (pending.timer !== null) {
       clearTimeout(pending.timer);
     }

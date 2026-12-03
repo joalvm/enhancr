@@ -8,39 +8,52 @@ from typing import Any
 import pytest
 
 from pipeline.engines import builder, fit
-from pipeline.errors import BackendError, ENGINE_FAILED
+from pipeline.engines.onnx_inputs import InputInfo
+from pipeline.errors import ENGINE_FAILED, BackendError
 
 
-class _BuilderThatFails:
-    """A builder that saved its engine and then died — out of memory while trying it."""
+class _FakeProc:
+    def __init__(self, stdout: list[str], code: int) -> None:
+        self.stdout = iter(stdout)
+        self._code = code
 
-    def __init__(self, cmd: list[str], **_options: Any) -> None:
-        self.stdout = iter(["[E] Error[10]: [optimizer.cpp::computeCosts::", "could not infer"])
+    def __enter__(self) -> _FakeProc:
+        return self
 
-        saved = next(argument for argument in cmd if argument.startswith("--saveEngine="))
-        Path(saved.split("=", 1)[1]).write_bytes(b"half an engine")
+    def __exit__(self, *_exc: object) -> None:
+        return None
 
     def wait(self) -> int:
-        return 1
+        return self._code
 
     def kill(self) -> None:
         return None
 
 
-def _compile_that_needs(mb_per_megapixel: float) -> Any:
-    """A stand-in for the builder: every ceiling takes its pixels times the appetite, and says so."""
+class _BuilderThatFails(_FakeProc):
+    """A builder that saved its engine and then died — out of memory while trying it."""
+
+    def __init__(self, cmd: list[str], **_options: Any) -> None:
+        super().__init__(["[E] Error[10]: [optimizer.cpp::computeCosts::", "could not infer"], 1)
+        saved = next(argument for argument in cmd if argument.startswith("--saveEngine="))
+        Path(saved.split("=", 1)[1]).write_bytes(b"half an engine")
+
+
+def _compile_that_needs(mb_per_megapixel: float) -> tuple[Any, list[str]]:
+    """Stand-in builder: every ceiling takes its megapixels times appetite."""
     built: list[str] = []
 
-    def compile(onnx_path: Path, model_id: str, fp16: bool, shape: str, *_args: Any, **_options: Any) -> builder.Compiled:
-        built.append(shape)
-        path = builder.engine_path(model_id, fp16, shape)
+    def fake_compile(request: builder.CompileRequest) -> builder.Compiled:
+        built.append(request.max_shape)
+        path = builder.engine_path(request.model_id, request.fp16, request.max_shape)
         path.write_bytes(b"engine")
+        return builder.Compiled(
+            path,
+            activation_mb=mb_per_megapixel * fit.megapixels(request.max_shape),
+            weights_mb=10,
+        )
 
-        return builder.Compiled(path, activation_mb=mb_per_megapixel * fit._megapixels(shape), weights_mb=10)
-
-    compile.built = built
-
-    return compile
+    return fake_compile, built
 
 
 def _build(streams: int = fit.DEFAULT_STREAMS) -> fit.Build:
@@ -50,82 +63,86 @@ def _build(streams: int = fit.DEFAULT_STREAMS) -> fit.Build:
 @pytest.fixture
 def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("ENHANCR_ENGINE_CACHE", str(tmp_path))
-
     return tmp_path
 
 
-def test_a_build_that_fails_after_saving_leaves_no_engine_behind(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_build_that_fails_after_saving_leaves_no_engine_behind(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del cache
     monkeypatch.setattr(builder.runtime, "trtexec_path", lambda: Path("trtexec"))
-    monkeypatch.setattr(builder, "onnx_inputs", lambda path: [])
+    monkeypatch.setattr(builder, "onnx_inputs", lambda _path: [])
     monkeypatch.setattr(builder.subprocess, "Popen", _BuilderThatFails)
 
     with pytest.raises(BackendError) as failed:
-        builder.build_engine(Path("model.onnx"), "model", True, "4096x4096")  # type: ignore[arg-type]
+        builder.build_engine(Path("model.onnx"), "model", True, "4096x4096")
 
     assert failed.value.code == ENGINE_FAILED
     assert not builder.engine_path("model", True, "4096x4096").exists()
     assert builder.resolve_engine("model") is None
 
 
-def test_a_build_ends_once_the_engine_is_saved(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The builder's own speed trial asks for the memory of a huge frame; the job measures speed itself."""
+def test_a_build_ends_once_the_engine_is_saved(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Builder skips its own speed trial; the job measures speed on real frames."""
+    del cache
     commands: list[list[str]] = []
 
-    class _Done:
+    class _Done(_FakeProc):
         def __init__(self, cmd: list[str], **_options: Any) -> None:
             commands.append(cmd)
-            self.stdout = iter(["[TRT] Total Activation Memory: 4000000000 bytes"])
-
+            super().__init__(["[TRT] Total Activation Memory: 4000000000 bytes"], 0)
             saved = next(argument for argument in cmd if argument.startswith("--saveEngine="))
             Path(saved.split("=", 1)[1]).write_bytes(b"engine")
 
-        def wait(self) -> int:
-            return 0
-
-        def kill(self) -> None:
-            return None
-
     monkeypatch.setattr(builder.runtime, "trtexec_path", lambda: Path("trtexec"))
-    monkeypatch.setattr(builder, "onnx_inputs", lambda path: [])
+    monkeypatch.setattr(builder, "onnx_inputs", lambda _path: [])
     monkeypatch.setattr(builder.subprocess, "Popen", _Done)
 
-    engine = builder.build_engine(Path("model.onnx"), "model", True, "1088x1920")  # type: ignore[arg-type]
+    engine = builder.build_engine(Path("model.onnx"), "model", True, "1088x1920")
 
     assert engine.exists()
     assert "--skipInference" in commands[0]
-    assert fit._megapixels("1088x1920") == pytest.approx(2.089, abs=1e-3)
+    assert fit.megapixels("1088x1920") == pytest.approx(2.089, abs=1e-3)
 
 
-def test_the_budget_leaves_room_for_everything_else_on_the_card(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_budget_leaves_room_for_everything_else_on_the_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: 8191)
 
     alone = fit.frame_budget_mb(1)
+    four = fit.frame_budget_mb(4)
 
     assert alone == 8191 - fit.HEADROOM_MB
-    assert fit.frame_budget_mb(4) < alone  # every extra stream runs its own copy of a frame's working memory
+    assert alone is not None and four is not None
+    assert four < alone
 
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: None)
-
     assert fit.frame_budget_mb(4) is None
 
 
-def test_a_card_that_tells_its_memory_gets_the_largest_ceiling_it_holds(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    compile = _compile_that_needs(2000)
+def test_a_card_that_tells_its_memory_gets_the_largest_ceiling_it_holds(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del cache
+    fake_compile, built = _compile_that_needs(2000)
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: 8191)
-    monkeypatch.setattr(fit, "_compile", compile)
+    monkeypatch.setattr(fit, "compile_engine", fake_compile)
 
     engine = fit.build_engine_resilient(_build(streams=1))
 
-    # 2 GB per megapixel inside a 6 GB budget: 1920x1920 overruns, 1080p does not.
     assert engine == builder.engine_path("model", True, "1088x1920")
-    assert compile.built == ["576x1024", "1088x1920"]  # measured at the smallest ceiling, then built once
+    assert built == ["576x1024", "1088x1920"]
     assert not builder.engine_path("model", True, "576x1024").exists()
 
 
 def test_more_streams_mean_a_lower_ceiling(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    compile = _compile_that_needs(2000)
+    del cache
+    fake_compile, _ = _compile_that_needs(2000)
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: 8191)
-    monkeypatch.setattr(fit, "_compile", compile)
+    monkeypatch.setattr(fit, "compile_engine", fake_compile)
 
     engine = fit.build_engine_resilient(_build(streams=4))
 
@@ -133,29 +150,32 @@ def test_more_streams_mean_a_lower_ceiling(cache: Path, monkeypatch: pytest.Monk
 
 
 def test_a_small_card_stops_lower_still(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    compile = _compile_that_needs(2000)
+    del cache
+    fake_compile, _ = _compile_that_needs(2000)
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: 6144)
-    monkeypatch.setattr(fit, "_compile", compile)
+    monkeypatch.setattr(fit, "compile_engine", fake_compile)
 
     engine = fit.build_engine_resilient(_build(streams=1))
 
     assert engine == builder.engine_path("model", True, "720x1280")
 
 
-def test_a_ceiling_that_overruns_once_measured_is_left_for_the_next_one_down(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_ceiling_that_overruns_once_measured_is_left_for_the_next_one_down(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del cache
     built: list[str] = []
 
-    def compile(onnx_path: Path, model_id: str, fp16: bool, shape: str, *_args: Any, **_options: Any) -> builder.Compiled:
+    def fake_compile(request: builder.CompileRequest) -> builder.Compiled:
+        shape = request.max_shape
         built.append(shape)
-        path = builder.engine_path(model_id, fp16, shape)
+        path = builder.engine_path(request.model_id, request.fp16, shape)
         path.write_bytes(b"engine")
-        # The small measurement undercounts what big frames take.
         appetite = 2000 if shape == "576x1024" else 3000
-
-        return builder.Compiled(path, activation_mb=appetite * fit._megapixels(shape), weights_mb=10)
+        return builder.Compiled(path, activation_mb=appetite * fit.megapixels(shape), weights_mb=10)
 
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: 8191)
-    monkeypatch.setattr(fit, "_compile", compile)
+    monkeypatch.setattr(fit, "compile_engine", fake_compile)
 
     engine = fit.build_engine_resilient(_build(streams=1))
 
@@ -164,35 +184,47 @@ def test_a_ceiling_that_overruns_once_measured_is_left_for_the_next_one_down(cac
     assert not builder.engine_path("model", True, "1088x1920").exists()
 
 
-def test_without_a_card_that_tells_its_memory_the_ladder_is_tried_from_the_top(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    compile = _compile_that_needs(2000)
+def test_without_a_card_that_tells_its_memory_the_ladder_is_tried_from_the_top(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del cache
+    fake_compile, built = _compile_that_needs(2000)
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: None)
-    monkeypatch.setattr(fit, "_compile", compile)
+    monkeypatch.setattr(fit, "compile_engine", fake_compile)
 
     engine = fit.build_engine_resilient(_build())
 
     assert engine == builder.engine_path("model", True, "4096x4096")
-    assert compile.built == ["4096x4096"]
+    assert built == ["4096x4096"]
 
 
-def test_a_ceiling_that_fails_to_build_is_left_for_the_next_one_down(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    compile = _compile_that_needs(2000)
-    real = compile
+def test_a_ceiling_that_fails_to_build_is_left_for_the_next_one_down(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del cache
+    real, _ = _compile_that_needs(2000)
     attempts: list[str] = []
 
-    def failing(onnx_path: Path, model_id: str, fp16: bool, shape: str, *args: Any, **options: Any) -> builder.Compiled:
-        attempts.append(shape)
-        error = BackendError(ENGINE_FAILED, "out of memory")
-
-        if shape == "4096x4096":
-            raise error
-
-        return real(onnx_path, model_id, fp16, shape, *args, **options)
+    def failing(request: builder.CompileRequest) -> builder.Compiled:
+        attempts.append(request.max_shape)
+        if request.max_shape == "4096x4096":
+            raise BackendError(ENGINE_FAILED, "out of memory")
+        return real(request)
 
     monkeypatch.setattr(fit, "gpu_memory_mb", lambda: None)
-    monkeypatch.setattr(fit, "_compile", failing)
+    monkeypatch.setattr(fit, "compile_engine", failing)
 
     engine = fit.build_engine_resilient(_build())
 
     assert attempts == ["4096x4096", "3840x3840"]
     assert engine == builder.engine_path("model", True, "3840x3840")
+
+
+def test_engine_shape_profiles_align_spatial_axes_to_64() -> None:
+    flags = builder.shape_flags([InputInfo("input", (1, 3, "H", "W"), 1)], "720x1280", "1088x1920")
+
+    assert flags == [
+        "--minShapes=input:1x3x64x64",
+        "--optShapes=input:1x3x768x1280",
+        "--maxShapes=input:1x3x768x1280",
+    ]

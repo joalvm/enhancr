@@ -1,0 +1,36 @@
+{
+  "title": "Cola",
+  "count_one": "{{count}} trabajo",
+  "count_other": "{{count}} trabajos",
+  "idle": "En espera",
+  "empty": "La cola está vacía",
+  "emptyHint": "Añade mejoras y pulsa Añadir a la cola",
+  "cancel": "Cancelar",
+  "retry": "Reintentar",
+  "remove": "Quitar",
+  "reveal": "Abrir carpeta",
+  "log": "Registro",
+  "hideLog": "Ocultar registro",
+  "logEmpty": "Todavía no hay mensajes",
+  "stage": {
+    "engine": "Preparando",
+    "render": "Procesando",
+    "mux": "Finalizando"
+  },
+  "status": {
+    "queued": "En cola",
+    "running": "En curso",
+    "completed": "Hecho",
+    "failed": "Error",
+    "cancelled": "Cancelado"
+  },
+  "frames": "{{frame}} / {{total}} fotogramas",
+  "fps": "{{rate}} fps",
+  "took": "en {{time}}",
+  "colName": "Vídeo",
+  "colTime": "Añadido",
+  "colStatus": "Estado",
+  "colProgress": "Progreso",
+  "colRate": "Velocidad",
+  "colEta": "Restante"
+}
