@@ -1,116 +1,74 @@
 # Diseño
 
-Referencias: la escuela "Linear" (dark-first, tipografía precisa, una sola acentuación,
-superficies planas separadas por hairlines) y densidad de herramientas pro (Topaz,
-DaVinci). Anti-slop explícito: nada de gradientes decorativos, glassmorphism, emojis,
-purple-gradient ni esquinas gigantes.
+Sistema visual inspirado en herramientas de escritorio de precisión: superficies planas separadas
+por hairlines, tipografía clara, un solo acento y alta densidad legible. Sin gradientes
+decorativos, glassmorphism, emojis ni adornos de landing.
 
-Es una app, no una web ni un dashboard: una ventana, un lugar de trabajo donde el
-usuario maneja todo, y lo demás al servicio de ese lugar.
+Es una app de escritorio, no un dashboard web: una ventana, un lugar de trabajo donde el usuario
+maneja todo y el resto acompaña sin estorbar.
 
-## Tokens — tres capas (`styles/tokens.css`)
+## Tokens — tres capas (`packages/ui/src/styles/`)
 
 ```
-Primitive (--neutral-950…, --accent-500…, --font-sans…)
-   ↓ purpose mapping
-Semantic (--canvas, --surface, --surface-raised, --border, --text-primary, --accent…)
-   ↓ Tailwind mapping (@theme inline en app.css)
-Utility (bg-surface, bg-surface-raised, text-secondary, border-hairline…)
+Primitive (primitives.css: escalas neutrales, acento, estados, tipografía)
+   ↓ mapeo por propósito
+Semantic (semantic.css, semantic-dark.css, semantic-contrast.css: --canvas, --surface, --text-primary…)
+   ↓ utilidades Tailwind (@theme inline en packages/ui/src/styles/index.css)
+Utility (bg-canvas, bg-surface, bg-surface-raised, text-secondary, border-hairline…)
 ```
 
-- Los componentes **solo** consumen capa semántica; prohibido hex o `var(--neutral-*)`
-  en un componente.
-- Dark es el default. Un tema light es un re-mapeo de la capa semántica, nunca de la
-  primitiva.
-- Geometría que depende del entorno se resuelve en CSS, nunca con `style` en línea.
+- Los componentes **solo** consumen capa semántica; prohibido usar hex o tokens primitivos en un
+  componente (verificado por `pnpm design`).
+- Soporta 4 temas (`dark`, `light`, `dark-contrast`, `light-contrast`) + modo automático (sistema)
+  y 2 densidades (`comfortable`, `compact`), aplicados sin parpadeo inicial (anti-FOUC desde
+  `packages/prefs` y `apps/desktop/src/main/window/appearance.ts`).
+- Los temas contrastados cumplen contraste AAA en texto y AA en controles (verificado por test en
+  `packages/ui/tests/styles/contrast-themes.test.ts`).
 
 ## Sistema visual
 
-| Decisión      | Valor                                                     |
-| ------------- | --------------------------------------------------------- |
-| Fondo         | escenario `#000`, canvas `#0d0e11`, panel `#15171b`, diálogo `#1b1e23` |
-| Acento        | azul `#4e8fff` — uno solo, reserva para acciones y estado activo; el botón primario usa `#2f6fed` para que su texto blanco cumpla AA |
-| Estado        | success verde, warning ámbar, danger rojo — solo en contexto |
-| Tipografía    | Inter Variable; 450 cuerpo, 510 énfasis, 590 títulos       |
-| Escala        | 11/12/13/14/15px — densidad de herramienta, no de landing  |
-| Números       | `tabular-nums` en todo readout (fps, ETA, %, frames)       |
-| Radios        | 6px controles, 8px tarjetas y listas, 12px superficie grande |
-| Espaciado     | grid 4px; controles de 32px de alto (28px los pequeños)    |
-| Iconos        | lucide 11-16px, stroke 1.5, siempre monocromo              |
-| Movimiento    | transiciones 100ms lineales en color; sin bounce ni zoom    |
+| Decisión   | Valor                                                                               |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Superficie | escenario `#000` (solo con vídeo), lienzo, panel, diálogo — escalón visible en todos los temas |
+| Acento     | azul único reservado para acciones primarias y estado activo                        |
+| Estado     | verde (éxito), ámbar (aviso), rojo (error) — solo en contexto                       |
+| Tipografía | Inter Variable; pesos 450 cuerpo, 510 énfasis, 590 títulos                          |
+| Escala     | 11 / 12 / 13 / 14 / 15 px — densidad de herramienta                                 |
+| Números    | `tabular-nums` en todo readout (fps, ETA, %, fotogramas)                            |
+| Radios     | 6 px controles, 8 px tarjetas y listas, 12 px diálogos                              |
+| Espaciado  | grid de 4 px; altura de controles gobernada por variables de densidad (`scales.css`)|
+| Iconos     | lucide 11–16 px, trazo 1.5, monocromos                                              |
+| Movimiento | transiciones rápidas y lineales en color; sin bounce ni zoom                        |
 
-## Capas y elevación
+## Listas flotantes (`Select`, `Menu`)
 
-Cada paso alejado del suelo de la ventana es visiblemente más claro. Nada se apoya
-sobre su mismo color.
+- `<div popover="manual">` en la top layer, anclado al disparador con CSS (`anchor-name` /
+  `position-anchor`): acompaña al scroll, se voltea cerca del borde y ningún contenedor lo recorta.
+- Cada opción muestra título y frase breve de ayuda; la activa lleva marca de verificación.
+- Teclado completo: flechas, Inicio/Fin, Escape (cierra y devuelve foco), Tab y salto al escribir.
+  Las listas que cuelgan de *Resultado* abren hacia arriba para no tapar el botón principal.
 
-1. **Escenario** `#000` — el vídeo. Bajo todo.
-2. **Lienzo** `#0d0e11` — el vacío alrededor del visor.
-3. **Panel** `#15171b` — inspector, barra de título, cola. Color fijo.
-4. **Diálogo** `#1b1e23` — sobre un scrim negro al 60 %, con `--shadow-modal`.
+## Lenguaje e idiomas (`packages/i18n`)
 
-Dentro de un panel lo que sube es luz relativa (blanco encima de lo que haya debajo),
-así un paso arriba significa lo mismo en cualquier nivel:
+La app está pensada para personas que nunca han restaurado un vídeo:
 
-| Relativo                    | Uso                                                     |
-| --------------------------- | ------------------------------------------------------- |
-| `--surface-raised` (7 %)    | grupo de ajustes de un paso, botón normal               |
-| `--surface-hover` (9 %)     | el puntero encima                                       |
-| `--surface-active` (13 %)   | opción con foco dentro de una lista                     |
-| `--overlay` (13 %)          | lista flotante (Select, Menu)                           |
-| `--well` (negro 30 %)       | campo donde se escribe o se elige: baja, como un pozo    |
-
-- Sombras solo para lo que flota: `--shadow-float` (listas) y `--shadow-modal`
-  (diálogos). Nada más lleva sombra.
-- Hairlines: 7 % entre regiones del mismo nivel, 12 % en listas y diálogos, 14 % en
-  el borde de un control.
-
-## Listas flotantes (Select, Menu)
-
-- Un `<div popover="manual">` en la top layer, anclado por CSS al botón que lo abre
-  (`anchor-name` / `position-anchor`): sigue al botón al hacer scroll, se voltea cerca
-  del borde de la ventana y ningún contenedor lo recorta.
-- Tan ancha como su botón (mínimo 200px). Cada opción lleva su nombre y debajo una
-  frase que dice qué hace; la elegida lleva un check.
-- Teclado: flechas, Inicio y Fin, Escape (cierra y devuelve el foco al botón), Tab
-  (cierra), escribir para saltar a una opción. Un clic fuera o perder el foco de la
-  ventana la cierra. Solo una abierta a la vez.
-- Las que cuelgan del Result abren hacia arriba: hacia abajo taparían el botón
-  principal.
-
-## Lenguaje
-
-La app la usa gente que no restauró un vídeo en su vida.
-
-- Todo texto vive en `app/messages.ts`; un componente no lleva palabras propias.
-- Cada cosa se nombra por lo que le pasa al vídeo: *Clean up picture*,
-  *Increase resolution*, *Smooth motion*, *Remove noise*, *Result* — nunca por su
-  nombre interno.
-- Cada opción dice debajo para qué sirve, en una frase corta. Lo que no se puede
-  explicar no se enseña.
-- Lo técnico (códec, calidad, umbrales, semilla) se pliega bajo **Advanced**. Lo
-  básico está siempre a la vista.
+- Todos los textos viven en `packages/i18n/src/lang/{en,es}/*.json` (7 namespaces tipados en
+  compilación con `i18next` + `react-i18next`), con paridad exacta entre inglés y español probada
+  en tests.
+- Cada paso se nombra por lo que le pasa al vídeo (*Limpiar imagen*, *Aumentar resolución*,
+  *Suavizar movimiento*, *Resultado*), nunca por su nombre técnico interno.
+- Cada ajuste tiene debajo una frase corta explicando qué hace. Los detalles técnicos (códec,
+  calidad, tamaño de bloque, sensibilidad) se pliegan bajo **Avanzado**.
+- Números, tasas de fotogramas, tamaños y horas se formatean con `Intl` usando el idioma activo.
 
 ## Reglas duras
 
-1. Un acento. Si algo más pide color, es estado (verde/ámbar/rojo), no acento.
-2. El foco es visible siempre (`--focus-ring`), teclado primero.
-3. El progreso es la barra fina `Meter` (2px) con el color de su estado, nunca barras
-   gordas.
-4. Estado vacío = icono en caja hairline + título + una frase. Sin ilustraciones.
-5. Layout: barra de título 36px (frameless, custom) y debajo la zona de trabajo — la
-   columna del escenario (visor + cola: cajón desplegable y barra de 34px) y el
-   inspector de 372px a la derecha. Sin sidebar, sin barra de estado.
-6. **El Result se queda abajo siempre.** El inspector es, de arriba a abajo: cabecera,
-   cadena con scroll (vídeo → pasos → *Add enhancement*), Result fijo y línea de
-   envío. El Result nunca pasa del 62 % del panel.
-7. La app es agnóstica al vídeo: cualquier formato, tamaño, orientación o fps. Nada
-   presupone 16:9 ni una resolución.
-
-## Accesibilidad
-
-- `aria-label` en todo control sin texto visible.
-- `role="switch"` con `aria-checked` en los toggles; `role="option"` y `menuitem` con
-  `aria-selected` en las listas; `aria-expanded` en el botón que abre algo.
-- Contraste: texto secundario y de ayuda a 4.5:1 o más, sobre el panel y sobre un
-  grupo elevado, a 12-13px.
+1. Un solo acento. Cualquier otro color indica estado, no decoración.
+2. Foco siempre visible (`--focus-ring`), operable por teclado.
+3. Progreso mediante `Meter` fino (2 px) con el color de su estado.
+4. Estado vacío: icono en marco hairline + título + una frase. Sin ilustraciones.
+5. Layout: barra de título custom (36 px), escenario a la izquierda (visor + cajón/barra de cola) e
+   inspector a la derecha (372 px). Sin barra lateral ni barra de estado.
+6. **Resultado siempre abajo.** El inspector mantiene la cadena con scroll arriba y *Resultado* +
+   *Añadir a la cola* fijos al pie.
+7. Agnóstica al vídeo: cualquier formato, resolución, orientación o fps.
