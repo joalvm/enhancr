@@ -2,9 +2,9 @@
   "title": "Cola",
   "count_one": "{{count}} trabajo",
   "count_other": "{{count}} trabajos",
-  "idle": "En espera",
+  "idle": "Nada en curso",
   "empty": "La cola está vacía",
-  "emptyHint": "Añade mejoras y pulsa Añadir a la cola",
+  "emptyHint": "Añade mejoras y pulsa Procesar",
   "cancel": "Cancelar",
   "retry": "Reintentar",
   "remove": "Quitar",
@@ -32,5 +32,6 @@
   "colStatus": "Estado",
   "colProgress": "Progreso",
   "colRate": "Velocidad",
-  "colEta": "Restante"
+  "colEta": "Restante",
+  "show": "Mostrar la cola"
 }

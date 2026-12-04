@@ -50,6 +50,7 @@
   --radius-lg: var(--radius-lg);
 
   --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
   --font-weight-body: var(--weight-regular);
   --font-weight-emphasis: var(--weight-emphasis);
   --font-weight-heading: var(--weight-heading);
@@ -58,6 +59,7 @@
   --text-sm: var(--text-sm);
   --text-md: var(--text-md);
   --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
 
   --spacing-control: var(--control-height);
   --spacing-control-sm: var(--control-height-sm);
@@ -139,9 +141,11 @@
     color: inherit;
   }
   .meter::-webkit-progress-bar {
+    border-radius: inherit;
     background: var(--track);
   }
   .meter::-webkit-progress-value {
+    border-radius: inherit;
     background: currentColor;
     transition: width 150ms linear;
   }

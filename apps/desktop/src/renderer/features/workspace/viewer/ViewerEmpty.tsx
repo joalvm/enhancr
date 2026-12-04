@@ -39,10 +39,14 @@ export function ViewerEmpty({ dragging }: ViewerEmptyProps) {
       >
         <Film size={20} strokeWidth={1.25} />
       </div>
-      <p className={cn('text-lg', dragging ? 'text-accent' : 'text-secondary')}>{title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-muted">{hint}</p>
-      <div className="mt-4">
-        <Button onClick={() => void openVideo()}>{t('viewer.browse')}</Button>
+      <p className={cn('text-xl font-heading', dragging ? 'text-accent' : 'text-primary')}>
+        {title}
+      </p>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">{hint}</p>
+      <div className="mt-5">
+        <Button variant="primary" onClick={() => void openVideo()}>
+          {t('viewer.browse')}
+        </Button>
       </div>
     </div>
   );

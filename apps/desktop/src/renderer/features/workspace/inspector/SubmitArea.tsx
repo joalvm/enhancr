@@ -8,8 +8,8 @@ import { workspaceStore } from '../workspace-store';
 /** What the button says for a moment after the main process answered. */
 type Answer = 'none' | 'added' | 'refused';
 
-const ANSWER_KEY: Record<Answer, 'submit.add' | 'submit.added' | 'submit.failed'> = {
-  none: 'submit.add',
+const ANSWER_KEY: Record<Answer, 'submit.process' | 'submit.added' | 'submit.failed'> = {
+  none: 'submit.process',
   added: 'submit.added',
   refused: 'submit.failed',
 };
@@ -59,7 +59,7 @@ export function SubmitArea() {
       aria-live="polite"
       className="hairline-t flex shrink-0 items-center justify-end gap-3 px-3 py-2.5"
     >
-      <span className="min-w-0 flex-1 text-xs text-muted">
+      <span className="min-w-0 flex-1 text-xs text-secondary">
         {block === null ? null : t(`submit.${block}`)}
       </span>
       <Button variant="primary" onClick={() => void add()} disabled={block !== null || sending}>

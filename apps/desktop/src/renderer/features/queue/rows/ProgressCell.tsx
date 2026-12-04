@@ -20,7 +20,7 @@ export function ProgressCell({ id }: CellProps) {
   return (
     <div className={cn(CELL_PROGRESS, 'flex flex-col gap-1')}>
       <Meter value={job.status === 'completed' ? 1 : job.progress} tone={tone} />
-      <span className="truncate text-xs text-muted tabular-nums">
+      <span className="truncate font-mono text-xs text-muted tabular-nums">
         {progressCaption(job, i18n, locale)}
       </span>
     </div>

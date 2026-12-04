@@ -22,7 +22,7 @@ export function TransportReadout() {
   return (
     <div
       data-part="transport-readout"
-      className="flex shrink-0 items-center gap-1.5 text-xs text-secondary tabular-nums"
+      className="flex shrink-0 items-center gap-1.5 font-mono text-xs text-secondary tabular-nums"
     >
       <span>{formatDuration(time)}</span>
       <span className="text-faint">/</span>

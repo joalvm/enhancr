@@ -6,6 +6,7 @@ import {
   formatFrameRate,
   formatGigabytes,
   formatInteger,
+  formatPercent,
 } from '../src/format';
 import { resolveLanguage } from '../src/resolve-language';
 import { NAMESPACES, resources } from '../src/resources';
@@ -80,5 +81,8 @@ describe('Intl formatters', () => {
     expect(formatGigabytes(8, 'en')).toBe('8 GB');
     expect(formatClock(65)).toBe('1:05');
     expect(formatDuration(192)).toBe('3m 12s');
+    expect(formatPercent(0.424, 'en')).toBe('42%');
+    expect(formatPercent(1.2, 'en')).toBe('100%');
+    expect(formatPercent(0.5, 'es')).toMatch(/^50\s?%$/);
   });
 });

@@ -33,7 +33,8 @@
     "empty": "Todavía no se aplica ninguna mejora al vídeo.",
     "moveUp": "Mover antes",
     "moveDown": "Mover después",
-    "remove": "Quitar"
+    "remove": "Quitar",
+    "noVideo": "Todavía no hay vídeo"
   },
   "step": {
     "name": {
@@ -147,8 +148,8 @@
     "hardwareHint": "Mucho más rápido. Desactívalo si el resultado no se reproduce bien."
   },
   "submit": {
-    "add": "Añadir a la cola",
-    "added": "Añadido",
+    "process": "Procesar",
+    "added": "En la cola",
     "failed": "No añadido",
     "needsVideo": "Abre un vídeo primero",
     "needsStep": "Añade al menos una mejora",

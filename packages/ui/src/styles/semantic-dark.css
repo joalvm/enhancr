@@ -16,7 +16,7 @@
     --surface-hover: var(--primitive-neutral-dark-5);
     --surface-active: var(--primitive-neutral-dark-6);
     --overlay: var(--primitive-neutral-dark-4);
-    --well: var(--primitive-neutral-dark-1);
+    --well: var(--primitive-neutral-dark-4);
 
     --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
     --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -62,7 +62,7 @@
   --surface-hover: var(--primitive-neutral-dark-5);
   --surface-active: var(--primitive-neutral-dark-6);
   --overlay: var(--primitive-neutral-dark-4);
-  --well: var(--primitive-neutral-dark-1);
+  --well: var(--primitive-neutral-dark-4);
 
   --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.72), 0 2px 8px rgba(0, 0, 0, 0.5);

@@ -8,7 +8,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-accent-solid text-accent-foreground hover:bg-accent-solid-hover',
-        secondary: 'border border-control bg-surface-raised text-primary hover:bg-surface-hover',
+        // The label identifies a text button; the fill and a quiet edge only lift it off the panel.
+        secondary:
+          'border border-hairline-strong bg-surface-raised text-primary hover:bg-surface-hover',
         ghost: 'h-control-sm text-secondary hover:bg-surface-hover hover:text-primary',
         danger: 'text-danger hover:bg-surface-hover',
       },

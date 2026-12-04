@@ -19,6 +19,13 @@ export function formatFrameRate(fps: number | null, locale: Locale): string {
   }).format(fps);
 }
 
+/** Formats a 0–1 share as a whole percentage the locale's way (`42%`, `42 %`). */
+export function formatPercent(share: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+    Math.max(0, Math.min(1, share)),
+  );
+}
+
 /** Formats gigabytes (e.g. VRAM) using locale decimal formatting. */
 export function formatGigabytes(gb: number, locale: Locale): string {
   const value = new Intl.NumberFormat(locale, {

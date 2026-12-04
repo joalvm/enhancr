@@ -34,10 +34,9 @@ export function SourceNode() {
           </div>
         )}
       </div>
+      {/* With no video the stage already offers the way in; the chain only says it is waiting. */}
       {source === null ? (
-        <div className="mt-0.5">
-          <Button onClick={() => void openVideo()}>{t('viewer.browse')}</Button>
-        </div>
+        <p className="text-sm text-muted">{t('chain.noVideo')}</p>
       ) : (
         <p title={source} className="truncate text-sm text-secondary">
           {basename(source)}
@@ -45,7 +44,7 @@ export function SourceNode() {
       )}
       {/* Nothing is listed until there is something to say: a row of dashes says nothing. */}
       {known ? (
-        <p className="text-xs text-muted tabular-nums">
+        <p className="font-mono text-xs text-muted tabular-nums">
           {formatFacts(facts[0] ?? NO_FACTS, t('facts.unknown'), i18n, locale)}
         </p>
       ) : null}
