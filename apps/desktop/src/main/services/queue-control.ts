@@ -42,6 +42,15 @@ export class QueueControl {
     this.next();
   }
 
+  /** Wakes the queue for work that is waiting: an idle queue starts, a paused one stays paused. */
+  wake(): void {
+    if (this.mode === 'idle') {
+      this.set('running');
+    } else {
+      this.next();
+    }
+  }
+
   setWhenDone(whenDone: WhenDone): void {
     this.whenDone = whenDone;
     this.events.onQueueState(this.state());

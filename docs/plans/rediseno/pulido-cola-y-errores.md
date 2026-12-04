@@ -55,6 +55,13 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   revisar: por qué el caso por defecto va tan lento.
 - En el pie del inspector, a 1280 px de ancho, el tamaño estimado («≈ 2,5 MB») se dibuja encima
   de «Formato y códec ›». Visto al revisar la fase 3 con la app abierta.
+- Ampliar un 4K acaba en `unavailable` («no encoder on this machine can write 7680×4320», lo mismo
+  con 15360×8640), después de 3–4 minutos preparando motores: `execute.py` prepara los motores
+  antes y el codificador se elige dentro de `render_stream`. Sin revisar: la misma sonda de
+  `encoders.works` pasada a mano con el ffmpeg del runtime pasa en menos de 1 s. Visto al revisar la
+  fase 4.
+- Ampliar ×2 un video 720p con 16 flujos y sin bloques no se agota: avanza a 0,3 fps, y por bloques
+  va a 5,1 fps. Sin revisar: por qué sin bloques cae tan lento en vez de fallar.
 
 ## Librerías antes que código
 
@@ -213,6 +220,13 @@ tocar interpolación ni restauración: no trocean.
 **Cierre.** `pnpm verify` en verde. Con `pnpm dev`: forzar `gpu-memory` en una ampliación ×4 de un
 4K, pulsar «Reintentar por bloques»; el trabajo vuelve a la cola y el log del backend muestra el
 tamaño de bloque.
+
+**Sin cerrar (2026-12-04).** El botón está y se ve bien en todos los temas, densidades e inglés; al
+pulsarlo el trabajo vuelve a la cola con `tiling: true` y termina por bloques (720p ×2 a 16 flujos:
+56 s a 5,1 fps; sin bloques iba a 0,3 fps). Faltan dos cosas del cierre: forzar el fallo con una
+ampliación ×4 de un 4K no llega a la GPU en este equipo (el estado fallido se forzó sembrando el
+trabajo en la cola), y el registro del trabajo no dice el tamaño de bloque porque ningún módulo del
+backend lo escribe.
 
 ```check
 contains packages/contracts/src/ipc.ts "tiled"

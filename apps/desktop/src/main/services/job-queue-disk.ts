@@ -22,23 +22,6 @@ export function createQueuedJobState(spec: JobSpec): JobState {
   };
 }
 
-/** Patch that resets a failed or cancelled job back to queued. */
-export const RETRY_JOB_PATCH: Partial<JobState> = {
-  status: 'queued',
-  progress: 0,
-  fps: null,
-  etaSeconds: null,
-  currentFrame: null,
-  totalFrames: null,
-  error: null,
-  errorCode: null,
-  startedAt: null,
-  finishedAt: null,
-  stage: null,
-  outputPath: null,
-  outputBytes: null,
-};
-
 /** Reads persisted jobs from disk, skipping corrupt entries and requeuing interrupted runs. */
 export async function readQueueFile(file: string): Promise<JobState[]> {
   let raw: unknown;
