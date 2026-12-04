@@ -102,6 +102,8 @@ class Backend:
             "media.probe": lambda payload, reply: reply(probe_video(payload["path"])),
             "job.run": self._job_run,
             "job.cancel": lambda payload, reply: reply(self.jobs.cancel(payload["jobId"])),
+            "job.pause": lambda payload, reply: reply(self.jobs.pause(payload["jobId"])),
+            "job.resume": lambda payload, reply: reply(self.jobs.resume(payload["jobId"])),
             "engine.build": self._engine_build,
         }
 

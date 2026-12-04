@@ -1,18 +1,32 @@
-import type { JobState } from '@contracts';
+import type { JobState, QueueMode, QueueState, WhenDone } from '@contracts';
 
 /** How many log lines stay per job — enough to read why a job failed, never unbounded. */
 export const MAX_LOG_LINES = 300;
 
 export type QueueSlice = {
-  /** Jobs in the order they were created; an update replaces its entry where it stands. */
+  /** Jobs in the order the main process keeps them; an update replaces its entry where it stands. */
   jobs: JobState[];
   logs: Readonly<Record<string, readonly string[]>>;
-  /** Whether the queue drawer is expanded over the viewer. */
+  /** Whether the queue fills the window in place of the editor. */
   open: boolean;
+  /** The job whose details show beside the list; null shows none. */
+  selected: string | null;
+  /** Whether the selected job's process log shows under its details. */
+  logOpen: boolean;
+  mode: QueueMode;
+  whenDone: WhenDone;
 };
 
 export function initialQueueSlice(): QueueSlice {
-  return { jobs: [], logs: {}, open: false };
+  return {
+    jobs: [],
+    logs: {},
+    open: false,
+    selected: null,
+    logOpen: false,
+    mode: 'idle',
+    whenDone: 'nothing',
+  };
 }
 
 export type QueueActions = {
@@ -22,11 +36,24 @@ export type QueueActions = {
   remove: (id: string) => void;
   appendLog: (id: string, line: string) => void;
   setOpen: (open: boolean) => void;
+  select: (id: string | null) => void;
+  setLogOpen: (open: boolean) => void;
+  /** What the main process says the queue is doing. */
+  setState: (state: QueueState) => void;
+  /** The order the main process settled on. */
+  applyOrder: (ids: readonly string[]) => void;
+  /** Moves a job to another place in the list, at once on screen and then in the main process. */
+  reorder: (ids: readonly string[]) => void;
+  setPaused: (paused: boolean) => void;
+  setWhenDone: (whenDone: WhenDone) => void;
+  clearFinished: () => void;
   cancel: (id: string) => void;
   retry: (id: string) => void;
   /** Asks the main process to take the job out of the queue. */
   dismiss: (id: string) => void;
   /** Opens the folder the finished video was written to. */
   reveal: (id: string) => void;
+  /** Opens the finished video itself. */
+  play: (id: string) => void;
   reset: () => void;
 };

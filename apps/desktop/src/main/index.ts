@@ -5,8 +5,10 @@ import { app, type BrowserWindow, Menu, nativeTheme, powerSaveBlocker, shell } f
 import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
+import { PreviewService } from './services/preview';
 import { resolveRuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, SettingsStore } from './services/settings';
+import { afterQueue } from './services/when-done';
 import { applyWindowAppearance, resolveStartupTheme } from './window/appearance';
 import { createWindow } from './window/create-window';
 import { grantMediaScheme, registerMediaProtocol } from './window/media-protocol';
@@ -29,6 +31,7 @@ if (!app.requestSingleInstanceLock()) {
 let settings: SettingsStore;
 let pipeline: PipelineClient;
 let jobs: JobStore;
+let previews: PreviewService;
 let mainWindow: BrowserWindow | null = null;
 let blockerId: number | null = null;
 
@@ -48,17 +51,27 @@ app.whenReady().then(async () => {
     pipeline,
     dataDir: app.getPath('userData'),
     onUpdate: (state) => send({ type: 'job:updated', state }),
+    onOrdered: (ids) => send({ type: 'jobs:ordered', ids }),
+    onQueueState: (state) => send({ type: 'queue:state', state }),
+    onDrained: (whenDone) => afterQueue(whenDone),
     onRemoved: (id) => send({ type: 'job:removed', id }),
     onLog: (id, line) => send({ type: 'job:log', id, line }),
     onPipelineStatus: (connected) => send({ type: 'pipeline:status', connected }),
     onEngineProgress: (buildId, phase) => send({ type: 'engine:progress', buildId, phase }),
     onActivity: (running) => keepAwake(running),
   });
+  previews = new PreviewService({
+    pipeline,
+    jobs,
+    dir: path.join(app.getPath('temp'), 'enhancr-previews'),
+    onState: (state) => send({ type: 'preview:state', state }),
+  });
 
   registerMediaProtocol();
   registerIpc({
     settings,
     jobs,
+    previews,
     pipeline,
     runtime,
     openPath: (folder) => shell.openPath(folder),
@@ -66,6 +79,7 @@ app.whenReady().then(async () => {
   });
 
   await prepareOutputFolder(app.getPath('documents'));
+  await previews.prepare();
 
   pipeline.start();
   await jobs.load();
@@ -83,6 +97,7 @@ app.whenReady().then(async () => {
   // The backend started before there was a window to tell: whoever just loaded hears where things stand.
   mainWindow.webContents.on('did-finish-load', () => {
     send({ type: 'pipeline:status', connected: pipeline.connected });
+    send({ type: 'queue:state', state: jobs.state() });
     syncWindowState();
   });
 

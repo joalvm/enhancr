@@ -64,17 +64,22 @@ function cleanup(id: string, ...on: ('denoiseML' | 'sharpen')[]): RestoreStep {
 
 describe('what stops a chain from being queued', () => {
   it('asks for a video before anything else', () => {
-    expect(blockOf([], false)).toBe('needsVideo');
-    expect(blockOf([cleanup(ID.a, 'denoiseML')], false)).toBe('needsVideo');
+    expect(blockOf([], [], false)).toBe('needsVideo');
+    expect(blockOf([cleanup(ID.a, 'denoiseML')], [], false)).toBe('needsVideo');
   });
 
   it('asks for at least one enhancement', () => {
-    expect(blockOf([], true)).toBe('needsStep');
+    expect(blockOf([], [], true)).toBe('needsStep');
   });
 
   it('refuses a clean-up step that would do nothing', () => {
-    expect(blockOf([cleanup(ID.a)], true)).toBe('needsFix');
-    expect(blockOf([cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], true)).toBe('needsFix');
+    expect(blockOf([cleanup(ID.a)], [], true)).toBe('needsFix');
+    expect(blockOf([cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [], true)).toBe('needsFix');
+  });
+
+  it('asks for at least one step switched on, and leaves out those that are off', () => {
+    expect(blockOf([cleanup(ID.a, 'denoiseML')], [ID.a], true)).toBe('needsOn');
+    expect(blockOf([cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [ID.b], true)).toBeNull();
   });
 
   it('lets a chain through once every step has work in it', () => {
@@ -83,7 +88,7 @@ describe('what stops a chain from being queued', () => {
       id: ID.b,
     } satisfies InterpolateStep;
 
-    expect(blockOf([cleanup(ID.a, 'sharpen'), smooth], true)).toBeNull();
+    expect(blockOf([cleanup(ID.a, 'sharpen'), smooth], [], true)).toBeNull();
   });
 });
 

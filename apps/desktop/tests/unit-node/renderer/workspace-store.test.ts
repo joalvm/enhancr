@@ -1,7 +1,17 @@
 import type { JobStep, VideoProbe } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { newRestore, withMode } from '../../../src/renderer/features/workspace/lib/steps';
+import type { WorkspaceDeps } from '../../../src/renderer/features/workspace/workspace.slice';
 import { createWorkspaceStore } from '../../../src/renderer/features/workspace/workspace-store';
+
+/** A workspace whose main process answers what the test says, and nothing about previews. */
+function workspaceOf(deps: Pick<WorkspaceDeps, 'probe' | 'createJob'>) {
+  return createWorkspaceStore({
+    ...deps,
+    startPreview: async () => undefined,
+    cancelPreview: async () => undefined,
+  });
+}
 
 /** Lets the promises already started run before the next line. */
 function settle(): Promise<void> {
@@ -27,7 +37,7 @@ const OFFLINE = 'The backend is not connected';
 
 describe('the video on the stage', () => {
   it('is marked unread when the backend refuses it, and nothing is invented about it', async () => {
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async () => {
         throw new Error(OFFLINE);
       },
@@ -45,7 +55,7 @@ describe('the video on the stage', () => {
 
   it('is read once the backend is back, if it was opened before the backend was ready', async () => {
     let ready = false;
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async (path) => {
         if (!ready) {
           throw new Error(OFFLINE);
@@ -72,7 +82,7 @@ describe('the video on the stage', () => {
 
   it('is not asked about again when it was already read', async () => {
     let asked = 0;
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async (path) => {
         asked += 1;
 
@@ -92,7 +102,7 @@ describe('the video on the stage', () => {
 describe('queuing the chain', () => {
   it('refuses a chain with no video, and one with no step, without asking the main process', async () => {
     const asked: unknown[] = [];
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
       createJob: async (spec) => {
         asked.push(spec);
@@ -101,17 +111,17 @@ describe('queuing the chain', () => {
       },
     });
 
-    expect(await workspace.getState().submit()).toBe(false);
+    expect(await workspace.getState().submit(false)).toBe(false);
 
     await workspace.getState().open('C:/v/clip.mp4');
 
-    expect(await workspace.getState().submit()).toBe(false);
+    expect(await workspace.getState().submit(false)).toBe(false);
     expect(asked).toHaveLength(0);
   });
 
   it('refuses a clean-up step that has nothing switched on, without asking the main process', async () => {
     const asked: unknown[] = [];
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
       createJob: async (spec) => {
         asked.push(spec);
@@ -124,7 +134,7 @@ describe('queuing the chain', () => {
     await workspace.getState().open('C:/v/clip.mp4');
     workspace.getState().add(idle);
 
-    expect(await workspace.getState().submit()).toBe(false);
+    expect(await workspace.getState().submit(false)).toBe(false);
 
     workspace
       .getState()
@@ -132,13 +142,13 @@ describe('queuing the chain', () => {
         step.kind === 'restore' ? withMode(step, 'sharpen', { enabled: true }) : step,
       );
 
-    expect(await workspace.getState().submit()).toBe(true);
+    expect(await workspace.getState().submit(false)).toBe(true);
     expect(asked).toHaveLength(1);
   });
 
   it('hands over the video, the chain in order and the output as one job', async () => {
     const asked: unknown[] = [];
-    const workspace = createWorkspaceStore({
+    const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
       createJob: async (spec) => {
         asked.push(spec);
@@ -169,12 +179,57 @@ describe('queuing the chain', () => {
     workspace.getState().add(second);
     workspace.getState().move(second.id, -1);
 
-    expect(await workspace.getState().submit()).toBe(true);
+    expect(await workspace.getState().submit(false)).toBe(true);
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({
       inputPath: 'C:/v/clip.mp4',
       output: { container: 'mp4' },
       steps: [second, first],
     });
+  });
+});
+
+describe('a step switched off', () => {
+  it('stays in the chain but is left out of the job, and the queue is told to start', async () => {
+    const asked: { spec: unknown; start: boolean }[] = [];
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async (spec, start) => {
+        asked.push({ spec, start });
+
+        return undefined;
+      },
+    });
+    const kept = newRestore('drunet');
+    const left = { ...newRestore('drunet'), id: '33333333-3333-4333-8333-333333333333' };
+
+    await workspace.getState().open('C:/v/clip.mp4');
+    workspace.getState().add(kept);
+    workspace.getState().add(left);
+    workspace.getState().setOn(left.id, false);
+
+    expect(await workspace.getState().submit(true)).toBe(true);
+    expect(workspace.getState().steps).toHaveLength(2);
+    expect(asked).toEqual([{ spec: expect.objectContaining({ steps: [kept] }), start: true }]);
+  });
+});
+
+describe('a preset', () => {
+  it('replaces the chain and is named until anything in it changes', () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+    const step = newRestore('drunet');
+
+    workspace.getState().applyPreset('vhs', [step]);
+
+    expect(workspace.getState()).toMatchObject({ preset: 'vhs', steps: [step] });
+
+    workspace
+      .getState()
+      .patch(step.id, (current) => withMode(current, 'sharpen', { enabled: true }));
+
+    expect(workspace.getState().preset).toBeNull();
   });
 });

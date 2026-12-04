@@ -7,6 +7,7 @@ import {
   formatGigabytes,
   formatInteger,
   formatPercent,
+  formatSpeed,
 } from '../src/format';
 import { resolveLanguage } from '../src/resolve-language';
 import { NAMESPACES, resources } from '../src/resources';
@@ -54,11 +55,11 @@ describe('createI18n', () => {
     const en = createI18n('en');
     const es = createI18n('es');
 
-    expect(en.t('workspace:chain.count', { count: 1 })).toBe('1 enhancement');
-    expect(en.t('workspace:chain.count', { count: 3 })).toBe('3 enhancements');
-    expect(es.t('workspace:chain.count', { count: 1 })).toBe('1 mejora');
-    expect(es.t('workspace:chain.count', { count: 3 })).toBe('3 mejoras');
-    expect(es.t('errors:pipeline-failed')).toContain('vídeo');
+    expect(en.t('workspace:chain.count', { count: 1 })).toBe('1 step');
+    expect(en.t('workspace:chain.count', { count: 3 })).toBe('3 steps');
+    expect(es.t('workspace:chain.count', { count: 1 })).toBe('1 paso');
+    expect(es.t('workspace:chain.count', { count: 3 })).toBe('3 pasos');
+    expect(es.t('errors:pipeline-failed')).toContain('video');
   });
 });
 
@@ -84,5 +85,11 @@ describe('Intl formatters', () => {
     expect(formatPercent(0.424, 'en')).toBe('42%');
     expect(formatPercent(1.2, 'en')).toBe('100%');
     expect(formatPercent(0.5, 'es')).toMatch(/^50\s?%$/);
+  });
+
+  it('reads a processing speed to one decimal, so it is never taken for thousands', () => {
+    expect(formatSpeed(93.344, 'es')).toBe('93,3');
+    expect(formatSpeed(18, 'en')).toBe('18.0');
+    expect(formatSpeed(null, 'en')).toBe('—');
   });
 });

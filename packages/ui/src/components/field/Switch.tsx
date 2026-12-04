@@ -19,7 +19,7 @@ export function Switch({ checked, onChange, label, disabled }: SwitchProps) {
       title={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="inline-flex h-control-sm shrink-0 items-center rounded-sm disabled:opacity-40"
+      className="inline-flex h-control-sm shrink-0 items-center rounded-full disabled:opacity-40"
     >
       <SwitchFace checked={checked} />
     </button>

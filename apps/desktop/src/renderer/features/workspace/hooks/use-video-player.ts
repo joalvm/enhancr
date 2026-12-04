@@ -14,7 +14,7 @@ function lengthOf(video: HTMLVideoElement): number {
  * read on every animation frame while playing, so the playhead is smooth
  * where `timeupdate` alone would jump four times a second.
  */
-export function useVideoPlayer(fps: number | null): Player {
+export function useVideoPlayer(fps: number | null, source: string | null): Player {
   const element = useRef<HTMLVideoElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -68,6 +68,12 @@ export function useVideoPlayer(fps: number | null): Player {
       element.current = null;
     };
   }, []);
+
+  // A video the window could not show says nothing about the next one: it gets its own element and its own chance.
+  useEffect(() => {
+    void source;
+    setFailed(false);
+  }, [source]);
 
   useEffect(() => {
     if (!playing) {
@@ -135,5 +141,16 @@ export function useVideoPlayer(fps: number | null): Player {
     }
   }, []);
 
-  return { attach, playing, time, duration, failed, toggle, step, seek };
+  const seekTo = useCallback((seconds: number) => {
+    const video = element.current;
+
+    if (video === null || !Number.isFinite(seconds)) {
+      return;
+    }
+
+    video.currentTime = Math.max(0, seconds);
+    setTime(video.currentTime);
+  }, []);
+
+  return { attach, playing, time, duration, failed, toggle, step, seek, seekTo };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimestamp, qualityLabel } from '../../../src/renderer/media/format';
+import { formatSize, formatTimestamp, qualityLabel } from '../../../src/renderer/media/format';
 
 describe('the size of a picture as people name it', () => {
   it('is its height in lines', () => {
@@ -36,5 +36,17 @@ describe('when a job was queued', () => {
   it('falls back to a dash for invalid timestamps', () => {
     expect(formatTimestamp(0, today)).toBe('—');
     expect(formatTimestamp(Number.NaN, today)).toBe('—');
+  });
+});
+
+describe('how big a file is', () => {
+  it('reads with the decimal mark of the language shown', () => {
+    const mb = 1024 * 1024;
+
+    expect(formatSize(10.3 * mb, 'es')).toBe('10,3 MB');
+    expect(formatSize(10.3 * mb, 'en')).toBe('10.3 MB');
+    expect(formatSize(812 * mb, 'es')).toBe('812 MB');
+    expect(formatSize(1.5 * 1024 * mb, 'es')).toBe('1,50 GB');
+    expect(formatSize(null, 'es')).toBe('—');
   });
 });

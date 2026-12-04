@@ -1,5 +1,6 @@
-import type { JobSpec, JobState } from '@contracts';
+import type { IpcCommand, JobSpec, JobState } from '@contracts';
 import { describe, expect, it } from 'vitest';
+import { selectShown } from '../../../src/renderer/features/queue/queue-selectors';
 import { createQueueStore } from '../../../src/renderer/features/queue/queue-store';
 
 const STEP_ID = '11111111-2222-4333-8444-555555555555';
@@ -35,6 +36,8 @@ function state(number: number, change: Partial<JobState> = {}): JobState {
     errorCode: null,
     startedAt: null,
     finishedAt: null,
+    outputPath: null,
+    outputBytes: null,
     ...change,
   };
 }
@@ -49,25 +52,24 @@ function asked(): { promise: Promise<JobState[]>; answer: (jobs: JobState[]) => 
   return { promise, answer: (jobs) => hands.answer(jobs) };
 }
 
-function queueOf(list: () => Promise<JobState[]>) {
+function queueOf(list: () => Promise<JobState[]>, sent: IpcCommand[] = []) {
   return createQueueStore({
     list,
-    cancel: async () => undefined,
-    retry: async () => undefined,
-    dismiss: async () => undefined,
-    reveal: async () => undefined,
+    send: async (command) => {
+      sent.push(command);
+    },
   });
 }
 
 const numbers = (jobs: readonly JobState[]): number[] => jobs.map((job) => job.spec.createdAt);
 
 describe('the queue when the backend comes back', () => {
-  it('shows the list the main process keeps, in the order the jobs arrived', async () => {
+  it('shows the list the main process keeps, in the order it keeps it', async () => {
     const queue = queueOf(async () => [state(2), state(1)]);
 
     await queue.getState().load();
 
-    expect(numbers(queue.getState().jobs)).toEqual([1, 2]);
+    expect(numbers(queue.getState().jobs)).toEqual([2, 1]);
   });
 
   it('lets a change that arrives while the list is on its way win over the list', async () => {
@@ -119,5 +121,65 @@ describe('the queue when the backend comes back', () => {
     await queue.getState().load();
 
     expect(queue.getState().jobs).toEqual([state(1)]);
+  });
+});
+
+describe('changing the order of the queue', () => {
+  it('shows the new order at once and tells the main process', async () => {
+    const sent: IpcCommand[] = [];
+    const queue = queueOf(async () => [state(1), state(2), state(3)], sent);
+
+    await queue.getState().load();
+    queue.getState().reorder([spec(3).id, spec(1).id, spec(2).id]);
+
+    expect(numbers(queue.getState().jobs)).toEqual([3, 1, 2]);
+    expect(sent).toEqual([{ type: 'jobs:reorder', ids: [spec(3).id, spec(1).id, spec(2).id] }]);
+  });
+
+  it('takes the order the main process settles on', async () => {
+    const queue = queueOf(async () => [state(1), state(2)]);
+
+    await queue.getState().load();
+    queue.getState().applyOrder([spec(2).id, spec(1).id]);
+
+    expect(numbers(queue.getState().jobs)).toEqual([2, 1]);
+  });
+});
+
+describe('the job the details show', () => {
+  it('is the one chosen, while it is in the list', async () => {
+    const queue = queueOf(async () => [state(1, { status: 'running' }), state(2)]);
+
+    await queue.getState().load();
+    queue.getState().select(spec(2).id);
+
+    expect(selectShown(queue.getState())).toBe(spec(2).id);
+  });
+
+  it('is the running one when none is chosen, and stays on it once it finishes', async () => {
+    const queue = queueOf(async () => [
+      state(1, { status: 'completed', startedAt: 1 }),
+      state(2, { status: 'running', startedAt: 2 }),
+    ]);
+
+    await queue.getState().load();
+
+    expect(selectShown(queue.getState())).toBe(spec(2).id);
+
+    queue.getState().upsert(state(2, { status: 'completed', startedAt: 2 }));
+
+    expect(selectShown(queue.getState())).toBe(spec(2).id);
+  });
+
+  it('is the first when nothing has run yet', async () => {
+    const queue = queueOf(async () => [state(1), state(2)]);
+
+    await queue.getState().load();
+
+    expect(selectShown(queue.getState())).toBe(spec(1).id);
+  });
+
+  it('is none when the queue is empty', () => {
+    expect(selectShown(queueOf(async () => []).getState())).toBeNull();
   });
 });

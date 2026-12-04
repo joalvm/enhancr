@@ -30,7 +30,12 @@ core.num_threads = max(1, (os.cpu_count() or 2) // 2)
 for library in PLAN.get("preload", []):
     ctypes.WinDLL(library)
 
-SOURCE = steps.load(PLAN)
+LOADED = steps.load(PLAN)
+RANGE = PLAN.get("range")
+
+# A preview renders one stretch of the source, the chain unchanged.
+SOURCE = LOADED[RANGE[0] : min(RANGE[1], LOADED.num_frames)] if RANGE else LOADED
+
 COLOR = color_tags.Color.of(SOURCE)
 
 clip = SOURCE

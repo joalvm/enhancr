@@ -5,13 +5,15 @@ const meterVariants = cva('meter w-full', {
   variants: {
     tone: {
       running: 'text-accent-solid',
+      preparing: 'text-warning',
       done: 'text-success',
-      error: 'text-danger',
+      error: 'text-danger-solid',
       idle: 'text-faint',
     },
     weight: {
       hairline: 'h-0.5',
       bar: 'h-1 rounded-full',
+      thick: 'h-1.5 rounded-full',
     },
   },
   defaultVariants: {
@@ -22,7 +24,7 @@ const meterVariants = cva('meter w-full', {
 type MeterProps = VariantProps<typeof meterVariants> & {
   /** 0 to 1. */
   value: number;
-  tone: 'running' | 'done' | 'error' | 'idle';
+  tone: 'running' | 'preparing' | 'done' | 'error' | 'idle';
 };
 
 /** A gauge of how far a job has come; its color is its state, its weight is how much it matters there. */

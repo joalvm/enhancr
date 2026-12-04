@@ -43,6 +43,9 @@ export const backendCommandSchema = z.enum([
   'engine.build',
   'job.run',
   'job.cancel',
+  /** Freezes the running job's processes where they stand; `job.resume` lets them go on. */
+  'job.pause',
+  'job.resume',
   'shutdown',
 ]);
 export type BackendCommand = z.infer<typeof backendCommandSchema>;
@@ -89,6 +92,8 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     jobId: z.string(),
     ok: z.boolean(),
     error: backendErrorSchema.optional(),
+    /** The file a finished job wrote and how big it came out. */
+    output: z.object({ path: z.string(), bytes: z.number().int().nonnegative() }).optional(),
   }),
   z.object({
     type: z.literal('engine.progress'),

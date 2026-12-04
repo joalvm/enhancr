@@ -1,12 +1,13 @@
 import path from 'node:path';
-import type { BackendEvent, JobSpec, JobState } from '@contracts';
+import type { BackendEvent, JobSpec, JobState, QueueState, WhenDone } from '@contracts';
 import * as queueDisk from './job-queue-disk';
+import { JobTable } from './job-table';
 import {
-  applyJobPatch,
   BACKEND_LOST_ERROR,
   cancelledPatch,
   donePatch,
   failedPatch,
+  isFinishedJob,
   isOpenJob,
   isRetryableJob,
   type JobLifecycleEvent,
@@ -15,54 +16,64 @@ import {
 } from './job-transitions';
 import type { PipelineClient } from './pipeline';
 import { PipelineError } from './pipeline-error';
+import { QueueControl } from './queue-control';
 
 type JobStoreOptions = { pipeline: PipelineClient; dataDir: string } & JobStoreEvents;
 
-/** Serial GPU job queue with disk persistence and backend lifecycle handling. */
+/** Serial GPU job queue with disk persistence, a pause that holds the running job, and backend lifecycle handling. */
 export class JobStore {
   private readonly pipeline: PipelineClient;
   private readonly events: JobStoreEvents;
-  private readonly file: string;
-  private readonly jobs = new Map<string, JobState>();
+  private readonly jobs: JobTable;
   private activeId: string | null = null;
-  private writes: Promise<void> = Promise.resolve();
+  private readonly control: QueueControl;
   private disposed = false;
 
   constructor(options: JobStoreOptions) {
     this.pipeline = options.pipeline;
-    this.file = path.join(options.dataDir, 'queue.json');
+    this.jobs = new JobTable(path.join(options.dataDir, 'queue.json'), options);
     this.events = options;
+    this.control = new QueueControl(options, () => this.pump());
     this.pipeline.on('event', (event) => this.onEvent(event));
     this.pipeline.on('status', (connected) => this.onStatus(connected));
   }
 
+  /** The saved queue, picked up where the app left it: work waiting means the queue runs. */
   async load(): Promise<void> {
-    for (const state of await queueDisk.readQueueFile(this.file)) {
-      this.jobs.set(state.spec.id, state);
-    }
+    await this.jobs.load();
 
-    this.pump();
+    this.control.set(this.list().some((job) => job.status === 'queued') ? 'running' : 'idle');
   }
 
   saved(): Promise<void> {
-    return this.writes;
+    return this.jobs.saved();
   }
 
   list(): JobState[] {
-    return [...this.jobs.values()].sort((a, b) => a.spec.createdAt - b.spec.createdAt);
+    return this.jobs.list();
   }
 
   get(id: string): JobState | undefined {
     return this.jobs.get(id);
   }
 
-  create(spec: JobSpec): JobState {
+  state(): QueueState {
+    return this.control.state();
+  }
+
+  /** Whether a job is on the GPU right now. */
+  get busy(): boolean {
+    return this.activeId !== null;
+  }
+
+  create(spec: JobSpec, start: boolean): JobState {
     const state = queueDisk.createQueuedJobState(spec);
 
-    this.jobs.set(spec.id, state);
-    this.persist();
-    this.events.onUpdate(state);
-    this.pump();
+    this.jobs.add(state);
+
+    if (start) {
+      this.setPaused(false);
+    }
 
     return state;
   }
@@ -75,21 +86,25 @@ export class JobStore {
     }
 
     if (job.status === 'running') {
-      void this.pipeline
-        .call('job.cancel', { jobId: id })
-        .catch((error: unknown) =>
-          console.error('[jobs] could not reach the backend to cancel:', error),
-        );
+      this.tell('job.cancel', id);
     }
 
-    this.patch(id, cancelledPatch());
+    this.jobs.patch(id, cancelledPatch());
   }
 
   remove(id: string): void {
     this.cancel(id);
     this.jobs.delete(id);
-    this.persist();
-    this.events.onRemoved(id);
+  }
+
+  clearFinished(): void {
+    for (const job of this.list().filter((entry) => isFinishedJob(entry.status))) {
+      this.remove(job.spec.id);
+    }
+  }
+
+  reorder(ids: readonly string[]): void {
+    this.jobs.order(ids);
   }
 
   retry(id: string): JobState | undefined {
@@ -99,35 +114,75 @@ export class JobStore {
       return undefined;
     }
 
-    this.patch(id, queueDisk.RETRY_JOB_PATCH);
-    this.pump();
+    this.jobs.patch(id, queueDisk.RETRY_JOB_PATCH);
+
+    // Trying again is asking for it to run: an idle queue starts, a paused one stays paused.
+    if (this.control.current === 'idle') {
+      this.control.set('running');
+    } else {
+      this.pump();
+    }
 
     return this.jobs.get(id);
+  }
+
+  /** Paused holds the running job where it stands and starts nothing new; going again picks up from there. */
+  setPaused(paused: boolean): void {
+    // Idle counts as not paused but is not running either: starting it must not be skipped.
+    if (this.control.current === (paused ? 'paused' : 'running')) {
+      return;
+    }
+
+    if (this.activeId !== null) {
+      this.tell(paused ? 'job.pause' : 'job.resume', this.activeId);
+    }
+
+    this.control.set(paused ? 'paused' : 'running');
+  }
+
+  setWhenDone(whenDone: WhenDone): void {
+    this.control.setWhenDone(whenDone);
+  }
+
+  /** Keeps the queue from starting its next job until the returned release is called. */
+  hold(): () => void {
+    return this.control.hold();
   }
 
   dispose(): void {
     this.disposed = true;
     this.activeId = null;
-    queueDisk.flushQueueFileSync(this.file, this.list());
+    this.jobs.close();
   }
 
   private pump(): void {
-    const next =
-      this.disposed || this.activeId !== null
-        ? undefined
-        : this.list().find((job) => job.status === 'queued');
+    if (this.disposed || this.activeId !== null || !this.control.mayStart()) {
+      return;
+    }
+
+    const next = this.list().find((job) => job.status === 'queued');
 
     if (next === undefined) {
+      this.control.drained();
       return;
     }
 
     this.activeId = next.spec.id;
-    this.patch(next.spec.id, { status: 'running', startedAt: Date.now() }, true);
+    this.control.started();
+    this.jobs.patch(next.spec.id, { status: 'running', startedAt: Date.now() }, true);
 
     void this.pipeline.call('job.run', { spec: next.spec }).then(
       () => undefined,
       (error: unknown) => this.refused(next.spec.id, error),
     );
+  }
+
+  private tell(command: 'job.cancel' | 'job.pause' | 'job.resume', jobId: string): void {
+    void this.pipeline
+      .call(command, { jobId })
+      .catch((error: unknown) =>
+        console.error(`[jobs] could not reach the backend (${command}):`, error),
+      );
   }
 
   private refused(id: string, error: unknown): void {
@@ -141,22 +196,16 @@ export class JobStore {
 
     const message = error instanceof Error ? error.message : String(error);
     const code = error instanceof PipelineError ? error.code : 'unknown';
-    this.patch(id, failedPatch(message, code), true);
+    this.jobs.patch(id, failedPatch(message, code), true);
     this.pump();
   }
 
   private onEvent(event: BackendEvent): void {
     if (event.type === 'engine.progress') {
       this.events.onEngineProgress(event.buildId, event.phase);
-      return;
-    }
-
-    if (event.type === 'job.log') {
+    } else if (event.type === 'job.log' && this.jobs.has(event.jobId)) {
       this.events.onLog(event.jobId, event.line);
-      return;
-    }
-
-    if (event.type !== 'ready') {
+    } else if (event.type !== 'ready' && event.type !== 'job.log') {
       this.onJobEvent(event);
     }
   }
@@ -166,20 +215,12 @@ export class JobStore {
 
     if (event.type === 'job.done') {
       this.onJobDone(event, job !== undefined);
+    } else if (job?.status !== 'running') {
       return;
-    }
-
-    if (job?.status !== 'running') {
-      return;
-    }
-
-    if (event.type === 'job.stage' && this.activeId === event.jobId) {
-      this.patch(event.jobId, { stage: event.stage });
-      return;
-    }
-
-    if (event.type === 'job.progress') {
-      this.patch(event.jobId, progressPatch(event));
+    } else if (event.type === 'job.stage' && this.activeId === event.jobId) {
+      this.jobs.patch(event.jobId, { stage: event.stage });
+    } else if (event.type === 'job.progress') {
+      this.jobs.patch(event.jobId, progressPatch(event));
     }
   }
 
@@ -191,7 +232,7 @@ export class JobStore {
     this.activeId = null;
 
     if (present) {
-      this.patch(event.jobId, donePatch(event), true);
+      this.jobs.patch(event.jobId, donePatch(event), true);
     }
 
     this.pump();
@@ -209,40 +250,7 @@ export class JobStore {
     this.activeId = null;
 
     if (id !== null && this.jobs.get(id)?.status === 'running') {
-      this.patch(id, failedPatch(BACKEND_LOST_ERROR, 'disconnected'), true);
+      this.jobs.patch(id, failedPatch(BACKEND_LOST_ERROR, 'disconnected'), true);
     }
-  }
-
-  private patch(id: string, partial: Partial<JobState>, persist = false): void {
-    const current = this.jobs.get(id);
-    const next = current === undefined ? null : applyJobPatch(current, partial);
-
-    if (current === undefined || next === null) {
-      return;
-    }
-
-    const wasRunning = current.status === 'running';
-    this.jobs.set(id, next);
-
-    if (persist) {
-      this.persist();
-    }
-
-    this.events.onUpdate(next);
-
-    if (wasRunning !== (next.status === 'running')) {
-      this.events.onActivity(next.status === 'running');
-    }
-  }
-
-  private persist(): void {
-    const snapshot = JSON.stringify(this.list());
-    this.writes = this.writes
-      .then(() => queueDisk.writeQueueFile(this.file, snapshot, () => this.disposed))
-      .catch((error: unknown) => {
-        if (!this.disposed) {
-          console.error('[jobs] could not save the queue:', error);
-        }
-      });
   }
 }

@@ -17,6 +17,8 @@ export function createQueuedJobState(spec: JobSpec): JobState {
     errorCode: null,
     startedAt: null,
     finishedAt: null,
+    outputPath: null,
+    outputBytes: null,
   };
 }
 
@@ -33,6 +35,8 @@ export const RETRY_JOB_PATCH: Partial<JobState> = {
   startedAt: null,
   finishedAt: null,
   stage: null,
+  outputPath: null,
+  outputBytes: null,
 };
 
 /** Reads persisted jobs from disk, skipping corrupt entries and requeuing interrupted runs. */

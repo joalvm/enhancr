@@ -20,12 +20,12 @@
     "restore": "Clean up picture"
   },
   "uses": {
-    "liveAction": "For real-life video",
-    "animation": "For anime and drawings",
-    "anyVideo": "For any video",
-    "colorVideo": "For color video",
-    "compression": "For compressed video",
-    "monochromeVideo": "For black-and-white video"
+    "liveAction": "Real video",
+    "animation": "Anime and drawings",
+    "anyVideo": "Any video",
+    "colorVideo": "Color video",
+    "compression": "Compressed video",
+    "monochromeVideo": "Black-and-white video"
   },
   "phases": {
     "parsing": "Reading",

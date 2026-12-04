@@ -5,6 +5,8 @@ export type SelectOption<T extends string = string> = {
   /** The model or setting behind the choice, shown small beside its name. */
   tag?: string;
   hint?: string;
+  /** Shown but not choosable — the reason belongs in `hint`. */
+  disabled?: boolean;
 };
 
 /** A title that splits a menu's choices, so a short list of the best stands apart from the rest. */

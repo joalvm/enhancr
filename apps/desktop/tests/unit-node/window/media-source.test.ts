@@ -18,6 +18,12 @@ describe('the media URL', () => {
     expect(fileOf(mediaUrl(path))).toBe(path);
   });
 
+  it('serves the same file when the player asks to start at a time', () => {
+    const path = 'C:\\v\\clip.mp4';
+
+    expect(fileOf(`${mediaUrl(path)}#t=1`)).toBe('C:/v/clip.mp4');
+  });
+
   it('names a host: Chromium rejects a standard scheme whose host is empty', () => {
     expect(new URL(mediaUrl('C:/v/clip.mp4')).host).not.toBe('');
   });

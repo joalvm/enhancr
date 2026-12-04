@@ -17,17 +17,16 @@ export function formatDuration(seconds: number | null, withFrames = false): stri
   return `${head}:${tail}`;
 }
 
-export function formatEta(seconds: number | null): string {
-  if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) {
-    return '—';
-  }
-
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.ceil(seconds % 60)
+/** A playhead as an editor reads it — `00:17.04`; hours only when there are some. */
+export function formatTimecode(seconds: number): string {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60)
     .toString()
     .padStart(2, '0');
+  const rest = (Math.floor((safe % 60) * 100) / 100).toFixed(2).padStart(5, '0');
 
-  return minutes === 0 ? `${rest}s` : `${String(minutes)}m ${rest}s`;
+  return hours > 0 ? `${String(hours)}:${minutes}:${rest}` : `${minutes}:${rest}`;
 }
 
 /** When a job was queued: `HH:MM` if today, `DD/MM HH:MM` on earlier days. */
@@ -54,16 +53,20 @@ export function formatTimestamp(ms: number, now = Date.now()): string {
   return `${day}/${month} ${time}`;
 }
 
-export function formatSize(bytes: number | null): string {
+/** A file's size with the language's decimal mark — `10,3 MB`, `812 MB`, `1,50 GB`. */
+export function formatSize(bytes: number | null, locale = 'en'): string {
   if (bytes === null || bytes <= 0) {
     return '—';
   }
 
   const mb = bytes / (1024 * 1024);
+  const [value, digits, unit] = mb >= 1024 ? [mb / 1024, 2, 'GB'] : [mb, mb >= 100 ? 0 : 1, 'MB'];
+  const number = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 
-  return mb >= 1024
-    ? `${(mb / 1024).toFixed(2)} GB`
-    : `${mb >= 100 ? mb.toFixed(0) : mb.toFixed(1)} MB`;
+  return `${number} ${unit}`;
 }
 
 export function basename(path: string): string {

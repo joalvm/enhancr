@@ -24,8 +24,6 @@ const RESTORE_MODES = [
 ] as const;
 export type RestoreMode = (typeof RESTORE_MODES)[number];
 
-export { SHOWN_FIXES, type ShownFix } from '../../../shell/job-summary';
-
 /** The steps a chain can hold, as the Add-step menu lists them. */
 export const KINDS: readonly JobStepKind[] = ['restore', 'upscale', 'interpolate'];
 
@@ -45,7 +43,7 @@ export function newRestore(denoiser: string): RestoreStep {
   };
 }
 
-function newUpscale(modelId: string, settings: AppSettings): UpscaleStep {
+export function newUpscale(modelId: string, settings: AppSettings): UpscaleStep {
   return {
     id: crypto.randomUUID(),
     kind: 'upscale',
@@ -143,15 +141,24 @@ export function withMode<M extends RestoreMode>(
 }
 
 /** Whether a step has work in it: any step but a clean-up with every fix off. */
-export function hasWork(step: JobStep): boolean {
+function hasWork(step: JobStep): boolean {
   return step.kind !== 'restore' || RESTORE_MODES.some((mode) => step[mode].enabled);
 }
 
 /** What keeps a chain from being queued, in the order a person meets it. */
-export type SubmitBlock = 'needsVideo' | 'needsStep' | 'needsFix';
+export type SubmitBlock = 'needsVideo' | 'needsStep' | 'needsOn' | 'needsFix';
+
+/** The steps that run: the chain without the ones switched off. */
+export function onSteps(steps: readonly JobStep[], off: readonly string[]): JobStep[] {
+  return steps.filter((step) => !off.includes(step.id));
+}
 
 /** The first thing the chain lacks; null once it is ready to be queued. */
-export function blockOf(steps: readonly JobStep[], hasVideo: boolean): SubmitBlock | null {
+export function blockOf(
+  steps: readonly JobStep[],
+  off: readonly string[],
+  hasVideo: boolean,
+): SubmitBlock | null {
   if (!hasVideo) {
     return 'needsVideo';
   }
@@ -160,7 +167,13 @@ export function blockOf(steps: readonly JobStep[], hasVideo: boolean): SubmitBlo
     return 'needsStep';
   }
 
-  return steps.every(hasWork) ? null : 'needsFix';
+  const on = onSteps(steps, off);
+
+  if (on.length === 0) {
+    return 'needsOn';
+  }
+
+  return on.every(hasWork) ? null : 'needsFix';
 }
 
 /** The list with one step moved one place; the same list when it cannot move. */

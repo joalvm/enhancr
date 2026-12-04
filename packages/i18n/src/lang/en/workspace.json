@@ -1,40 +1,107 @@
 {
   "viewer": {
-    "drop": "Drop a video here",
-    "dropHint": "Any format, size or frame rate",
-    "browse": "Browse for a video",
-    "change": "Change video",
+    "modes": "What is shown",
+    "original": "Original",
+    "compare": "Compare",
+    "result": "Result",
+    "needsPreview": "Preview a stretch to see the result",
+    "zoom": "Picture size",
+    "zoomFit": "Fit to window",
+    "zoom1": "Actual size (100%)",
+    "zoom2": "Double (200%)",
+    "split": "Where the comparison is cut",
+    "originalLabel": "Original",
+    "resultLabel": "Result",
     "play": "Play (Space)",
     "pause": "Pause (Space)",
     "stepBack": "Previous frame (←)",
     "stepForward": "Next frame (→)",
-    "seek": "Seek",
-    "frameOf": "{{frame}} / {{total}} frames",
+    "seek": "Position",
+    "fullscreen": "Full screen",
     "probeFailed": "The video could not be read",
-    "previewUnavailable": "This video cannot be previewed here",
-    "previewHint": "It can still be processed — add an enhancement and queue it"
+    "previewUnavailable": "This video cannot be shown here",
+    "previewHint": "It can still be processed: add an enhancement and queue it",
+    "browse": "Choose another video"
+  },
+  "preview": {
+    "start": "Preview",
+    "cancel": "Cancel",
+    "hint": "Process a few seconds from here to compare (P)",
+    "waiting": "Preview waiting for the GPU…",
+    "running": "Preparing preview · {{percent}}",
+    "ready": "Preview ready · frames {{from}}–{{to}}",
+    "failed": "The preview failed"
+  },
+  "first": {
+    "title": "Drop a video to start",
+    "text": "Any format, resolution or frame rate. It is processed on your computer; nothing leaves it.",
+    "dropping": "Drop it to open it",
+    "browse": "Choose video",
+    "steps": {
+      "open": {
+        "title": "Open a video",
+        "text": "Drag it anywhere on the window."
+      },
+      "choose": {
+        "title": "Choose what to improve",
+        "text": "Start from a preset or add steps one by one."
+      },
+      "run": {
+        "title": "Compare and process",
+        "text": "Preview a few seconds, then run the whole video."
+      }
+    }
   },
   "facts": {
     "unknown": "—",
-    "audio_one": "sound",
-    "audio_other": "{{count}} audio tracks",
-    "subtitles_one": "subtitles",
-    "subtitles_other": "{{count}} subtitle tracks",
-    "noAudio": "no sound",
     "fps": "{{rate}} fps",
     "frames": "{{count}} frames"
   },
   "chain": {
     "title": "Enhancements",
-    "count_one": "{{count}} enhancement",
-    "count_other": "{{count}} enhancements",
-    "source": "Your video",
+    "count_one": "{{count}} step",
+    "count_other": "{{count}} steps",
+    "start": "Start from a preset",
+    "or": "or",
     "add": "Add enhancement",
-    "empty": "Nothing is done to the video yet.",
+    "addByHand": "Add an enhancement by hand",
+    "stepMenu": "Move or remove this step",
     "moveUp": "Move earlier",
     "moveDown": "Move later",
     "remove": "Remove",
-    "noVideo": "No video yet"
+    "apply": "Apply this step",
+    "noVideo": "No video"
+  },
+  "source": {
+    "title": "Input",
+    "change": "Change",
+    "none": "No video open",
+    "browse": "Choose"
+  },
+  "preset": {
+    "label": "Preset",
+    "custom": "Custom",
+    "name": {
+      "vhs": "Restore old video",
+      "uhd": "Upscale to 4K",
+      "smooth": "Smooth to 60 fps",
+      "anime": "Anime and drawings"
+    },
+    "about": {
+      "vhs": "VHS, DVD and cameras from the 2000s.",
+      "uhd": "Recent recordings with more detail.",
+      "smooth": "Fluid motion without changing the size.",
+      "anime": "Crisp lines and flat colors."
+    },
+    "chip": {
+      "clean": "Clean",
+      "fps60": "60 fps",
+      "realVideo": "Real video",
+      "cuts": "Keeps cuts",
+      "anime": "Anime",
+      "x2": "2×",
+      "x4": "4×"
+    }
   },
   "step": {
     "name": {
@@ -43,81 +110,100 @@
       "interpolate": "Smooth motion"
     },
     "whatItDoes": {
-      "restore": "Remove noise, flicker and banding, sharpen, improve faces",
-      "upscale": "Make the picture bigger and sharper",
-      "interpolate": "Add frames so movement looks more fluid"
+      "restore": "Removes noise, flicker and banding, and sharpens",
+      "upscale": "Makes the picture bigger and sharper",
+      "interpolate": "Adds frames for smoother motion"
     },
     "nothingOn": "Nothing switched on yet",
     "more": "+{{count}} more",
     "bigger": "{{scale}}× bigger",
     "sizeByModel": "Size set by the model",
-    "tiled": "Processed in tiles",
-    "moreFrames": "{{multiplier}}× more frames"
+    "tiled": "in tiles",
+    "byModel": "{{use}} · {{scale}}×",
+    "scenes": "Keeps scene cuts",
+    "noScenes": "Scene cuts not detected",
+    "off": "Off",
+    "chip": {
+      "restore": "Clean up",
+      "upscale": "{{scale}}×",
+      "interpolate": "×{{multiplier}} fps"
+    },
+    "change": {
+      "size": "{{from}} → {{to}}",
+      "fps": "{{from}} → {{to}} fps"
+    }
   },
   "restore": {
     "fix": {
       "denoiseML": "Remove noise",
       "temporal": "Reduce flicker",
       "deband": "Smooth color banding",
-      "spatial": "Soften leftover noise",
+      "spatial": "Smooth leftover noise",
       "sharpen": "Sharpen",
       "grain": "Add film grain",
-      "faces": "Improve faces"
+      "faces": "Enhance faces"
     },
     "fixHint": {
-      "denoiseML": "Clears grain and speckle from the picture",
+      "denoiseML": "Clears grain and specks from the picture",
       "temporal": "Calms noise that shimmers between frames",
-      "deband": "Softens the visible steps in skies and gradients",
-      "spatial": "A gentle second pass that catches what the first missed",
+      "deband": "Smooths visible steps in skies and gradients",
+      "spatial": "A second, gentle pass that cleans what is left",
       "sharpen": "Makes edges and details crisper",
-      "grain": "Adds texture back so a cleaned picture feels natural",
-      "faces": "Restores faces that look blurry or pixelated"
+      "grain": "Brings texture back so a clean picture looks natural",
+      "faces": "Restores blurry or pixelated faces"
     },
+    "more_one": "{{count}} more setting in Advanced",
+    "more_other": "{{count}} more settings in Advanced",
     "noiseModel": "AI model",
-    "noiseModelHint": "The model that removes noise",
+    "noiseModelHint": "The model that removes the noise",
     "noiseLevel": "Noise level",
     "noiseLevelHint": "How noisy the video is, from 1 to 100",
     "radius": "Banding radius",
-    "radiusHint": "How far around each pixel to look",
+    "radiusHint": "How far around each pixel it looks",
     "brightnessThreshold": "Brightness threshold",
     "colorThreshold": "Color threshold",
     "motionThreshold": "Motion threshold",
-    "motionThresholdHint": "Higher forgives more movement",
+    "motionThresholdHint": "Higher tolerates more motion",
     "blockSize": "Block size",
     "strength": "Strength",
     "seed": "Grain seed",
-    "seedHint": "Changes the pattern of the grain",
-    "fidelity": "Face fidelity",
-    "fidelityHint": "Higher keeps the face as it was; lower lets the AI redraw it",
-    "maxFaces": "Max faces per frame",
-    "advancedEmpty": "Switch on a fix above to see its fine settings."
+    "seedHint": "Changes the grain pattern"
   },
   "upscale": {
     "model": "AI model",
-    "modelHint": "Each model enlarges the picture by its own factor",
-    "sizeByModel": "Size set by the model",
+    "scale": "Scale",
+    "noScale": "There is no {{scale}}× model of this kind",
+    "useHint": {
+      "liveAction": "For camera recordings. For animation, choose “Anime and drawings”.",
+      "animation": "For anime and drawings. For camera recordings, choose “Real video”.",
+      "other": "Each model enlarges the picture by its own factor."
+    },
     "makesIt": "Makes it {{size}}",
     "tiling": "Process in tiles",
-    "tilingHint": "Cuts each frame into pieces so a weaker graphics card copes. Slower.",
+    "tilingHint": "Splits each frame into pieces for cards with less memory. Slower.",
+    "tiledSummary": "In tiles: {{state}}",
+    "yes": "yes",
+    "no": "no",
     "tileSize": "Tile size",
     "tileSizeAuto": "Automatic (512)"
   },
   "interpolate": {
-    "smoothness": "Smoothness",
-    "smoothnessHint": "More frames per second means more fluid movement and a bigger file",
-    "framesNoFps": "{{multiplier}}×",
-    "framesWithFps": "{{multiplier}}× · {{rate}} fps",
+    "smoothness": "Frames per second",
+    "framesNoFps": "×{{multiplier}}",
+    "framesWithFps": "×{{multiplier}} · {{rate}}",
     "model": "AI model",
-    "sceneDetection": "Detect scene cuts",
-    "sceneDetectionHint": "Stops frames from being blended across a cut",
+    "sceneDetection": "Keep scene cuts",
+    "sceneDetectionHint": "Avoids blending frames across two different scenes",
     "sceneThreshold": "Cut sensitivity"
   },
   "result": {
-    "title": "Result",
+    "title": "Output",
+    "formatAndCodec": "Format and codec",
+    "change": "Change",
+    "minutes": "≈ {{count}} min on this GPU",
+    "underMinute": "≈ under 1 min on this GPU",
+    "size": "≈ {{size}}",
     "format": "Format",
-    "saveTo": "Save to",
-    "change": "Change…",
-    "openFolder": "Open folder",
     "formats": {
       "mkv": "MKV",
       "mp4": "MP4",
@@ -126,33 +212,36 @@
     "formatHint": {
       "mkv": "Best quality. Keeps everything. Recommended.",
       "mp4": "Plays on most phones and TVs.",
-      "webm": "For websites."
+      "webm": "For web pages."
     },
-    "encoding": "Video encoding",
+    "encoding": "Video codec",
     "codecs": {
       "auto": "Automatic",
-      "hevc": "HEVC (H.265)",
+      "hevc": "H.265",
       "h264": "H.264",
       "av1": "AV1"
     },
     "codecHint": {
-      "auto": "The app picks the best one for this format",
-      "hevc": "Great quality for the file size. Newer TVs and phones",
-      "h264": "Plays everywhere. Bigger files",
-      "av1": "Smallest files. Slower to make"
+      "auto": "The app picks the best option for this format",
+      "hevc": "Great quality for its size. Modern phones and TVs",
+      "h264": "Plays anywhere. Bigger files",
+      "av1": "Smaller files. Takes longer to make"
     },
     "webmCodecs": "AV1 · VP9",
     "quality": "Quality",
-    "qualityHint": "Lower is better and bigger. 18 is a good balance.",
+    "qualityHint": "Lower means higher quality and size. 18 is a good balance.",
     "hardware": "Use the graphics card to encode",
-    "hardwareHint": "Much faster. Turn it off if the result does not play properly."
+    "hardwareHint": "Much faster. Turn it off if the result does not play well."
   },
   "submit": {
-    "process": "Process",
-    "added": "Queued",
+    "queue": "Add to queue",
+    "now": "Process now",
+    "added": "Added",
     "failed": "Not added",
-    "needsVideo": "Open a video first",
+    "needsVideo": "Open a video to process it",
     "needsStep": "Add at least one enhancement",
-    "needsFix": "Switch on at least one fix"
+    "needsFix": "Switch on at least one setting in each step",
+    "needsOn": "Switch on at least one step",
+    "shortcut": "Ctrl ↵"
   }
 }

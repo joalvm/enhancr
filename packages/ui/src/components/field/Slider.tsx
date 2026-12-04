@@ -14,17 +14,26 @@ type SliderProps = {
 
 /** How much of something, dragged instead of typed. The scale it runs along is whoever asks for it. */
 export function Slider({ label, value, range, onChange }: SliderProps) {
+  const share = range.max > range.min ? (value - range.min) / (range.max - range.min) : 0;
+
   return (
-    <input
-      type="range"
-      data-part="slider"
-      aria-label={label}
-      min={range.min}
-      max={range.max}
-      step={range.step}
-      value={value}
-      onChange={(event) => onChange(Number(event.target.value))}
-      className="slider min-w-0 flex-1"
-    />
+    <div data-part="slider" className="relative flex h-5 min-w-0 flex-1 items-center">
+      <span
+        aria-hidden="true"
+        // style-policy: the filled share of the track is runtime geometry, resolved in CSS
+        style={{ '--fill': Math.max(0, Math.min(1, share)) } as Record<string, number>}
+        className="track-fill pointer-events-none absolute inset-x-0 h-1 rounded-full"
+      />
+      <input
+        type="range"
+        aria-label={label}
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="range-input relative h-5 w-full"
+      />
+    </div>
   );
 }

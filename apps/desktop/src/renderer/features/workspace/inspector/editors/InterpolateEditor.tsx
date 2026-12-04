@@ -1,35 +1,46 @@
 import type { InterpolateStep } from '@contracts';
 import { useMessages } from '@i18n';
-import { Field, Segmented } from '@ui';
+import { Advanced, Segmented, ToggleRow } from '@ui';
 import { multiplierOf, smoothnessOptions } from '../../lib/options';
-import { NO_FACTS } from '../../lib/stages';
-import { useChain } from '../hooks/use-chain';
 import { useStep } from '../hooks/use-step';
+import { useStepFacts } from '../hooks/use-step-facts';
+import { InterpolateAdvanced } from './InterpolateAdvanced';
 
 type InterpolateChange = Partial<Omit<InterpolateStep, 'id' | 'kind'>>;
 
-/** How much smoother movement gets. Each choice says how many frames per second it gives this video. */
+/** How many frames a second the video ends with, and whether scene cuts are kept clean. */
 export function InterpolateEditor() {
   const { t, locale, i18n } = useMessages('workspace');
-  const { step, index, update } = useStep();
-  const { facts } = useChain();
+  const { t: tc } = useMessages('common');
+  const { step, update } = useStep();
+  const { before } = useStepFacts();
 
   if (step.kind !== 'interpolate') {
     return null;
   }
 
-  const before = facts[index] ?? NO_FACTS;
   const set = (change: InterpolateChange) =>
     update((current) => (current.kind === 'interpolate' ? { ...current, ...change } : current));
 
   return (
-    <Field label={t('interpolate.smoothness')} hint={t('interpolate.smoothnessHint')}>
+    <>
+      <span className="text-xs text-secondary">{t('interpolate.smoothness')}</span>
       <Segmented
+        width="fill"
         label={t('interpolate.smoothness')}
         options={smoothnessOptions(before.fps, i18n, locale)}
         value={String(step.multiplier)}
         onChange={(value) => set({ multiplier: multiplierOf(value) })}
       />
-    </Field>
+      <ToggleRow
+        label={t('interpolate.sceneDetection')}
+        hint={t('interpolate.sceneDetectionHint')}
+        checked={step.sceneDetection}
+        onToggle={(sceneDetection) => set({ sceneDetection })}
+      />
+      <Advanced label={tc('advanced')}>
+        <InterpolateAdvanced />
+      </Advanced>
+    </>
   );
 }

@@ -1,76 +1,97 @@
 # Components
 
-Capas, variantes, estados, foco, marcado, roles, teclado y tablas. Cómo se escribe el archivo
-vive en `react-components`.
+Capas, piezas del rediseño, variantes, estados, foco, marcado, roles y teclado. Cómo se escribe
+el archivo vive en `react-components`.
 
 ## Capas
 
-| Capa      | Es                                                 | Sabe de dominio | Ejemplos                                    |
-| --------- | -------------------------------------------------- | --------------- | ------------------------------------------- |
-| Primitiva | control o forma tematizado, con teclado y ARIA     | no              | `Button`, `Select`, `Switch`, `Dialog`      |
-| Cromo     | marco de ventana y navegación global               | no              | `TitleBar`, `WindowControls`                |
-| Compuesto | primitivas montadas para una tarea                 | sí              | paso de cadena, fila de cola, visor         |
-| Pantalla  | compuestos ensamblados en la vista                 | sí              | `Workspace`, `SettingsDialog`               |
+| Capa      | Es                                             | Sabe de dominio | Dónde                                         |
+| --------- | ---------------------------------------------- | --------------- | --------------------------------------------- |
+| Primitiva | control o forma tematizado, con teclado y ARIA | no              | `packages/ui/src/components/<grupo>/`         |
+| Compuesto | primitivas montadas para una tarea             | sí              | `apps/desktop/src/renderer/features/<zona>/`  |
+| Pantalla  | compuestos ensamblados en la vista             | sí              | `Workspace`, `QueueView`, `SettingsDialog`    |
 
-- Una capa importa solo de las superiores en la tabla. Una primitiva nunca conoce un dominio.
-- Extraer en el segundo uso real.
-- **Composición en árbol**: contenedor + partes hijas; ninguna prop aparte de `children` recibe
-  JSX, componentes ni render props.
-- Ningún control nativo de formulario (`<button>`, `<input>`, `<select>`, `<textarea>`) fuera
-  de las primitivas UI.
+- Una primitiva nunca conoce un dominio ni lee un store: todo entra por props.
+- Controles nativos (`button`, `input`, `select`, `textarea`) solo dentro de `@enhancr/ui`.
+- Extraer a primitiva en el segundo uso real.
+
+## Piezas
+
+Antes de dibujar algo, buscarlo aquí. Grupos de `packages/ui/src/components/`:
+
+| Grupo      | Pieza              | Para                                                                                   |
+| ---------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `button`   | `Button`           | `primary` (una por vista, acento) · `secondary` (relleno + borde) · `ghost`; `sm`/`md`/`lg`; `fill` |
+|            | `IconButton`       | botón de solo glifo, con nombre accesible obligatorio                                  |
+|            | `CardButton`       | `tile`: tarjeta que se pulsa entera (preajuste) · `plain`: la parte pulsable de una tarjeta con más controles (cabecera de paso) |
+|            | `PillButton`       | estado redondo que abre lo que informa: la píldora de progreso de la cola en la titlebar |
+|            | `DisclosureButton` | abre o cierra lo de debajo, con chevron que dice hacia dónde                           |
+|            | `LinkButton`       | acción quieta con `›`: *Formato y códec ›*                                              |
+|            | `CaptionButton`    | botones de ventana de la titlebar                                                      |
+| `feedback` | `Chip`             | dato corto: `figure` en mono para el cambio (`480p → 960p`), `word` para lo que no es cifra |
+|            | `StatusPill`       | dónde está un trabajo, en una palabra y un color: `running`, `preparing`, `waiting`, `done`, `error` |
+|            | `Meter`            | progreso del color de su estado; peso `bar` (tira, tarjeta, píldora), `thick` (detalle del trabajo), `hairline` (por defecto) |
+|            | `StatusDot`        | estado donde no cabe palabra                                                           |
+|            | `CountBadge`, `Kbd`| contador redondo; tecla o atajo como se imprime                                        |
+| `field`    | `Field`, `FieldGroup`, `SwitchField`, `ToggleRow` | un ajuste: nombre y ayuda a la izquierda, control a la derecha; encender/apagar es `Switch` |
+|            | `SegmentedControl` | de dos a cuatro opciones a la vista (*Original · Comparar · Resultado*)                |
+|            | `Slider`, `NumberInput`, `Seek`, `PathField` | rango, número, tramo de la línea de tiempo, carpeta resuelta       |
+| `layout`   | `Advanced`         | lo técnico plegado bajo una palabra; sigue abierto mientras su paso esté en pantalla   |
+|            | `IconTile`         | cuadro del glifo que distingue clases de cosa (pasos, preajustes, vacío)               |
+| `media`    | `Video`, `Picture`, `PictureLabel` | la imagen sin controles propios, su zoom (`fit`, `1`, `2`) y la etiqueta de cada lado |
+|            | `Compare`, `CompareOriginal` | dos imágenes cortadas por un asa arrastrable                                   |
+|            | `Thumbnail`        | un fotograma pequeño (`media://…#t=`) para distinguir vídeos                           |
+| `overlay`  | `Select`, `Menu`, `Dialog` | lista para elegir valor, lista de acciones, diálogo modal                        |
+
+Reglas de las piezas del rediseño:
+
+- **Píldora de la cola en la titlebar** (`PillButton`): `Meter` dentro; con `aria-pressed` la pista
+  baja un escalón (`--track: var(--surface-raised)`) para seguir viéndose.
+- **Chip de cambio**: solo en la cabecera de un paso encendido; dice entrada → salida del paso.
+- **`StatusPill` + `Meter`** del mismo tono en cada tarjeta de trabajo; `waiting` es gris.
+- **Una tarjeta elegida** sube a `surface-selected` y `border-hairline-selected`, nunca azul.
 
 ## Variantes
 
-Ejes pocos y ortogonales (gestionados con `cva` cuando hay varios ejes, o `Record<Variant, string>`
-si hay uno solo):
-
-| Eje     | Valores                                                      |
-| ------- | ------------------------------------------------------------ |
-| Énfasis | sólido (primaria), relleno (secundaria), fantasma (resto)    |
-| Tamaño  | 2–3 escalones de la escalera de alturas                      |
-| Tono    | neutro, acento; peligro solo en acción destructiva confirmada|
-
-- Una sola acción sólida primaria por vista, en el acento.
-- Ajustes: etiqueta y ayuda a la izquierda, control a la derecha; activar/desactivar usa
-  interruptor (`Switch`), nunca casilla suelta.
+- Pocos ejes ortogonales: `cva` con dos o más, un mapa tipado con uno.
+- Énfasis: `primary` / `secondary` / `ghost`. Tamaño: `sm` / `md` / `lg`. Tono de estado: los cinco
+  de `StatusPill`.
+- Un solo `primary` por vista: *Procesar ahora* en el inspector, *Elegir video* en el primer uso.
 
 ## Estados
 
-Todo control interactivo distingue todos sus estados en oscuro, claro y alto contraste:
+Todo control distingue, en oscuro, claro y alto contraste: reposo, `hover` (`surface-hover`),
+pulsado o abierto (`surface-active`), foco visible, elegido (`surface-selected`), encendido
+(acento), deshabilitado (`text-disabled`, con el motivo en ayuda o `title`), cargando (mantiene la
+etiqueta) y error (`danger`, con texto).
 
-- `reposo`, `hover` (velo neutro), `pulsado` / `abierto` (velo más fuerte), `foco visible`
-  (anillo interior de 1 px en color de foco, 2 px en alto contraste), `seleccionado` (tono
-  neutro opaco), `encendido` (acento), `deshabilitado` (texto apagado ≥ 3:1, explica motivo),
-  `cargando` (mantiene etiqueta) y `error` (color semántico de error, texto o icono).
-- Precedencia: deshabilitado > cargando > pulsado > foco > hover > reposo.
+Precedencia: deshabilitado > cargando > pulsado > foco > hover > reposo.
 
 ## Foco
 
-- **El foco vive dentro de la caja.** Solo con `:focus-visible`: anillo interior de 1 px
-  (`box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring)`) o recoloreo del borde
-  existente. Nunca `outline` exterior ni cambio de grosor de borde que mueva el layout.
-- Definido una vez en la hoja base del tema; los componentes no inventan focos distintos.
-- Contraste mínimo 3:1 contra su superficie (4.5:1 en alto contraste).
+- Solo con `:focus-visible`, **dentro de la caja**: anillo interior de `--focus-ring-width` (2 px)
+  en `--focus-ring`, definido una vez en la hoja base. Nunca `outline` exterior ni borde que
+  cambie de grosor.
+- Contraste 3:1 contra su superficie (4.5:1 en alto contraste).
 
 ## Marcado
 
-- Cero `div` sin atributos ni cajas que solo envuelven para empujar con margen.
-- **Máximo tres niveles de caja** dentro de un componente; el cuarto pide extraer componente.
-- Cada raíz lleva `data-part="kebab-case"` nombrando el rol real (nunca `wrapper` ni
-  `container`). Prohibido `data-testid`.
-- Landmarks (`header`, `main`, `aside`, `footer`) una sola vez en el cromo. `section` solo con
-  encabezado visible enlazado por `aria-labelledby`.
-- Prohibido `<div onClick>` o `<span onClick>`: todo elemento clickable es un control con
-  teclado.
+- `data-part="kebab-case"` en cada raíz, con el rol real; los estilos del paquete agarran por él
+  (`[data-part="pill-button"]`). Sin `data-testid`.
+- Máximo tres niveles de caja dentro de un componente; el cuarto pide extraer.
+- Landmarks una sola vez en el cromo; `section` solo con encabezado enlazado por
+  `aria-labelledby`.
+- Nada clicable que no sea un control con teclado: sin `<div onClick>`.
 
 ## Roles y teclado
 
-Un rol ARIA es una promesa de teclado: se implementa completo o no se escribe.
+Un rol ARIA es una promesa de teclado: completo o no se escribe.
 
-- `listbox`/`option`: `aria-selected`, flechas, Inicio/Fin, Enter, Escape.
-- `menu`/`menuitem`: flechas, Escape devuelve foco al disparador.
-- `switch`: `role="switch"` + `aria-checked`, Space/Enter.
+- `listbox`/`option`: `aria-selected`, flechas, Inicio/Fin, Enter, Escape, salto al escribir.
+- `menu`/`menuitem`: flechas, Escape devuelve el foco al disparador.
+- `switch`: `role="switch"` + `aria-checked`, Espacio/Enter.
 - `dialog`: foco atrapado, Escape cierra y devuelve el foco, nombre por título.
+- Lo que se arrastra (tarjetas de la cola, pasos de la cadena) también se mueve desde su menú
+  (*Subir*, *Mover al final*), operable con teclado.
 - `status`/`log`: anuncia sin robar foco.
-- Todo nombre accesible sale de los mensajes traducidos (nunca strings literales).
-- Prohibido `title` nativo cuando existe tooltip o descripción accesible propia.
+- Todo nombre accesible sale de `@i18n`, nunca de un literal.

@@ -4,16 +4,16 @@ import { SwitchFace } from './SwitchFace';
 
 type ToggleRowProps = {
   label: string;
-  /** The sentence under the name that says what switching it on does. */
+  /** What switching it on does; said on hover, and to assistive technology. */
   hint: string;
   checked: boolean;
   onToggle: (checked: boolean) => void;
 };
 
 /**
- * A fix the user switches on. The whole row is the switch — clicking the
- * words works like clicking the knob — and what it takes to tune it appears
- * underneath, in line with its name, for as long as it is on.
+ * A fix the user switches on. The whole row is the switch — its name on the
+ * left, the knob on the right — and what it takes to tune it appears
+ * underneath for as long as it is on.
  */
 export function ToggleRow({
   label,
@@ -23,25 +23,21 @@ export function ToggleRow({
   children,
 }: PropsWithChildren<ToggleRowProps>) {
   return (
-    <div data-part="toggle-row" data-checked={checked}>
+    <div data-part="toggle-row" data-checked={checked} className="flex flex-col gap-2.5">
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        title={hint}
         onClick={() => onToggle(!checked)}
-        className="flex min-h-control w-full min-w-0 items-start gap-2.5 rounded-sm px-1.5 py-1 text-left transition-colors duration-100 hover:bg-surface-hover"
+        className="flex min-h-5 w-full min-w-0 items-center justify-between gap-3 rounded-xs text-left"
       >
-        <SwitchFace checked={checked} />
-        <span className="min-w-0 flex-1">
-          <span
-            className={cn('block text-sm leading-5', checked ? 'text-primary' : 'text-secondary')}
-          >
-            {label}
-          </span>
-          <span className="block text-xs leading-snug text-muted">{hint}</span>
+        <span className={cn('min-w-0 text-sm', checked ? 'text-primary' : 'text-secondary')}>
+          {label}
         </span>
+        <SwitchFace checked={checked} />
       </button>
-      {checked ? <div className="flex flex-col gap-2 py-1.5 pr-1.5 pl-13">{children}</div> : null}
+      {checked ? <div className="flex flex-col gap-2.5">{children}</div> : null}
     </div>
   );
 }

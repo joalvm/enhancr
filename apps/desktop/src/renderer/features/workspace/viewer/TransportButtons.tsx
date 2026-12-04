@@ -1,6 +1,6 @@
 import { useMessages } from '@i18n';
 import { IconButton } from '@ui';
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, StepBack, StepForward } from 'lucide-react';
 import { usePlayer } from '../hooks/use-player';
 
 /** Frame back, play or pause, frame forward. */
@@ -9,19 +9,23 @@ export function TransportButtons() {
   const { playing, toggle, step } = usePlayer();
 
   return (
-    <div data-part="transport-buttons" className="flex shrink-0 items-center gap-0.5">
-      <IconButton label={t('viewer.stepBack')} onClick={() => step(-1)}>
-        <SkipBack size={14} strokeWidth={1.5} />
+    <div data-part="transport-buttons" className="flex shrink-0 items-center gap-1">
+      <IconButton look="transport" label={t('viewer.stepBack')} onClick={() => step(-1)}>
+        <StepBack aria-hidden="true" size={15} strokeWidth={1.75} />
       </IconButton>
-      <IconButton label={playing ? t('viewer.pause') : t('viewer.play')} onClick={toggle}>
+      <IconButton
+        look="play"
+        label={playing ? t('viewer.pause') : t('viewer.play')}
+        onClick={toggle}
+      >
         {playing ? (
-          <Pause size={16} strokeWidth={1.5} className="fill-current" />
+          <Pause aria-hidden="true" size={15} strokeWidth={2} className="fill-current" />
         ) : (
-          <Play size={16} strokeWidth={1.5} className="fill-current" />
+          <Play aria-hidden="true" size={15} strokeWidth={2} className="ml-0.5 fill-current" />
         )}
       </IconButton>
-      <IconButton label={t('viewer.stepForward')} onClick={() => step(1)}>
-        <SkipForward size={14} strokeWidth={1.5} />
+      <IconButton look="transport" label={t('viewer.stepForward')} onClick={() => step(1)}>
+        <StepForward aria-hidden="true" size={15} strokeWidth={1.75} />
       </IconButton>
     </div>
   );

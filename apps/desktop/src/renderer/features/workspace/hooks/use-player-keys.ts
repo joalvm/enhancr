@@ -1,13 +1,6 @@
 import { useEffect } from 'react';
+import { isTypingTarget } from '../lib/keys';
 import type { Player } from './player-context';
-
-/** Keys that must keep their meaning inside a field or on a button. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
-  );
-}
 
 const STEP_DIRECTION: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 

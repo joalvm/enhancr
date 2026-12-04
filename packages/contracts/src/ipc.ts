@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { jobSpecSchema, jobStateSchema } from './job.js';
+import {
+  frameRangeSchema,
+  jobSpecSchema,
+  jobStateSchema,
+  previewStateSchema,
+  queueStateSchema,
+  whenDoneSchema,
+} from './job.js';
 import { appSettingsSchema, themeIdSchema } from './settings.js';
 
 /** What is true of the app at one moment: pushed as it changes, and there for the asking. */
@@ -26,12 +33,34 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   /** Syncs Electron nativeTheme and BrowserWindow background with the active renderer theme. */
   z.object({ type: z.literal('app:setAppearance'), theme: themeIdSchema }),
   z.object({ type: z.literal('jobs:list') }),
-  z.object({ type: z.literal('jobs:create'), spec: jobSpecSchema }),
+  /** `start` also sets the queue going: "Process now" against "Add to queue". */
+  z.object({
+    type: z.literal('jobs:create'),
+    spec: jobSpecSchema,
+    start: z.boolean().default(false),
+  }),
   z.object({ type: z.literal('jobs:cancel'), id: z.string() }),
   z.object({ type: z.literal('jobs:remove'), id: z.string() }),
   z.object({ type: z.literal('jobs:retry'), id: z.string() }),
   /** Opens the folder a finished job wrote its video to — never an arbitrary path from the renderer. */
   z.object({ type: z.literal('jobs:reveal'), id: z.string() }),
+  /** Opens a finished job's video in the app the system plays it with. */
+  z.object({ type: z.literal('jobs:open'), id: z.string() }),
+  /** Every job's id in the order the queue should take them. */
+  z.object({ type: z.literal('jobs:reorder'), ids: z.array(z.string()) }),
+  /** Takes the finished and cancelled jobs out of the list. */
+  z.object({ type: z.literal('jobs:clearFinished') }),
+  z.object({ type: z.literal('queue:getState') }),
+  /** Pauses the queue, holding the running job where it stands — or sets it going again. */
+  z.object({ type: z.literal('queue:setPaused'), paused: z.boolean() }),
+  z.object({ type: z.literal('queue:setWhenDone'), whenDone: whenDoneSchema }),
+  /** Renders a stretch of the video through the chain, ahead of the queue. */
+  z.object({
+    type: z.literal('preview:start'),
+    spec: jobSpecSchema.omit({ preview: true }),
+    range: frameRangeSchema,
+  }),
+  z.object({ type: z.literal('preview:cancel') }),
   z.object({ type: z.literal('settings:get') }),
   z.object({ type: z.literal('settings:set'), settings: appSettingsSchema }),
   z.object({ type: z.literal('models:list') }),
@@ -57,6 +86,11 @@ export const ipcEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job:updated'), state: jobStateSchema }),
   z.object({ type: z.literal('job:removed'), id: z.string() }),
   z.object({ type: z.literal('job:log'), id: z.string(), line: z.string() }),
+  /** The queue's jobs in their new order, every id. */
+  z.object({ type: z.literal('jobs:ordered'), ids: z.array(z.string()) }),
+  z.object({ type: z.literal('queue:state'), state: queueStateSchema }),
+  /** A preview moved on; null once it is cancelled or replaced by nothing. */
+  z.object({ type: z.literal('preview:state'), state: previewStateSchema.nullable() }),
   z.object({ type: z.literal('pipeline:status'), connected: z.boolean() }),
   /** Whether the window fills the screen; sent on load and on every change. */
   z.object({ type: z.literal('window:state'), maximized: z.boolean() }),

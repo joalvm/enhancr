@@ -24,7 +24,7 @@ describe('JobStore lifecycle', () => {
 
   it('sends a job the moment the backend is there, and completes it by events', async () => {
     h = await createJobsHarness();
-    const job = h.store.create(jobSpecOf('first', 1));
+    const job = h.store.create(jobSpecOf('first', 1), true);
     await flush();
 
     expect(h.backends[0]?.commands()).toEqual(['job.run']);
@@ -44,8 +44,8 @@ describe('JobStore lifecycle', () => {
 
   it('sends the next job only once the backend confirms the previous one is over', async () => {
     h = await createJobsHarness();
-    const first = h.store.create(jobSpecOf('first', 1));
-    h.store.create(jobSpecOf('second', 2));
+    const first = h.store.create(jobSpecOf('first', 1), true);
+    h.store.create(jobSpecOf('second', 2), true);
     await flush();
 
     expect(h.backends[0]?.commands()).toEqual(['job.run']);
@@ -63,7 +63,7 @@ describe('JobStore lifecycle', () => {
     const backend = h.backends[0];
     const id = jobSpecOf('refused', 1).id;
 
-    h.store.create(jobSpecOf('refused', 1));
+    h.store.create(jobSpecOf('refused', 1), true);
     const request = backend?.requests[0];
     backend?.reply({
       id: request?.id ?? 0,
@@ -82,8 +82,8 @@ describe('JobStore lifecycle', () => {
 
   it('tells the user a job is cancelled at once, and frees the GPU when the backend confirms', async () => {
     h = await createJobsHarness();
-    const first = h.store.create(jobSpecOf('first', 1));
-    h.store.create(jobSpecOf('second', 2));
+    const first = h.store.create(jobSpecOf('first', 1), true);
+    h.store.create(jobSpecOf('second', 2), true);
     await flush();
 
     h.store.cancel(first.spec.id);
@@ -107,7 +107,7 @@ describe('JobStore lifecycle', () => {
 
   it('forwards what a job says to the log', async () => {
     h = await createJobsHarness();
-    const job = h.store.create(jobSpecOf('first', 1));
+    const job = h.store.create(jobSpecOf('first', 1), true);
     await flush();
 
     h.backends[0]?.emit({
@@ -129,7 +129,7 @@ describe('JobStore lifecycle', () => {
 
   it('ignores progress for a job that is not running', async () => {
     h = await createJobsHarness();
-    const job = h.store.create(jobSpecOf('first', 1));
+    const job = h.store.create(jobSpecOf('first', 1), true);
     await flush();
 
     h.store.cancel(job.spec.id);
@@ -149,7 +149,7 @@ describe('JobStore lifecycle', () => {
   it('gives a failed job another go', async () => {
     h = await createJobsHarness();
     const id = jobSpecOf('first', 1).id;
-    h.store.create(jobSpecOf('first', 1));
+    h.store.create(jobSpecOf('first', 1), true);
     const request = h.backends[0]?.requests[0];
     h.backends[0]?.reply({
       id: request?.id ?? 0,
@@ -167,7 +167,7 @@ describe('JobStore lifecycle', () => {
 
   it('acknowledges an accepted job without ending it', async () => {
     h = await createJobsHarness();
-    const job = h.store.create(jobSpecOf('first', 1));
+    const job = h.store.create(jobSpecOf('first', 1), true);
     const backend = h.backends[0];
     const request = backend?.requests[0];
 

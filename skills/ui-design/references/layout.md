@@ -1,60 +1,89 @@
 # Layout
 
-Marco, paneles, bandas, densidad, ritmo, encoger y desplazar.
+Marco de enhancr, bandas, inspector, cola, densidad, ritmo, encoger y desplazar. Qué muestra cada
+zona: `docs/DESIGN.md` → *Pantallas*.
 
-## Marco y superficies
+## Marco
 
-- **El marco sostiene la ventana.** Barra de título y huecos estructurales viven en el marco.
-- **Cada zona de trabajo vive en su superficie** con elevación clara y sin anidar tarjeta
-  dentro de tarjeta.
-- **Un foco visual por vista**: el medio en el escenario y la cadena de trabajo en el
-  inspector; el resto baja un escalón.
-- **Regiones fijas respetadas**: acciones principales y salida (`Result`) nunca se pierden por
-  scroll del contenido intermedio.
+```
+┌ titlebar 44 ─ marca · vídeo y cifras · píldora de la cola · GPU · Modelos · Ajustes ─┐
+├──────────────── escenario (flex-1) ──────────────┬── inspector 380–420 ─────────────┤
+│ barra: Original · Comparar · Resultado · zoom · P │ cabecera: Mejoras · N pasos · ▾   │
+│ imagen sobre #000                                 │ Entrada                           │
+│ transporte con el tramo previsualizado            │ tarjetas de paso (scroll)         │
+│ tira de la cola 48                                │ Salida + botones (fijo al pie)    │
+└───────────────────────────────────────────────────┴───────────────────────────────────┘
+```
+
+- **Sin barra lateral ni barra de estado.** Cada dato vive en un solo sitio.
+- **El escenario cede alto antes que nada**: la imagen encoge; titlebar, barras, transporte y
+  tira de la cola no.
+- El inspector va a la derecha, sobre `surface` con `hairline-l`: `basis-inspector grow shrink
+  max-w-inspector-max` (380–420; el detalle de la cola usa la misma caja). Su cuerpo desplaza la cadena; **cabecera arriba y *Salida* con sus botones
+  abajo nunca se van con el scroll**.
+- **La cola abierta ocupa el cuerpo entero** (escenario e inspector se ocultan): cabecera con
+  resumen y acciones, lista de tarjetas a la izquierda, detalle del trabajo a la derecha.
+- **Primer uso**: sin vídeo, el escenario es una zona de soltar (`rounded-xl`, borde discontinuo
+  hairline) con *Elegir video*, `Kbd` del atajo y tres pasos numerados; el inspector ya ofrece
+  los preajustes.
 
 ## Bandas
 
-Una **banda** es una fila que sostiene controles (barra de título, cabecera, barra de cola,
-pie de diálogo). Declara tres cosas explícitas:
+Una **banda** es una fila de controles: titlebar, barra del escenario, transporte, tira de la
+cola, cabecera del inspector, cabecera de la cola, pie de diálogo.
 
-| Declara             | Con                                     | Si falta                                 |
-| ------------------- | --------------------------------------- | ---------------------------------------- |
-| Altura              | token de la escala de alturas           | mide lo que midan sus hijos y baila      |
-| Alineación vertical | centrado en vertical (`items-center`)   | los controles se desalinean              |
-| Relleno lateral     | token de relleno                        | el contenido toca el borde               |
+| Declara             | Con                                                                 |
+| ------------------- | ------------------------------------------------------------------- |
+| Altura              | `h-titlebar`, `h-toolbar`, `h-transport`, `h-queuebar`, `h-panelhead`, `h-viewhead` |
+| Alineación vertical | `items-center`                                                      |
+| Relleno lateral     | escala de espaciado (`px-3`, `px-4`), igual en toda la banda        |
 
-- Todos los controles de una banda comparten altura.
-- **Una línea siempre.** Ninguna banda envuelve a dos líneas: el texto se recorta con `…`.
+- Todos los controles de una banda comparten altura (`h-control-sm` en barras, `h-control` en
+  cabeceras).
+- **Una línea siempre.** Título y contador llevan `shrink-0 whitespace-nowrap`; lo que sobra se
+  recorta con `truncate`, nunca envuelve.
+
+## Tarjetas
+
+- Una tarjeta (`rounded-md bg-surface-raised`) se apoya sobre un panel `surface`, nunca sobre otra
+  tarjeta. Lo que va dentro se separa con hueco o `border-hairline`, no con otro fondo de tarjeta.
+- Tarjeta de paso: fila de cabecera (asa, `IconTile`, nombre y resumen, `Chip` de cambio,
+  `Switch`) que es un `CardButton` `plain` y despliega debajo su editor.
+- Tarjeta de trabajo en la cola: `Thumbnail`, nombre, receta, `StatusPill` y `Meter` `bar`.
+- Preajuste: `CardButton` `tile` con `IconTile`, nombre y frase.
 
 ## Densidad
 
-Dos densidades, una sola decisión global mediante `data-density="comfortable" | "compact"` en
-`<html>`:
+`data-density="comfortable" | "compact"` en `<html>`; la compacta reescribe solo `scales.css`:
 
-- **Cómoda (`comfortable`)**: valores estándar de espaciado, alturas y radios.
-- **Compacta (`compact`)**: reduce huecos, alturas de fila/control y radios de panel
-  sobreescribiendo **solo tokens de escala** en CSS.
+| Token                | Cómoda | Compacta |
+| -------------------- | ------ | -------- |
+| `control-height`     | 32     | 28       |
+| `control-height-sm`  | 28     | 24       |
+| `control-height-lg`  | 36     | 32       |
+| `titlebar-height`    | 44     | 36       |
+| `toolbar-height`     | 44     | 36       |
+| `transport-height`   | 52     | 44       |
+| `queuebar-height`    | 48     | 40       |
+| `panelhead-height`   | 52     | 44       |
+| `viewhead-height`    | 56     | 44       |
+| `inspector-width`    | 380    | 348      |
+| `inspector-max`      | 420    | 380      |
+
 - Ningún componente lee la densidad ni ramifica por ella en TypeScript.
 - Objetivo de puntero mínimo 24 × 24; ≥ 4 px entre botones de icono vecinos.
 
 ## Ritmo
 
-El hueco lo pone el padre con `gap` y un **token con significado**, nunca un número suelto.
-Los hijos no llevan márgenes arbitrarios (`margin: auto` en un eje es la excepción).
-
-- Escala base de 4 px: 2, 4, 6, 8, 12, 16, 24, 32.
-- Maquetación intrínseca: flex, grid con `minmax(0, 1fr)`, sin `@media` dentro de un panel ni
-  medición en JavaScript para elegir estilos. Si CSS necesita un valor del runtime, llega por
-  atributo `data-*` (nunca `style` en línea).
-- Usar lados lógicos (`ps-`, `pe-`, `ms-`, `me-`, `start-`, `end-`, `text-start`, `border-s`)
-  en lugar de lados físicos (`left`/`right`) donde aplica soporte RTL.
+- El hueco lo pone el padre con `gap-*` de la escala de 4 px (2, 4, 6, 8, 12, 16, 24, 32). Los
+  hijos no llevan margen salvo `margin: auto` en un eje.
+- Maquetación intrínseca: flex y grid con `minmax(0, 1fr)`. Sin `@media` dentro de un panel ni
+  medición en JS para elegir estilos; un valor de runtime llega por `data-*`.
+- Lados lógicos (`ps-`, `pe-`, `ms-`, `me-`, `start-`, `end-`) donde hay soporte RTL.
 
 ## Encoger y desplazar
 
-- Cada caja flex o grid que contiene texto truncable o scroll lleva `min-w-0` (horizontal) y
-  `min-h-0` (vertical).
-- Elementos de tamaño fijo llevan `shrink-0`.
-- Un solo contenedor de scroll por eje en cada anidación; el scroll vive en el cuerpo, no en
-  la cabecera ni en el pie.
-- Capas flotantes en la top layer (`popover` / portal): ningún ancestro con `overflow: hidden`
-  las recorta.
+- Toda caja flex o grid con texto truncable o scroll lleva `min-w-0` / `min-h-0`; lo de tamaño
+  fijo, `shrink-0`. Un `flex-wrap` en el cuerpo principal es un error: tira el inspector abajo.
+- Un solo contenedor de scroll por eje; el scroll vive en el cuerpo, nunca en cabecera ni pie.
+- Lo que flota va a la top layer (`popover`): ningún `overflow: hidden` lo recorta.

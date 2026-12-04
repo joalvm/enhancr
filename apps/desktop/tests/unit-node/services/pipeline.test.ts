@@ -205,6 +205,24 @@ describe('PipelineClient', () => {
     client.stop();
   });
 
+  it('tells every listener, not only the last to subscribe — the queue and the preview both listen', () => {
+    const queue: string[] = [];
+    const preview: string[] = [];
+    const statuses: boolean[] = [];
+    const { backends, client } = start(undefined, false, statuses);
+
+    client.on('event', (event) => queue.push(event.type));
+    client.on('event', (event) => preview.push(event.type));
+    client.on('status', (connected) => statuses.push(connected));
+    backends[0]?.announce();
+    backends[0]?.emit({ type: 'job.log', jobId: 'a', line: 'x' });
+
+    expect(queue).toEqual(['job.log']);
+    expect(preview).toEqual(['job.log']);
+    expect(statuses).toEqual([true, true]);
+    client.stop();
+  });
+
   it('refuses a command while the backend is not there', async () => {
     const client = new PipelineClient(HOME, {}, () => new ScriptedBackend());
 

@@ -12,7 +12,8 @@
   },
   "backend": {
     "connecting": "Iniciando…",
-    "noGpu": "Sin tarjeta gráfica detectada"
+    "noGpu": "Sin tarjeta gráfica detectada",
+    "ready": "lista"
   },
   "error": {
     "title": "Algo ha salido mal",

@@ -7,17 +7,20 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from .. import runtime
 from ..encode.plan import color_args, encode_args
 from ..errors import INTERNAL, PIPELINE_FAILED, BackendError
-from ..processes.tree import ProcessTree
 from ..protocol import Channel, Log, Progress
+from .control import held_tree
 from .encoder_select import codec_family, pick_encoder
 from .prepare import raise_if_cancelled
 from .progress import Finished, Info, Line, Measured, ProgressTracker
 from .render_check import check_render
+
+if TYPE_CHECKING:
+    from ..processes.tree import ProcessTree
 
 POLL_SECONDS = 0.05
 CHAIN_SCRIPT = Path(__file__).resolve().parents[1] / "render" / "chain.py"
@@ -47,7 +50,11 @@ def render_stream(ctx: RenderContext) -> str:
     """VSPipe into ffmpeg through one pipe. Returns the codec family written."""
     job_id = ctx.plan["jobId"]
     ffmpeg = runtime.ffmpeg_path()
-    tree = ProcessTree()
+    with held_tree(ctx.cancel) as tree:
+        return _render(ctx, tree, job_id, ffmpeg)
+
+
+def _render(ctx: RenderContext, tree: ProcessTree, job_id: str, ffmpeg: Path) -> str:
     vspipe = _start(
         tree,
         [
@@ -64,41 +71,36 @@ def render_stream(ctx: RenderContext) -> str:
         stderr=subprocess.PIPE,
     )
 
-    try:
-        tracker = ProgressTracker()
-        info = _await_clip(vspipe, tracker, ctx.channel, job_id)
-        output = ctx.plan["output"]
-        encoder, pixel_format = pick_encoder(ffmpeg, output, info, (ctx.channel, job_id))
-        encoder_process = _start(
-            tree,
-            [
-                str(ffmpeg),
-                "-y",
-                "-loglevel",
-                "error",
-                "-i",
-                "pipe:0",
-                *encode_args(encoder, output["quality"], pixel_format),
-                *color_args(info.matrix, info.transfer, info.primaries, info.range),
-                "-f",
-                "matroska",
-                str(ctx.part),
-            ],
-            stdin=vspipe.stdout,
-            stderr=subprocess.PIPE,
-        )
-        if vspipe.stdout is not None:
-            vspipe.stdout.close()
+    tracker = ProgressTracker()
+    info = _await_clip(vspipe, tracker, ctx.channel, job_id)
+    output = ctx.plan["output"]
+    encoder, pixel_format = pick_encoder(ffmpeg, output, info, (ctx.channel, job_id))
+    encoder_process = _start(
+        tree,
+        [
+            str(ffmpeg),
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            "pipe:0",
+            *encode_args(encoder, output["quality"], pixel_format),
+            *color_args(info.matrix, info.transfer, info.primaries, info.range),
+            "-f",
+            "matroska",
+            str(ctx.part),
+        ],
+        stdin=vspipe.stdout,
+        stderr=subprocess.PIPE,
+    )
+    if vspipe.stdout is not None:
+        vspipe.stdout.close()
 
-        pump_args = _PumpArgs(
-            vspipe, encoder_process, tree, tracker, ctx.channel, job_id, ctx.cancel
-        )
-        written = _pump(pump_args)
-        raise_if_cancelled(ctx.cancel.is_set)
-        check_render(vspipe.wait(), encoder_process.wait(), written, info.frames, ctx.part)
-        return codec_family(encoder)
-    finally:
-        tree.close()
+    pump_args = _PumpArgs(vspipe, encoder_process, tree, tracker, ctx.channel, job_id, ctx.cancel)
+    written = _pump(pump_args)
+    raise_if_cancelled(ctx.cancel.is_set)
+    check_render(vspipe.wait(), encoder_process.wait(), written, info.frames, ctx.part)
+    return codec_family(encoder)
 
 
 def _start(tree: ProcessTree, command: list[str], **pipes: Any) -> subprocess.Popen[str]:

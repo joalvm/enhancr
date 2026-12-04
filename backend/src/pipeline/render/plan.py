@@ -54,6 +54,7 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
     return {
         "jobId": job_id,
         "source": str(source),
+        "range": _range(spec.get("preview")),
         "output": parse_output(spec.get("output"), source),
         "steps": [_step(step, index) for index, step in enumerate(steps)],
         "plugins": {
@@ -61,6 +62,20 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
         },
         "preload": preload_libraries(),
     }
+
+
+def _range(preview: Any) -> list[int] | None:
+    """The stretch a preview renders, `[start, end)` in source frames; None for a whole job."""
+    if preview is None:
+        return None
+
+    start = preview.get("start") if isinstance(preview, dict) else None
+    end = preview.get("end") if isinstance(preview, dict) else None
+
+    if not isinstance(start, int) or not isinstance(end, int) or start < 0 or end <= start:
+        raise BackendError(BAD_REQUEST, "The preview range is not a stretch of frames")
+
+    return [start, end]
 
 
 def _step(step: Any, index: int) -> dict[str, Any]:

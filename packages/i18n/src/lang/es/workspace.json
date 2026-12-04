@@ -1,40 +1,107 @@
 {
   "viewer": {
-    "drop": "Arrastra un vídeo aquí",
-    "dropHint": "Cualquier formato, tamaño o velocidad de fotogramas",
-    "browse": "Elegir vídeo",
-    "change": "Cambiar vídeo",
+    "modes": "Qué se ve",
+    "original": "Original",
+    "compare": "Comparar",
+    "result": "Resultado",
+    "needsPreview": "Previsualiza un tramo para ver el resultado",
+    "zoom": "Tamaño de la imagen",
+    "zoomFit": "Ajustar a la ventana",
+    "zoom1": "Tamaño real (100 %)",
+    "zoom2": "Doble (200 %)",
+    "split": "Dónde se corta la comparación",
+    "originalLabel": "Original",
+    "resultLabel": "Resultado",
     "play": "Reproducir (Espacio)",
     "pause": "Pausar (Espacio)",
     "stepBack": "Fotograma anterior (←)",
     "stepForward": "Fotograma siguiente (→)",
     "seek": "Posición",
-    "frameOf": "{{frame}} / {{total}} fotogramas",
-    "probeFailed": "No se pudo leer el vídeo",
-    "previewUnavailable": "Este vídeo no se puede previsualizar aquí",
-    "previewHint": "Se puede procesar igualmente — añade una mejora y ponlo en la cola"
+    "fullscreen": "Pantalla completa",
+    "probeFailed": "No se pudo leer el video",
+    "previewUnavailable": "Este video no se puede mostrar aquí",
+    "previewHint": "Se puede procesar igualmente: añade una mejora y ponlo en la cola",
+    "browse": "Elegir otro video"
+  },
+  "preview": {
+    "start": "Previsualizar",
+    "cancel": "Cancelar",
+    "hint": "Procesa unos segundos desde aquí para comparar (P)",
+    "waiting": "Vista previa en espera de la GPU…",
+    "running": "Preparando vista previa · {{percent}}",
+    "ready": "Vista previa lista · fotogramas {{from}}–{{to}}",
+    "failed": "La vista previa falló"
+  },
+  "first": {
+    "title": "Suelta un video para empezar",
+    "text": "Cualquier formato, resolución o fotogramas por segundo. Se procesa en tu equipo, nada sale de él.",
+    "dropping": "Suéltalo para abrirlo",
+    "browse": "Elegir video",
+    "steps": {
+      "open": {
+        "title": "Abre un video",
+        "text": "Arrástralo a cualquier parte de la ventana."
+      },
+      "choose": {
+        "title": "Elige qué mejorar",
+        "text": "Parte de un preajuste o añade pasos uno a uno."
+      },
+      "run": {
+        "title": "Compara y procesa",
+        "text": "Previsualiza unos segundos y lanza el video completo."
+      }
+    }
   },
   "facts": {
     "unknown": "—",
-    "audio_one": "sonido",
-    "audio_other": "{{count}} pistas de audio",
-    "subtitles_one": "subtítulos",
-    "subtitles_other": "{{count}} pistas de subtítulos",
-    "noAudio": "sin sonido",
     "fps": "{{rate}} fps",
     "frames": "{{count}} fotogramas"
   },
   "chain": {
     "title": "Mejoras",
-    "count_one": "{{count}} mejora",
-    "count_other": "{{count}} mejoras",
-    "source": "Tu vídeo",
+    "count_one": "{{count}} paso",
+    "count_other": "{{count}} pasos",
+    "start": "Empieza con un preajuste",
+    "or": "o",
     "add": "Añadir mejora",
-    "empty": "Todavía no se aplica ninguna mejora al vídeo.",
+    "addByHand": "Añadir mejora a mano",
+    "stepMenu": "Mover o quitar este paso",
     "moveUp": "Mover antes",
     "moveDown": "Mover después",
     "remove": "Quitar",
-    "noVideo": "Todavía no hay vídeo"
+    "apply": "Aplicar este paso",
+    "noVideo": "Sin video"
+  },
+  "source": {
+    "title": "Entrada",
+    "change": "Cambiar",
+    "none": "Ningún video abierto",
+    "browse": "Elegir"
+  },
+  "preset": {
+    "label": "Preajuste",
+    "custom": "Personalizado",
+    "name": {
+      "vhs": "Restaurar video antiguo",
+      "uhd": "Ampliar a 4K",
+      "smooth": "Suavizar a 60 fps",
+      "anime": "Anime y dibujo"
+    },
+    "about": {
+      "vhs": "VHS, DVD y cámaras de los 2000.",
+      "uhd": "Grabaciones recientes con más detalle.",
+      "smooth": "Movimiento fluido sin cambiar el tamaño.",
+      "anime": "Líneas nítidas y colores planos."
+    },
+    "chip": {
+      "clean": "Limpiar",
+      "fps60": "60 fps",
+      "realVideo": "Video real",
+      "cuts": "Respeta cortes",
+      "anime": "Anime",
+      "x2": "2×",
+      "x4": "4×"
+    }
   },
   "step": {
     "name": {
@@ -43,7 +110,7 @@
       "interpolate": "Suavizar movimiento"
     },
     "whatItDoes": {
-      "restore": "Quita ruido, parpadeo y bandas, enfoca y mejora rostros",
+      "restore": "Quita ruido, parpadeo y bandas, y enfoca",
       "upscale": "Hace la imagen más grande y nítida",
       "interpolate": "Añade fotogramas para un movimiento más fluido"
     },
@@ -51,8 +118,20 @@
     "more": "+{{count}} más",
     "bigger": "{{scale}}× más grande",
     "sizeByModel": "Tamaño fijado por el modelo",
-    "tiled": "Procesado por bloques",
-    "moreFrames": "{{multiplier}}× más fotogramas"
+    "tiled": "por bloques",
+    "byModel": "{{use}} · {{scale}}×",
+    "scenes": "Respeta cortes de escena",
+    "noScenes": "Sin detectar cortes",
+    "off": "Desactivado",
+    "chip": {
+      "restore": "Limpiar imagen",
+      "upscale": "{{scale}}×",
+      "interpolate": "×{{multiplier}} fps"
+    },
+    "change": {
+      "size": "{{from}} → {{to}}",
+      "fps": "{{from}} → {{to}} fps"
+    }
   },
   "restore": {
     "fix": {
@@ -73,10 +152,12 @@
       "grain": "Devuelve textura para que la imagen limpia parezca natural",
       "faces": "Restaura rostros borrosos o pixelados"
     },
+    "more_one": "{{count}} ajuste más en Avanzado",
+    "more_other": "{{count}} ajustes más en Avanzado",
     "noiseModel": "Modelo de IA",
     "noiseModelHint": "El modelo encargado de quitar el ruido",
     "noiseLevel": "Nivel de ruido",
-    "noiseLevelHint": "Cuánto ruido tiene el vídeo, de 1 a 100",
+    "noiseLevelHint": "Cuánto ruido tiene el video, de 1 a 100",
     "radius": "Radio de bandas",
     "radiusHint": "Hasta qué distancia analiza alrededor de cada píxel",
     "brightnessThreshold": "Umbral de brillo",
@@ -86,38 +167,43 @@
     "blockSize": "Tamaño de bloque",
     "strength": "Intensidad",
     "seed": "Semilla de grano",
-    "seedHint": "Cambia el patrón del grano",
-    "fidelity": "Fidelidad facial",
-    "fidelityHint": "Más alto mantiene el rostro original; más bajo deja que la IA lo redibuje",
-    "maxFaces": "Máximo de rostros por fotograma",
-    "advancedEmpty": "Activa un ajuste arriba para ver sus opciones finas."
+    "seedHint": "Cambia el patrón del grano"
   },
   "upscale": {
     "model": "Modelo de IA",
-    "modelHint": "Cada modelo amplía la imagen según su propio factor",
-    "sizeByModel": "Tamaño fijado por el modelo",
+    "scale": "Escala",
+    "noScale": "No hay un modelo {{scale}}× de este tipo",
+    "useHint": {
+      "liveAction": "Para grabaciones de cámara. Si es animación, elige «Anime y dibujo».",
+      "animation": "Para anime y dibujo. Si es una grabación de cámara, elige «Video real».",
+      "other": "Cada modelo amplía la imagen según su propio factor."
+    },
     "makesIt": "Lo deja en {{size}}",
     "tiling": "Procesar por bloques",
     "tilingHint": "Divide cada fotograma en partes para tarjetas con menos memoria. Más lento.",
+    "tiledSummary": "Por bloques: {{state}}",
+    "yes": "sí",
+    "no": "no",
     "tileSize": "Tamaño de bloque",
     "tileSizeAuto": "Automático (512)"
   },
   "interpolate": {
-    "smoothness": "Fluidez",
-    "smoothnessHint": "Más fotogramas por segundo da un movimiento más fluido y un archivo más grande",
-    "framesNoFps": "{{multiplier}}×",
-    "framesWithFps": "{{multiplier}}× · {{rate}} fps",
+    "smoothness": "Fotogramas por segundo",
+    "framesNoFps": "×{{multiplier}}",
+    "framesWithFps": "×{{multiplier}} · {{rate}}",
     "model": "Modelo de IA",
-    "sceneDetection": "Detectar cortes de escena",
+    "sceneDetection": "Respetar cortes de escena",
     "sceneDetectionHint": "Evita mezclar fotogramas entre dos escenas distintas",
     "sceneThreshold": "Sensibilidad de corte"
   },
   "result": {
-    "title": "Resultado",
+    "title": "Salida",
+    "formatAndCodec": "Formato y códec",
+    "change": "Cambiar",
+    "minutes": "≈ {{count}} min en esta GPU",
+    "underMinute": "≈ menos de 1 min en esta GPU",
+    "size": "≈ {{size}}",
     "format": "Formato",
-    "saveTo": "Guardar en",
-    "change": "Cambiar…",
-    "openFolder": "Abrir carpeta",
     "formats": {
       "mkv": "MKV",
       "mp4": "MP4",
@@ -128,10 +214,10 @@
       "mp4": "Funciona en la mayoría de móviles y televisores.",
       "webm": "Para páginas web."
     },
-    "encoding": "Codificación de vídeo",
+    "encoding": "Códec de video",
     "codecs": {
-      "auto": "Automática",
-      "hevc": "HEVC (H.265)",
+      "auto": "Automático",
+      "hevc": "H.265",
       "h264": "H.264",
       "av1": "AV1"
     },
@@ -148,11 +234,14 @@
     "hardwareHint": "Mucho más rápido. Desactívalo si el resultado no se reproduce bien."
   },
   "submit": {
-    "process": "Procesar",
-    "added": "En la cola",
+    "queue": "Añadir a la cola",
+    "now": "Procesar ahora",
+    "added": "Añadido",
     "failed": "No añadido",
-    "needsVideo": "Abre un vídeo primero",
+    "needsVideo": "Abre un video para poder procesarlo",
     "needsStep": "Añade al menos una mejora",
-    "needsFix": "Activa al menos un ajuste"
+    "needsFix": "Activa al menos un ajuste en cada paso",
+    "needsOn": "Activa al menos un paso",
+    "shortcut": "Ctrl ↵"
   }
 }

@@ -15,6 +15,8 @@ export type Player = {
   toggle: () => void;
   step: (frames: number) => void;
   seek: (progress: number) => void;
+  /** Moves the playhead to a time, in seconds. */
+  seekTo: (seconds: number) => void;
 };
 
 export const PlayerContext = createContext<Player | null>(null);

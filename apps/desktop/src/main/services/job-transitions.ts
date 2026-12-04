@@ -1,4 +1,11 @@
-import { type BackendEvent, type JobErrorCode, type JobState, jobStateSchema } from '@contracts';
+import {
+  type BackendEvent,
+  type JobErrorCode,
+  type JobState,
+  jobStateSchema,
+  type QueueState,
+  type WhenDone,
+} from '@contracts';
 
 type EnginePhase = Extract<BackendEvent, { type: 'engine.progress' }>['phase'];
 export type JobLifecycleEvent = Extract<
@@ -8,6 +15,12 @@ export type JobLifecycleEvent = Extract<
 
 export type JobStoreEvents = {
   onUpdate: (state: JobState) => void;
+  /** The jobs were put in another order; every id, in the new one. */
+  onOrdered: (ids: string[]) => void;
+  /** The queue started, paused or ran out of work. */
+  onQueueState: (state: QueueState) => void;
+  /** The queue ran out of work after doing some: time for what the user asked to happen then. */
+  onDrained: (whenDone: WhenDone) => void;
   onRemoved: (id: string) => void;
   onLog: (id: string, line: string) => void;
   onPipelineStatus: (connected: boolean) => void;
@@ -70,6 +83,8 @@ export function donePatch(event: Extract<BackendEvent, { type: 'job.done' }>): P
       error: null,
       errorCode: null,
       finishedAt,
+      outputPath: event.output?.path ?? null,
+      outputBytes: event.output?.bytes ?? null,
     };
   }
 
@@ -84,4 +99,20 @@ export function donePatch(event: Extract<BackendEvent, { type: 'job.done' }>): P
     errorCode: event.error?.code ?? 'unknown',
     finishedAt,
   };
+}
+
+/** Whether a job is over and done with, as "clear finished" sees it. */
+export function isFinishedJob(status: JobState['status']): boolean {
+  return status === 'completed' || status === 'cancelled';
+}
+
+/** The jobs in the order the ids name them; an id it does not know is skipped, a job it leaves out keeps its place at the end. */
+export function reordered(jobs: ReadonlyMap<string, JobState>, ids: readonly string[]): JobState[] {
+  const named = ids.flatMap((id) => {
+    const job = jobs.get(id);
+    return job === undefined ? [] : [job];
+  });
+  const rest = [...jobs.values()].filter((job) => !ids.includes(job.spec.id));
+
+  return [...named, ...rest];
 }

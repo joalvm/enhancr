@@ -1,5 +1,5 @@
 import type { InterpolateStep, OutputSettings, RestoreStep } from '@contracts';
-import { createI18n, formatFrameRate, type I18nInstance, type Locale } from '@i18n';
+import { createI18n, formatInteger, type I18nInstance, type Locale } from '@i18n';
 import type { SelectOption } from '@ui';
 
 const DEFAULT_I18N = createI18n('en');
@@ -43,7 +43,7 @@ export const BLOCK_SIZE_OPTIONS = options(BLOCK_SIZES, (value) => ({
   label: String(value),
 }));
 
-/** How much smoother motion can get; each choice says what it gives this video. */
+/** How much smoother motion can get; each choice says, in whole frames, what it gives this video. */
 export function smoothnessOptions(
   fps: number | null,
   i18n: I18nInstance = DEFAULT_I18N,
@@ -56,7 +56,7 @@ export function smoothnessOptions(
         ? i18n.t('workspace:interpolate.framesNoFps', { multiplier })
         : i18n.t('workspace:interpolate.framesWithFps', {
             multiplier,
-            rate: formatFrameRate(fps * multiplier, locale),
+            rate: formatInteger(Math.round(fps * multiplier), locale),
           }),
   }));
 }

@@ -16,6 +16,7 @@ import {
   reconnectDelayMs,
   timeoutForCommand,
 } from './pipeline-framing';
+import { PipelineListeners } from './pipeline-listeners';
 
 export type { CallOptions };
 
@@ -26,7 +27,7 @@ type State = 'stopped' | 'connecting' | 'ready';
  * request/response, `on('event')` for what jobs report while they run.
  */
 export class PipelineClient {
-  private readonly listeners: Partial<PipelineEvents>;
+  private readonly listeners: PipelineListeners;
   private readonly pending = new Map<number, PendingCall>();
   private readonly options: SpawnOptions;
   private readonly spawnBackend: SpawnBackend | null;
@@ -42,13 +43,13 @@ export class PipelineClient {
     listeners: Partial<PipelineEvents> = {},
     spawnBackend: SpawnBackend | null = null,
   ) {
-    this.listeners = listeners;
+    this.listeners = new PipelineListeners(listeners);
     this.spawnBackend = spawnBackend;
     this.options = backendSpawnOptions(options);
   }
 
   on<K extends keyof PipelineEvents>(key: K, listener: PipelineEvents[K]): void {
-    this.listeners[key] = listener;
+    this.listeners.add(key, listener);
   }
 
   get connected(): boolean {
@@ -173,7 +174,7 @@ export class PipelineClient {
 
   private onEvent(event: BackendEvent): void {
     if (event.type !== 'ready') {
-      this.listeners.event?.(event);
+      this.listeners.event(event);
 
       return;
     }
@@ -229,7 +230,7 @@ export class PipelineClient {
     this.state = state;
 
     if (wasConnected !== this.connected) {
-      this.listeners.status?.(this.connected);
+      this.listeners.status(this.connected);
     }
   }
 

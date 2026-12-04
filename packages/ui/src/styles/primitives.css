@@ -1,70 +1,89 @@
 /**
  * Layer 1 — Primitives.
- * 12-step neutral, accent and status ramps for light and dark derivations.
+ * Neutral, accent and status ramps for light and dark derivations.
  * Components must never reference these tokens directly; use semantic tokens.
  */
 
 :root {
   /* ---- Neutral ramp: dark (graphite, untinted so the video keeps the color) ---- */
-  --primitive-neutral-dark-1: #0a0b0d;
-  --primitive-neutral-dark-2: #131417;
-  --primitive-neutral-dark-3: #17191c;
-  --primitive-neutral-dark-4: #1e2024;
-  --primitive-neutral-dark-5: #24272c;
-  --primitive-neutral-dark-6: #2b2e34;
-  --primitive-neutral-dark-7: #33373e;
-  --primitive-neutral-dark-8: #63676f;
-  --primitive-neutral-dark-9: #7d828b;
-  --primitive-neutral-dark-10: #8b9099;
-  --primitive-neutral-dark-11: #a8adb6;
-  --primitive-neutral-dark-12: #edeef0;
+  --primitive-neutral-dark-1: #0a0b0d; /* frame */
+  --primitive-neutral-dark-2: #0e0f11; /* backdrop */
+  --primitive-neutral-dark-3: #101114; /* toolbar */
+  --primitive-neutral-dark-4: #131417; /* panel */
+  --primitive-neutral-dark-5: #17191c; /* modal */
+  --primitive-neutral-dark-6: #1a1c20; /* card */
+  --primitive-neutral-dark-7: #1e2024; /* border */
+  --primitive-neutral-dark-8: #22252a; /* field */
+  --primitive-neutral-dark-9: #24272c; /* chip, tile */
+  --primitive-neutral-dark-10: #26292f; /* divider */
+  --primitive-neutral-dark-11: #2b2e34; /* control hover, track */
+  --primitive-neutral-dark-12: #33373e; /* selected */
+  --primitive-neutral-dark-13: #5c6068; /* disabled */
+  --primitive-neutral-dark-14: #63676f; /* control border */
+  --primitive-neutral-dark-15: #7d828b; /* faint */
+  --primitive-neutral-dark-16: #878c95; /* tertiary */
+  --primitive-neutral-dark-17: #a8adb6; /* secondary */
+  --primitive-neutral-dark-18: #edeef0; /* primary */
 
-  /* ---- Neutral ramp: light (crisp cool paper + slate ink) ---- */
+  /* ---- Neutral ramp: light (cool paper + graphite ink) ---- */
   --primitive-neutral-light-1: #ffffff;
-  --primitive-neutral-light-2: #f2f4f7;
-  --primitive-neutral-light-3: #e9ecf1;
-  --primitive-neutral-light-4: #dfe3ea;
-  --primitive-neutral-light-5: #d2d8e2;
-  --primitive-neutral-light-6: #c2c9d6;
-  --primitive-neutral-light-7: #858e9e;
-  --primitive-neutral-light-8: #6a7384;
-  --primitive-neutral-light-9: #586173;
-  --primitive-neutral-light-10: #495264;
-  --primitive-neutral-light-11: #343c4b;
-  --primitive-neutral-light-12: #11151d;
+  --primitive-neutral-light-2: #f4f5f7;
+  --primitive-neutral-light-3: #eef0f3;
+  --primitive-neutral-light-4: #eceef1;
+  --primitive-neutral-light-5: #e9ebee;
+  --primitive-neutral-light-6: #e2e5ea;
+  --primitive-neutral-light-7: #dfe2e7;
+  --primitive-neutral-light-8: #d8dce2;
+  --primitive-neutral-light-9: #cfd4db;
+  --primitive-neutral-light-10: #b9bfc8;
+  --primitive-neutral-light-11: #9aa0a8;
+  --primitive-neutral-light-12: #858e9e;
+  --primitive-neutral-light-13: #6a707a;
+  --primitive-neutral-light-14: #5b616b;
+  --primitive-neutral-light-15: #3d434c;
+  --primitive-neutral-light-16: #15171a;
 
   /* ---- Accent ramp: blue (one accent across the whole app) ---- */
-  --primitive-blue-dark-4: #1d3560;
-  --primitive-blue-dark-5: #224075;
-  --primitive-blue-dark-9: #2b6be6;
-  --primitive-blue-dark-10: #3a79f0;
-  --primitive-blue-dark-11: #6ba3ff;
-  --primitive-blue-dark-12: #9bc0ff;
+  --primitive-blue-dark-9: #2f6feb;
+  --primitive-blue-dark-10: #3d7bf0;
+  --primitive-blue-dark-11: #8db4ff;
+  --primitive-blue-dark-12: #b9d0ff;
+  --primitive-blue-dark-soft: rgba(79, 140, 255, 0.16);
+  --primitive-blue-dark-select: rgba(79, 140, 255, 0.28);
 
-  --primitive-blue-light-3: #e8f0fe;
-  --primitive-blue-light-4: #d6e4fd;
   --primitive-blue-light-9: #1e56cc;
   --primitive-blue-light-10: #1746ab;
   --primitive-blue-light-11: #1648b8;
   --primitive-blue-light-12: #0f3285;
+  --primitive-blue-light-soft: rgba(30, 86, 204, 0.12);
+  --primitive-blue-light-select: rgba(30, 86, 204, 0.22);
 
   /* ---- Status ramps (AA on standard, AAA on high contrast) ---- */
-  --primitive-green-dark-11: #3ecf8e;
+  --primitive-green-dark-11: #3dd68c;
   --primitive-green-dark-12: #72e6b0;
+  --primitive-green-dark-soft: rgba(61, 214, 140, 0.14);
   --primitive-green-light-11: #136f3a;
   --primitive-green-light-12: #0b4f28;
+  --primitive-green-light-soft: rgba(19, 111, 58, 0.12);
 
-  --primitive-amber-dark-11: #e8b23e;
-  --primitive-amber-dark-12: #f7ce6e;
+  --primitive-amber-dark-11: #f2c14e;
+  --primitive-amber-dark-12: #f7d488;
+  --primitive-amber-dark-soft: rgba(242, 193, 78, 0.14);
   --primitive-amber-light-11: #8a5000;
   --primitive-amber-light-12: #613600;
+  --primitive-amber-light-soft: rgba(138, 80, 0, 0.12);
 
-  --primitive-red-dark-11: #f57373;
-  --primitive-red-dark-12: #ff9c9c;
+  --primitive-red-dark-10: #ff6b6b;
+  --primitive-red-dark-11: #ff8a8a;
+  --primitive-red-dark-12: #ffb3b3;
+  --primitive-red-dark-soft: rgba(255, 107, 107, 0.14);
+  --primitive-red-light-10: #c42b2b;
   --primitive-red-light-11: #b91c1c;
   --primitive-red-light-12: #871010;
+  --primitive-red-light-soft: rgba(185, 28, 28, 0.1);
 
   /* ---- Absolute extremes ---- */
   --primitive-black: #000000;
   --primitive-white: #ffffff;
+  --primitive-label-dark: rgba(10, 11, 13, 0.78);
 }

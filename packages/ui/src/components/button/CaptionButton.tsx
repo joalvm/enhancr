@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react';
 import { cn } from '../../lib/cn';
 
 const captionButtonVariants = cva(
-  'flex h-full w-10 shrink-0 items-center justify-center text-muted transition-colors duration-100 hover:bg-surface-hover hover:text-primary',
+  'flex h-full w-11 shrink-0 items-center justify-center text-muted transition-colors duration-100 hover:bg-surface-hover hover:text-primary',
   {
     variants: {
       tone: {

@@ -5,7 +5,13 @@ import { useStore } from 'zustand';
 import { send } from '../bridge/bridge';
 import { TitleBar } from '../chrome/titlebar/TitleBar';
 import { ModelsDialog } from '../features/models';
-import { QueueDock, QueueProgress } from '../features/queue';
+import {
+  BackToEditor,
+  QueueProgress,
+  QueueStrip,
+  QueueView,
+  useQueueOpen,
+} from '../features/queue';
 import { SettingsDialog } from '../features/settings';
 import { SourceFacts, Workspace } from '../features/workspace';
 import { type Overlay, overlayStore, selectOverlay } from '../shell/overlay-store';
@@ -18,10 +24,11 @@ const DIALOGS = { models: ModelsDialog, settings: SettingsDialog } satisfies Rec
   () => ReactNode
 >;
 
-/** The whole interface: one toolbar, one workspace, and at most one dialog over it. */
+/** The whole interface: one toolbar, the editor or the queue, and at most one dialog over it. */
 export function App() {
   const overlay = useStore(overlayStore, selectOverlay);
   const appearance = useStore(settingsStore, selectAppearance);
+  const queueOpen = useQueueOpen();
   const Dialog = overlay === null ? null : DIALOGS[overlay];
 
   const syncWindowAppearance = useCallback((theme: ThemeId) => {
@@ -41,12 +48,17 @@ export function App() {
         {/* Inert while a dialog is up: keyboard and assistive technology stay in the dialog, as the pointer already does. */}
         <div inert={overlay !== null} className="flex h-full min-h-0 flex-col">
           <TitleBar>
-            <SourceFacts />
+            {queueOpen ? <BackToEditor /> : <SourceFacts />}
             <QueueProgress />
           </TitleBar>
-          <Workspace>
-            <QueueDock />
-          </Workspace>
+          {/* The queue takes the editor's place while it is open; the editor keeps its chain in its store. */}
+          {queueOpen ? (
+            <QueueView />
+          ) : (
+            <Workspace>
+              <QueueStrip />
+            </Workspace>
+          )}
         </div>
         {Dialog === null ? null : <Dialog />}
       </div>

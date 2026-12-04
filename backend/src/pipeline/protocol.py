@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TextIO
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from .errors import BackendError
 
 PROTOCOL_VERSION = 1
@@ -69,6 +71,7 @@ class Done:
     job_id: str
     ok: bool
     error: BackendError | None = None
+    output: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -132,6 +135,8 @@ def _event(message: Event) -> dict[str, Any]:
         body: dict[str, Any] = {"type": "job.done", "jobId": message.job_id, "ok": message.ok}
         if message.error is not None:
             body["error"] = message.error.as_json()
+        if message.output is not None and message.output.exists():
+            body["output"] = {"path": str(message.output), "bytes": message.output.stat().st_size}
         return body
     return {"type": "engine.progress", "buildId": message.build_id, "phase": message.phase}
 
