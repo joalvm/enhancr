@@ -49,6 +49,10 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   intento interrumpido («28 % · 10,2 fps» y su tiempo restante) hasta que el intento nuevo informa
   su primer fotograma: `pump()` vuelve a poner el trabajo en `running` sin reiniciar `progress`,
   `fps`, `etaSeconds` ni `currentFrame`. Visto al revisar la fase 1 con la app abierta.
+- Interpolar ×2 un video 4K con los 4 flujos por defecto ya no agota la memoria en la RTX 3060 Ti
+  de 8 GB (2026-12-04): termina en unos 4 minutos a 0,5 fps. El fallo se reprodujo con 16 flujos,
+  el máximo de Ajustes, y ahí VSPipe muere con `cudaMallocHost … failed: out of memory`. Sin
+  revisar: por qué el caso por defecto va tan lento.
 
 ## Librerías antes que código
 
@@ -104,7 +108,7 @@ contains apps/desktop/src/main/services/jobs.ts "!this.pipeline.connected"
 matches apps/desktop/tests/unit-node/services /announce: false/
 ```
 
-### [ ] Fase 2: la memoria de GPU agotada tiene nombre
+### [x] Fase 2: la memoria de GPU agotada tiene nombre
 
 **Objetivo.** Un trabajo que muere porque la GPU se quedó sin memoria falla con el código
 `gpu-memory`, y la cola lo explica en palabras que dicen qué probar.

@@ -7,6 +7,7 @@
   "engine-failed": "Could not optimize the AI model for this graphics card.",
   "cancelled": "The job was cancelled.",
   "pipeline-failed": "Processing stopped before the video finished.",
+  "gpu-memory": "The graphics card ran out of memory on this video. Try a lower output resolution or another model.",
   "internal": "An unexpected error happened in the processing backend.",
   "disconnected": "The processing backend stopped unexpectedly.",
   "timeout": "The processing backend took too long to respond.",
