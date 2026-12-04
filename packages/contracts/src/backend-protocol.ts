@@ -25,6 +25,8 @@ export const backendErrorCodeSchema = z.enum([
   'cancelled',
   /** VSPipe or ffmpeg failed, or the render is incomplete. */
   'pipeline-failed',
+  /** The graphics card ran out of memory while inferring — VSPipe said so in its log. */
+  'gpu-memory',
   'internal',
 ]);
 export type BackendErrorCode = z.infer<typeof backendErrorCodeSchema>;

@@ -43,6 +43,30 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   contraste y densidad compacta: van en otro plan.
 - Cambiar `@fontsource-variable/inter` de rango a versión exacta.
 
+## Deudas
+
+- Al reabrir con un trabajo a medias, la tira de la cola muestra unos diez segundos el avance del
+  intento interrumpido («28 % · 10,2 fps» y su tiempo restante) hasta que el intento nuevo informa
+  su primer fotograma: `pump()` vuelve a poner el trabajo en `running` sin reiniciar `progress`,
+  `fps`, `etaSeconds` ni `currentFrame`. Visto al revisar la fase 1 con la app abierta.
+- Interpolar ×2 un video 4K con los 4 flujos por defecto ya no agota la memoria en la RTX 3060 Ti
+  de 8 GB (2026-12-04): termina en unos 4 minutos a 0,5 fps. El fallo se reprodujo con 16 flujos,
+  el máximo de Ajustes, y ahí VSPipe muere con `cudaMallocHost … failed: out of memory`. Sin
+  revisar: por qué el caso por defecto va tan lento.
+- En el pie del inspector, a 1280 px de ancho, el tamaño estimado («≈ 2,5 MB») se dibuja encima
+  de «Formato y códec ›». Visto al revisar la fase 3 con la app abierta.
+- Ampliar un 4K acaba en `unavailable` («no encoder on this machine can write 7680×4320», lo mismo
+  con 15360×8640), después de 3–4 minutos preparando motores: `execute.py` prepara los motores
+  antes y el codificador se elige dentro de `render_stream`. Sin revisar: la misma sonda de
+  `encoders.works` pasada a mano con el ffmpeg del runtime pasa en menos de 1 s. Visto al revisar la
+  fase 4.
+- Ampliar ×2 un video 720p con 16 flujos y sin bloques no se agota: avanza a 0,3 fps, y por bloques
+  va a 5,1 fps. Sin revisar: por qué sin bloques cae tan lento en vez de fallar.
+- Con JetBrains Mono empaquetada, en densidad compacta a 1280 px los datos de la tarjeta «Entrada»
+  parten en dos líneas a partir de 21 caracteres («720p · 24 fps · 9,2 MB»): la línea tiene 142 px
+  y la fuente pide 145 (Cascadia Mono, 142). Visto al revisar la fase 5; la revisión de pantallas
+  en compacta va en otro plan.
+
 ## Librerías antes que código
 
 | Pieza                         | Candidata                                   | Decisión  | Motivo                                                                                                                                         |
@@ -67,7 +91,7 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
 
 ## Fases
 
-### [ ] Fase 1: la cola retoma al reabrir la app
+### [x] Fase 1: la cola retoma al reabrir la app
 
 **Objetivo.** Cerrar la app con trabajos en espera y reabrirla los procesa en cuanto el backend
 anuncia el protocolo, sin marcar ninguno como fallido.
@@ -97,7 +121,7 @@ contains apps/desktop/src/main/services/jobs.ts "!this.pipeline.connected"
 matches apps/desktop/tests/unit-node/services /announce: false/
 ```
 
-### [ ] Fase 2: la memoria de GPU agotada tiene nombre
+### [x] Fase 2: la memoria de GPU agotada tiene nombre
 
 **Objetivo.** Un trabajo que muere porque la GPU se quedó sin memoria falla con el código
 `gpu-memory`, y la cola lo explica en palabras que dicen qué probar.
@@ -138,7 +162,7 @@ tested backend/src/pipeline/jobs/memory_watch.py
 matches backend/tests /GPU_MEMORY/
 ```
 
-### [ ] Fase 3: la vista previa dice por qué falló
+### [x] Fase 3: la vista previa dice por qué falló
 
 **Objetivo.** Una vista previa fallida muestra el motivo en la tira del visor con el mismo texto
 que la cola, no solo «La vista previa falló».
@@ -201,6 +225,13 @@ tocar interpolación ni restauración: no trocean.
 4K, pulsar «Reintentar por bloques»; el trabajo vuelve a la cola y el log del backend muestra el
 tamaño de bloque.
 
+**Sin cerrar (2026-12-04).** El botón está y se ve bien en todos los temas, densidades e inglés; al
+pulsarlo el trabajo vuelve a la cola con `tiling: true` y termina por bloques (720p ×2 a 16 flujos:
+56 s a 5,1 fps; sin bloques iba a 0,3 fps). Faltan dos cosas del cierre: forzar el fallo con una
+ampliación ×4 de un 4K no llega a la GPU en este equipo (el estado fallido se forzó sembrando el
+trabajo en la cola), y el registro del trabajo no dice el tamaño de bloque porque ningún módulo del
+backend lo escribe.
+
 ```check
 contains packages/contracts/src/ipc.ts "tiled"
 contains apps/desktop/src/main/services/job-transitions.ts "tiling: true"
@@ -208,7 +239,7 @@ contains packages/i18n/src/lang/es/queue.json "retryTiled"
 contains apps/desktop/src/renderer/features/queue/detail/QueueDetailError.tsx "gpu-memory"
 ```
 
-### [ ] Fase 5: JetBrains Mono empaquetada para las cifras
+### [x] Fase 5: JetBrains Mono empaquetada para las cifras
 
 **Objetivo.** Tiempos, fps, tamaños y contadores se ven en JetBrains Mono en cualquier equipo,
 como en los boards.
@@ -230,6 +261,11 @@ que no sea cifra.
 
 **Cierre.** `pnpm verify` en verde (`knip` no debe marcar la dependencia). Con `pnpm dev`: en
 DevTools, la fuente calculada de la velocidad en la cola es «JetBrains Mono Variable».
+
+**De la revisión (2026-12-04).** La tabla de arriba decía «sin CSP nueva» y no fue así: el build
+incrusta como `data:` la variante cirílica extendida (2 KB, por debajo del umbral de Vite) y la CSP
+la rechazaba en la app compilada. `font-src 'self' data:` en `index.html` lo arregla; las cifras
+las pinta la variante latina, que va en un archivo del build.
 
 ```check
 contains apps/desktop/package.json "@fontsource-variable/jetbrains-mono"

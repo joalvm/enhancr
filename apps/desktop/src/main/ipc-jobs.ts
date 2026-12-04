@@ -27,7 +27,7 @@ export async function runJobCommand(command: IpcCommand, deps: IpcDeps): Promise
       deps.jobs.remove(command.id);
       return null;
     case 'jobs:retry':
-      return retryJob(command.id, deps);
+      return retryJob(command.id, command.tiled, deps);
     case 'jobs:reveal':
       return revealJob(command.id, deps);
     case 'jobs:open':
@@ -64,8 +64,8 @@ export function runQueueCommand(command: IpcCommand, deps: IpcDeps): unknown {
   }
 }
 
-function retryJob(id: string, deps: IpcDeps): unknown {
-  const state = deps.jobs.retry(id);
+function retryJob(id: string, tiled: boolean, deps: IpcDeps): unknown {
+  const state = deps.jobs.retry(id, tiled);
 
   if (state === undefined) {
     throw new Error('Only a failed or cancelled job can be retried');

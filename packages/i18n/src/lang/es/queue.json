@@ -89,6 +89,8 @@
   "log": "Ver registro del proceso",
   "logEmpty": "Todavía no hay mensajes",
   "more": "Más acciones",
+  "retryTiled": "Reintentar por bloques",
+  "retryTiledHint": "Más lento, usa menos memoria de vídeo.",
   "action": {
     "pause": "Pausar",
     "resume": "Reanudar",

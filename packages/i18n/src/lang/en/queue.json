@@ -89,6 +89,8 @@
   "log": "Show process log",
   "logEmpty": "No messages yet",
   "more": "More actions",
+  "retryTiled": "Retry in tiles",
+  "retryTiledHint": "Slower; uses less video memory.",
   "action": {
     "pause": "Pause",
     "resume": "Resume",

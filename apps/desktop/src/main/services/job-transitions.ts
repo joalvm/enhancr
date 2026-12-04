@@ -1,6 +1,7 @@
 import {
   type BackendEvent,
   type JobErrorCode,
+  type JobSpec,
   type JobState,
   jobStateSchema,
   type QueueState,
@@ -44,6 +45,35 @@ export function cancelledPatch(): Partial<JobState> {
 
 export function failedPatch(error: string, errorCode: JobErrorCode = 'unknown'): Partial<JobState> {
   return { status: 'failed', stage: null, error, errorCode, finishedAt: Date.now() };
+}
+
+const BACK_IN_LINE: Partial<JobState> = {
+  status: 'queued',
+  stage: null,
+  progress: 0,
+  fps: null,
+  etaSeconds: null,
+  currentFrame: null,
+  totalFrames: null,
+  error: null,
+  errorCode: null,
+  startedAt: null,
+  finishedAt: null,
+  outputPath: null,
+  outputBytes: null,
+};
+
+/** What a retry asks for: the job back in line, and with `tiled` every upscale in tiles. */
+export function retryPatch(spec: JobSpec, tiled: boolean): Partial<JobState> {
+  return { ...BACK_IN_LINE, spec: tiled ? tiledSpec(spec) : spec };
+}
+
+/** The same recipe with every upscale in tiles: what fits a card that ran out of memory. */
+function tiledSpec(spec: JobSpec): JobSpec {
+  return {
+    ...spec,
+    steps: spec.steps.map((step) => (step.kind === 'upscale' ? { ...step, tiling: true } : step)),
+  };
 }
 
 /** Validates and applies a partial patch onto an existing JobState, or returns null if invalid. */

@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import type { InterpolateStep, UpscaleStep } from '@contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createJobsHarness,
@@ -163,6 +164,93 @@ describe('JobStore lifecycle', () => {
 
     expect(statusHistory(h, id)).toEqual(['queued', 'running', 'failed', 'queued', 'running']);
     expect(h.store.get(id)).toMatchObject({ error: null, progress: 0 });
+  });
+
+  it('retries with every upscale in tiles when asked to', async () => {
+    h = await createJobsHarness();
+    const smooth: InterpolateStep = {
+      id: '10000000-0000-4000-8000-000000000001',
+      kind: 'interpolate',
+      model: 'r',
+      multiplier: 2,
+      sceneDetection: false,
+      sceneThreshold: 0.18,
+      numStreams: 4,
+    };
+    const enlarge: UpscaleStep = {
+      id: '20000000-0000-4000-8000-000000000001',
+      kind: 'upscale',
+      model: 'm',
+      tiling: false,
+      numStreams: 4,
+    };
+    const alreadyTiled: UpscaleStep = {
+      ...enlarge,
+      id: '30000000-0000-4000-8000-000000000001',
+      tiling: true,
+    };
+    const spec = { ...jobSpecOf('first', 1), steps: [smooth, enlarge, alreadyTiled] };
+    h.store.create(spec, true);
+    h.backends[0]?.reply({
+      id: h.backends[0]?.requests[0]?.id ?? 0,
+      ok: false,
+      error: { code: 'gpu-memory', message: 'the GPU ran out of memory' },
+    });
+    await flush();
+
+    h.store.retry(spec.id, true);
+    await flush();
+
+    expect(h.backends[0]?.requests[1]?.cmd).toBe('job.run');
+    expect(h.backends[0]?.requests[1]?.payload.spec).toMatchObject({
+      id: spec.id,
+      steps: [smooth, { ...enlarge, tiling: true }, alreadyTiled],
+    });
+    expect(h.store.get(spec.id)).toMatchObject({ status: 'running', errorCode: null });
+  });
+
+  it('retries with the same recipe when nothing else is asked', async () => {
+    h = await createJobsHarness();
+    const spec = jobSpecOf('first', 1);
+    h.store.create(spec, true);
+    h.backends[0]?.reply({
+      id: h.backends[0]?.requests[0]?.id ?? 0,
+      ok: false,
+      error: { code: 'gpu-memory', message: 'the GPU ran out of memory' },
+    });
+    await flush();
+
+    h.store.retry(spec.id);
+    await flush();
+
+    expect(h.backends[0]?.requests[1]?.payload.spec).toMatchObject({
+      steps: [{ kind: 'upscale', tiling: false }],
+    });
+  });
+
+  it('keeps a retried job waiting while the queue is paused, and runs it on resuming', async () => {
+    h = await createJobsHarness();
+    const id = jobSpecOf('first', 1).id;
+    h.store.create(jobSpecOf('first', 1), true);
+    h.backends[0]?.reply({
+      id: h.backends[0]?.requests[0]?.id ?? 0,
+      ok: false,
+      error: { code: 'gpu-memory', message: 'the GPU ran out of memory' },
+    });
+    await flush();
+    h.store.setPaused(true);
+
+    h.store.retry(id, true);
+    await flush();
+
+    expect(h.backends[0]?.commands()).toEqual(['job.run']);
+    expect(h.store.get(id)).toMatchObject({ status: 'queued', errorCode: null });
+    expect(h.store.state().mode).toBe('paused');
+
+    h.store.setPaused(false);
+    await flush();
+
+    expect(h.backends[0]?.commands()).toEqual(['job.run', 'job.run']);
   });
 
   it('acknowledges an accepted job without ending it', async () => {

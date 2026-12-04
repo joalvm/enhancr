@@ -17,5 +17,10 @@
       "@/*": ["src/renderer/*"]
     }
   },
-  "include": ["src/renderer/**/*", "src/preload/index.d.ts", "tests/unit-node/renderer/**/*"]
+  "include": [
+    "src/renderer/**/*",
+    "src/preload/index.d.ts",
+    "tests/unit-node/renderer/**/*",
+    "tests/unit-dom/**/*"
+  ]
 }

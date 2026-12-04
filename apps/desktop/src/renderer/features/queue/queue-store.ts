@@ -115,7 +115,7 @@ function actionsFor(set: Set, get: Get, dependencies: Dependencies): QueueAction
     setWhenDone: (whenDone) => ask({ type: 'queue:setWhenDone', whenDone }),
     clearFinished: () => ask({ type: 'jobs:clearFinished' }),
     cancel: (id) => ask({ type: 'jobs:cancel', id }),
-    retry: (id) => ask({ type: 'jobs:retry', id }),
+    retry: (id, tiled = false) => ask({ type: 'jobs:retry', id, tiled }),
     dismiss: (id) => ask({ type: 'jobs:remove', id }),
     reveal: (id) => ask({ type: 'jobs:reveal', id }),
     play: (id) => ask({ type: 'jobs:open', id }),

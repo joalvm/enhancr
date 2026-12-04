@@ -7,6 +7,7 @@
   "engine-failed": "No se pudo optimizar el modelo de IA para esta tarjeta gráfica.",
   "cancelled": "El trabajo se canceló.",
   "pipeline-failed": "El proceso se detuvo antes de terminar el video.",
+  "gpu-memory": "La tarjeta gráfica se quedó sin memoria con este video. Prueba una resolución de salida menor u otro modelo.",
   "internal": "Ocurrió un error inesperado en el motor de proceso.",
   "disconnected": "El motor de proceso se detuvo inesperadamente.",
   "timeout": "El motor de proceso tardó demasiado en responder.",

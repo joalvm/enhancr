@@ -32,7 +32,7 @@ Utility (bg-canvas, bg-surface, bg-surface-raised, text-secondary, border-hairli
 | Superficie | escenario `#000` (solo con vídeo), lienzo, panel, diálogo — escalón visible en todos los temas; oscuro en grafito neutro (`#0A0B0D` → `#EDEEF0`) |
 | Acento     | azul único reservado para acciones primarias y estado activo                        |
 | Estado     | verde (éxito), ámbar (aviso), rojo (error) — solo en contexto                       |
-| Tipografía | Inter Variable; pesos 400 cuerpo, 500 énfasis, 600 títulos; mono (Cascadia) para cifras |
+| Tipografía | Inter Variable; pesos 400 cuerpo, 500 énfasis, 600 títulos; mono (JetBrains Mono empaquetada; Cascadia de respaldo) para cifras |
 | Escala     | 11 / 12 / 13 / 14 / 16 / 22 px — densidad de herramienta; 22 solo para títulos de estado vacío |
 | Números    | `font-mono` + `tabular-nums` en todo readout (fps, ETA, %, fotogramas, timecode)     |
 | Radios     | 6 px controles, 10 px tarjetas y listas, 14 px diálogos; píldoras de estado redondas |

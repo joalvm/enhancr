@@ -225,5 +225,7 @@ export const previewStateSchema = z.object({
   /** The rendered stretch, once it is ready. */
   file: z.string().nullable(),
   error: z.string().nullable(),
+  /** Why it failed, the way a job names it; null until it does. */
+  errorCode: jobErrorCodeSchema.nullable(),
 });
 export type PreviewState = z.infer<typeof previewStateSchema>;

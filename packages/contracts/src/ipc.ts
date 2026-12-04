@@ -41,7 +41,8 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('jobs:cancel'), id: z.string() }),
   z.object({ type: z.literal('jobs:remove'), id: z.string() }),
-  z.object({ type: z.literal('jobs:retry'), id: z.string() }),
+  /** `tiled` retries with every upscale in tiles — the way out of a card that ran out of memory. */
+  z.object({ type: z.literal('jobs:retry'), id: z.string(), tiled: z.boolean().default(false) }),
   /** Opens the folder a finished job wrote its video to — never an arbitrary path from the renderer. */
   z.object({ type: z.literal('jobs:reveal'), id: z.string() }),
   /** Opens a finished job's video in the app the system plays it with. */

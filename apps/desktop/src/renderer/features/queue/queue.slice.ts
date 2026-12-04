@@ -48,7 +48,8 @@ export type QueueActions = {
   setWhenDone: (whenDone: WhenDone) => void;
   clearFinished: () => void;
   cancel: (id: string) => void;
-  retry: (id: string) => void;
+  /** Asks for the job to go again; `tiled` asks for every upscale in tiles. */
+  retry: (id: string, tiled?: boolean) => void;
   /** Asks the main process to take the job out of the queue. */
   dismiss: (id: string) => void;
   /** Opens the folder the finished video was written to. */

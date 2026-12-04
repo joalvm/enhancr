@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { JobSpec, JobState } from '@contracts';
+import type { BackendRequest, JobSpec, JobState } from '@contracts';
 import { JobStore } from '../../../src/main/services/jobs';
 import { PipelineClient } from '../../../src/main/services/pipeline';
 import { ScriptedBackend } from './scripted-backend';
@@ -45,7 +45,17 @@ export type JobsHarness = {
   activity: boolean[];
 };
 
-export async function createJobsHarness(saved?: string): Promise<JobsHarness> {
+export type JobsHarnessOptions = {
+  /** Each backend announces the protocol as soon as it exists; off, the test calls `announce()`. */
+  announce: boolean;
+  /** Sees every request the way the backend would, and may answer it in place of the backend. */
+  onRequest?: (request: BackendRequest, backend: ScriptedBackend) => void;
+};
+
+export async function createJobsHarness(
+  saved?: string,
+  options: JobsHarnessOptions = { announce: true },
+): Promise<JobsHarness> {
   const dir = await fs.mkdtemp(path.join(tmpdir(), 'enhancr-queue-'));
 
   if (saved !== undefined) {
@@ -61,7 +71,10 @@ export async function createJobsHarness(saved?: string): Promise<JobsHarness> {
     { pythonEnv: null, backendModule: 'pipeline', home: null },
     {},
     () => {
-      const backend = new ScriptedBackend({ announce: true });
+      const backend = new ScriptedBackend({
+        announce: options.announce,
+        onRequest: (request, scripted) => options.onRequest?.(request, scripted),
+      });
       backends.push(backend);
 
       return backend;

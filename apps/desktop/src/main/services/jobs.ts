@@ -13,6 +13,7 @@ import {
   type JobLifecycleEvent,
   type JobStoreEvents,
   progressPatch,
+  retryPatch,
 } from './job-transitions';
 import type { PipelineClient } from './pipeline';
 import { PipelineError } from './pipeline-error';
@@ -107,21 +108,16 @@ export class JobStore {
     this.jobs.order(ids);
   }
 
-  retry(id: string): JobState | undefined {
+  retry(id: string, tiled: boolean = false): JobState | undefined {
     const job = this.jobs.get(id);
 
     if (job === undefined || !isRetryableJob(job.status)) {
       return undefined;
     }
 
-    this.jobs.patch(id, queueDisk.RETRY_JOB_PATCH);
+    this.jobs.patch(id, retryPatch(job.spec, tiled));
 
-    // Trying again is asking for it to run: an idle queue starts, a paused one stays paused.
-    if (this.control.current === 'idle') {
-      this.control.set('running');
-    } else {
-      this.pump();
-    }
+    this.control.wake();
 
     return this.jobs.get(id);
   }
@@ -155,8 +151,13 @@ export class JobStore {
     this.jobs.close();
   }
 
+  /** Starts the next waiting job; with the backend down or not yet announced, waiting work stays queued until `onStatus(true)`. */
   private pump(): void {
     if (this.disposed || this.activeId !== null || !this.control.mayStart()) {
+      return;
+    }
+
+    if (!this.pipeline.connected) {
       return;
     }
 

@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from .. import runtime
 from ..encode.plan import color_args, encode_args
-from ..errors import INTERNAL, PIPELINE_FAILED, BackendError
+from ..errors import INTERNAL, BackendError
 from ..protocol import Channel, Log, Progress
 from .control import held_tree
 from .encoder_select import codec_family, pick_encoder
+from .memory_watch import MemoryWatch
 from .prepare import raise_if_cancelled
 from .progress import Finished, Info, Line, Measured, ProgressTracker
-from .render_check import check_render
+from .render_check import check_render, vspipe_failure
 
 if TYPE_CHECKING:
     from ..processes.tree import ProcessTree
@@ -41,6 +42,7 @@ class _PumpArgs:
     ffmpeg: subprocess.Popen[str]
     tree: ProcessTree
     tracker: ProgressTracker
+    watch: MemoryWatch
     channel: Channel
     job_id: str
     cancel: threading.Event
@@ -72,7 +74,8 @@ def _render(ctx: RenderContext, tree: ProcessTree, job_id: str, ffmpeg: Path) ->
     )
 
     tracker = ProgressTracker()
-    info = _await_clip(vspipe, tracker, ctx.channel, job_id)
+    watch = MemoryWatch()
+    info = _await_clip(vspipe, tracker, watch, (ctx.channel, job_id))
     output = ctx.plan["output"]
     encoder, pixel_format = pick_encoder(ffmpeg, output, info, (ctx.channel, job_id))
     encoder_process = _start(
@@ -96,10 +99,19 @@ def _render(ctx: RenderContext, tree: ProcessTree, job_id: str, ffmpeg: Path) ->
     if vspipe.stdout is not None:
         vspipe.stdout.close()
 
-    pump_args = _PumpArgs(vspipe, encoder_process, tree, tracker, ctx.channel, job_id, ctx.cancel)
+    pump_args = _PumpArgs(
+        vspipe, encoder_process, tree, tracker, watch, ctx.channel, job_id, ctx.cancel
+    )
     written = _pump(pump_args)
     raise_if_cancelled(ctx.cancel.is_set)
-    check_render(vspipe.wait(), encoder_process.wait(), written, info.frames, ctx.part)
+    check_render(
+        vspipe.wait(),
+        encoder_process.wait(),
+        written,
+        info.frames,
+        ctx.part,
+        out_of_memory=watch.exhausted,
+    )
     return codec_family(encoder)
 
 
@@ -125,10 +137,16 @@ def _start(tree: ProcessTree, command: list[str], **pipes: Any) -> subprocess.Po
 
 
 def _await_clip(
-    vspipe: subprocess.Popen[str], tracker: ProgressTracker, channel: Channel, job_id: str
+    vspipe: subprocess.Popen[str],
+    tracker: ProgressTracker,
+    watch: MemoryWatch,
+    sink: tuple[Channel, str],
 ) -> Info:
     """Waits for the script's announcement — the facts ffmpeg is configured with."""
+    channel, job_id = sink
+
     for line in _pipe(vspipe, "stderr"):
+        watch.feed(line)
         for outcome in tracker.feed(line, time.monotonic()):
             if isinstance(outcome, Info):
                 return outcome
@@ -136,10 +154,8 @@ def _await_clip(
             _forward(outcome, channel, job_id)
 
     code = vspipe.wait()
-    raise BackendError(
-        PIPELINE_FAILED,
-        f"the render could not start (VSPipe exited with code {code}) — the cause is in the log",
-    )
+    failure = vspipe_failure(code, watch.exhausted)
+    raise BackendError(failure.code, f"the render could not start ({failure.message})")
 
 
 def _pump(args: _PumpArgs) -> int | None:
@@ -151,7 +167,7 @@ def _pump(args: _PumpArgs) -> int | None:
     readers = [
         threading.Thread(
             target=_read_vspipe,
-            args=(vspipe_errors, args.tracker, (args.channel, args.job_id), written),
+            args=(vspipe_errors, args, written),
             daemon=True,
         ),
         threading.Thread(
@@ -175,17 +191,13 @@ def _pump(args: _PumpArgs) -> int | None:
     return written[-1] if written else None
 
 
-def _read_vspipe(
-    stream: TextIO,
-    tracker: ProgressTracker,
-    sink: tuple[Channel, str],
-    written: list[int],
-) -> None:
-    channel, job_id = sink
+def _read_vspipe(stream: TextIO, args: _PumpArgs, written: list[int]) -> None:
+    channel, job_id = args.channel, args.job_id
     last_fps: float | None = None
 
     for line in stream:
-        for outcome in tracker.feed(line, time.monotonic()):
+        args.watch.feed(line)
+        for outcome in args.tracker.feed(line, time.monotonic()):
             if isinstance(outcome, Measured) and outcome.fps:
                 last_fps = outcome.fps
 
