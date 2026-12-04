@@ -74,6 +74,21 @@ describe('JobStore persistence and recovery', () => {
     expect(statusHistory(h, running.spec.id)).toEqual(['running']);
   });
 
+  it('waits for the backend to announce itself before resuming a saved queue', async () => {
+    const waiting = createQueuedJobState(jobSpecOf('waiting', 1));
+    h = await createJobsHarness(JSON.stringify([waiting]), { announce: false });
+
+    expect(h.store.get(waiting.spec.id)).toMatchObject({ status: 'queued', error: null });
+    expect(h.store.state().mode).toBe('running');
+    expect(h.backends[0]?.commands()).toEqual([]);
+
+    h.backends[0]?.announce();
+    await flush();
+
+    expect(h.backends[0]?.commands()).toEqual(['job.run']);
+    expect(h.store.get(waiting.spec.id)?.status).toBe('running');
+  });
+
   it('lets one unreadable entry go without taking the queue down', async () => {
     const good = {
       ...createQueuedJobState(jobSpecOf('good', 1)),

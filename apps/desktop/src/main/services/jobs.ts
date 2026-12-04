@@ -155,8 +155,13 @@ export class JobStore {
     this.jobs.close();
   }
 
+  /** Starts the next waiting job; with the backend down or not yet announced, waiting work stays queued until `onStatus(true)`. */
   private pump(): void {
     if (this.disposed || this.activeId !== null || !this.control.mayStart()) {
+      return;
+    }
+
+    if (!this.pipeline.connected) {
       return;
     }
 

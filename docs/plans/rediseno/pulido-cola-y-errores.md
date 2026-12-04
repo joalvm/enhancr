@@ -43,6 +43,13 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   contraste y densidad compacta: van en otro plan.
 - Cambiar `@fontsource-variable/inter` de rango a versión exacta.
 
+## Deudas
+
+- Al reabrir con un trabajo a medias, la tira de la cola muestra unos diez segundos el avance del
+  intento interrumpido («28 % · 10,2 fps» y su tiempo restante) hasta que el intento nuevo informa
+  su primer fotograma: `pump()` vuelve a poner el trabajo en `running` sin reiniciar `progress`,
+  `fps`, `etaSeconds` ni `currentFrame`. Visto al revisar la fase 1 con la app abierta.
+
 ## Librerías antes que código
 
 | Pieza                         | Candidata                                   | Decisión  | Motivo                                                                                                                                         |
@@ -67,7 +74,7 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
 
 ## Fases
 
-### [ ] Fase 1: la cola retoma al reabrir la app
+### [x] Fase 1: la cola retoma al reabrir la app
 
 **Objetivo.** Cerrar la app con trabajos en espera y reabrirla los procesa en cuanto el backend
 anuncia el protocolo, sin marcar ninguno como fallido.

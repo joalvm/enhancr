@@ -45,7 +45,15 @@ export type JobsHarness = {
   activity: boolean[];
 };
 
-export async function createJobsHarness(saved?: string): Promise<JobsHarness> {
+export type JobsHarnessOptions = {
+  /** Each backend announces the protocol as soon as it exists; off, the test calls `announce()`. */
+  announce: boolean;
+};
+
+export async function createJobsHarness(
+  saved?: string,
+  options: JobsHarnessOptions = { announce: true },
+): Promise<JobsHarness> {
   const dir = await fs.mkdtemp(path.join(tmpdir(), 'enhancr-queue-'));
 
   if (saved !== undefined) {
@@ -61,7 +69,7 @@ export async function createJobsHarness(saved?: string): Promise<JobsHarness> {
     { pythonEnv: null, backendModule: 'pipeline', home: null },
     {},
     () => {
-      const backend = new ScriptedBackend({ announce: true });
+      const backend = new ScriptedBackend({ announce: options.announce });
       backends.push(backend);
 
       return backend;
