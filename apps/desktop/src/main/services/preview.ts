@@ -1,8 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { BackendEvent, FrameRange, JobSpec, PreviewState } from '@contracts';
+import type { BackendEvent, FrameRange, JobErrorCode, JobSpec, PreviewState } from '@contracts';
 import type { JobStore } from './jobs';
 import type { PipelineClient } from './pipeline';
+import { PipelineError } from './pipeline-error';
 
 type PreviewOptions = {
   pipeline: PipelineClient;
@@ -13,6 +14,9 @@ type PreviewOptions = {
 };
 
 type Request = { spec: Omit<JobSpec, 'preview'>; range: FrameRange };
+
+/** How a preview's attempt on the GPU ended. */
+type Outcome = { ok: true } | { ok: false; error: string | null; errorCode: JobErrorCode };
 
 /**
  * One preview at a time: a short stretch of the video through the chain,
@@ -46,6 +50,7 @@ export class PreviewService {
       progress: 0,
       file: null,
       error: null,
+      errorCode: null,
     };
 
     this.request = { spec, range };
@@ -97,9 +102,13 @@ export class PreviewService {
     };
 
     this.set({ ...current, status: 'running' });
-    void this.options.pipeline
-      .call('job.run', { spec })
-      .catch((error: unknown) => this.finish(current.id, false, String(error)));
+    void this.options.pipeline.call('job.run', { spec }).catch((error: unknown) =>
+      this.finish(current.id, {
+        ok: false,
+        error: String(error),
+        errorCode: error instanceof PipelineError ? error.code : 'unknown',
+      }),
+    );
   }
 
   private onEvent(event: BackendEvent): void {
@@ -115,11 +124,11 @@ export class PreviewService {
       const progress = event.totalFrames > 0 ? Math.min(1, event.frame / event.totalFrames) : 0;
       this.set({ ...this.current, progress });
     } else if (event.type === 'job.done' && event.jobId === id) {
-      this.finish(id, event.ok, event.error?.message ?? null);
+      this.finish(id, outcomeOf(event));
     }
   }
 
-  private finish(id: string, ok: boolean, error: string | null): void {
+  private finish(id: string, outcome: Outcome): void {
     const current = this.current;
 
     if (current?.id !== id) {
@@ -128,14 +137,19 @@ export class PreviewService {
 
     this.free();
     this.set(
-      ok
+      outcome.ok
         ? {
             ...current,
             status: 'ready',
             progress: 1,
             file: path.join(this.options.dir, `${id}.mp4`),
           }
-        : { ...current, status: 'failed', error: error ?? 'The preview failed' },
+        : {
+            ...current,
+            status: 'failed',
+            error: outcome.error ?? 'The preview failed',
+            errorCode: outcome.errorCode,
+          },
     );
   }
 
@@ -148,4 +162,17 @@ export class PreviewService {
     this.current = state;
     this.options.onState(state);
   }
+}
+
+/** What the backend's word on the attempt means for the preview; a failure keeps its code. */
+function outcomeOf(event: Extract<BackendEvent, { type: 'job.done' }>): Outcome {
+  if (event.ok) {
+    return { ok: true };
+  }
+
+  return {
+    ok: false,
+    error: event.error?.message ?? null,
+    errorCode: event.error?.code ?? 'unknown',
+  };
 }

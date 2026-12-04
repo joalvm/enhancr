@@ -16,5 +16,5 @@
     "electron.vite.config.ts",
     "tests/unit-node/**/*"
   ],
-  "exclude": ["tests/unit-node/renderer/**/*"]
+  "exclude": ["tests/unit-node/renderer/**/*", "tests/unit-dom/**/*"]
 }

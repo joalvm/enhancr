@@ -53,6 +53,8 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   de 8 GB (2026-12-04): termina en unos 4 minutos a 0,5 fps. El fallo se reprodujo con 16 flujos,
   el máximo de Ajustes, y ahí VSPipe muere con `cudaMallocHost … failed: out of memory`. Sin
   revisar: por qué el caso por defecto va tan lento.
+- En el pie del inspector, a 1280 px de ancho, el tamaño estimado («≈ 2,5 MB») se dibuja encima
+  de «Formato y códec ›». Visto al revisar la fase 3 con la app abierta.
 
 ## Librerías antes que código
 
@@ -149,7 +151,7 @@ tested backend/src/pipeline/jobs/memory_watch.py
 matches backend/tests /GPU_MEMORY/
 ```
 
-### [ ] Fase 3: la vista previa dice por qué falló
+### [x] Fase 3: la vista previa dice por qué falló
 
 **Objetivo.** Una vista previa fallida muestra el motivo en la tira del visor con el mismo texto
 que la cola, no solo «La vista previa falló».
