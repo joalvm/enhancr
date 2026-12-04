@@ -25,7 +25,7 @@ export function TimeCell({ id }: CellProps) {
 
   return (
     <span
-      className={cn(CELL_TIME, 'truncate text-xs text-muted tabular-nums')}
+      className={cn(CELL_TIME, 'truncate font-mono text-xs text-muted tabular-nums')}
       title={fullTimestamp}
     >
       {formatTimestamp(created)}

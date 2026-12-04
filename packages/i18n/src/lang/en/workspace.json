@@ -33,7 +33,8 @@
     "empty": "Nothing is done to the video yet.",
     "moveUp": "Move earlier",
     "moveDown": "Move later",
-    "remove": "Remove"
+    "remove": "Remove",
+    "noVideo": "No video yet"
   },
   "step": {
     "name": {
@@ -147,8 +148,8 @@
     "hardwareHint": "Much faster. Turn it off if the result does not play properly."
   },
   "submit": {
-    "add": "Add to queue",
-    "added": "Added",
+    "process": "Process",
+    "added": "Queued",
     "failed": "Not added",
     "needsVideo": "Open a video first",
     "needsStep": "Add at least one enhancement",

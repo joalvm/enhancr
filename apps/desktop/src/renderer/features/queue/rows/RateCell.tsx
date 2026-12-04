@@ -15,7 +15,7 @@ export function RateCell({ id }: CellProps) {
   }
 
   return (
-    <span className={cn(CELL_RATE, 'truncate text-xs text-muted tabular-nums')}>
+    <span className={cn(CELL_RATE, 'truncate font-mono text-xs text-muted tabular-nums')}>
       {job.status === 'running' && job.fps !== null
         ? t('fps', { rate: formatFrameRate(job.fps, locale) })
         : '—'}

@@ -14,7 +14,7 @@ export function EtaCell({ id }: CellProps) {
   }
 
   return (
-    <span className={cn(CELL_ETA, 'truncate text-xs text-muted tabular-nums')}>
+    <span className={cn(CELL_ETA, 'truncate font-mono text-xs text-muted tabular-nums')}>
       {job.status === 'running' ? formatEta(job.etaSeconds) : '—'}
     </span>
   );

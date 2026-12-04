@@ -36,7 +36,10 @@ export function StepHeader() {
           {summary}
         </span>
         {changed === null ? null : (
-          <span title={changed} className="shrink-0 text-xs text-accent tabular-nums">
+          <span
+            title={changed}
+            className="shrink-0 rounded-sm bg-surface-hover px-1.5 font-mono text-2xs text-secondary tabular-nums"
+          >
             {changed}
           </span>
         )}

@@ -2,9 +2,9 @@
   "title": "Queue",
   "count_one": "{{count}} job",
   "count_other": "{{count}} jobs",
-  "idle": "Idle",
+  "idle": "Nothing running",
   "empty": "The queue is empty",
-  "emptyHint": "Add enhancements, then choose Add to queue",
+  "emptyHint": "Add enhancements, then choose Process",
   "cancel": "Cancel",
   "retry": "Retry",
   "remove": "Remove",
@@ -32,5 +32,6 @@
   "colStatus": "Status",
   "colProgress": "Progress",
   "colRate": "Speed",
-  "colEta": "Left"
+  "colEta": "Left",
+  "show": "Show the queue"
 }

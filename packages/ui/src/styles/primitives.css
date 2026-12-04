@@ -5,19 +5,19 @@
  */
 
 :root {
-  /* ---- Neutral ramp: dark (cool obsidian, stepped elevation) ---- */
-  --primitive-neutral-dark-1: #0d0e11;
-  --primitive-neutral-dark-2: #15171b;
-  --primitive-neutral-dark-3: #1b1e23;
-  --primitive-neutral-dark-4: #23272f;
-  --primitive-neutral-dark-5: #2c313b;
-  --primitive-neutral-dark-6: #363c48;
-  --primitive-neutral-dark-7: #444b59;
-  --primitive-neutral-dark-8: #5b6475;
-  --primitive-neutral-dark-9: #7c8698;
-  --primitive-neutral-dark-10: #939cab;
-  --primitive-neutral-dark-11: #bcc3ce;
-  --primitive-neutral-dark-12: #eef0f3;
+  /* ---- Neutral ramp: dark (graphite, untinted so the video keeps the color) ---- */
+  --primitive-neutral-dark-1: #0a0b0d;
+  --primitive-neutral-dark-2: #131417;
+  --primitive-neutral-dark-3: #17191c;
+  --primitive-neutral-dark-4: #1e2024;
+  --primitive-neutral-dark-5: #24272c;
+  --primitive-neutral-dark-6: #2b2e34;
+  --primitive-neutral-dark-7: #33373e;
+  --primitive-neutral-dark-8: #63676f;
+  --primitive-neutral-dark-9: #7d828b;
+  --primitive-neutral-dark-10: #8b9099;
+  --primitive-neutral-dark-11: #a8adb6;
+  --primitive-neutral-dark-12: #edeef0;
 
   /* ---- Neutral ramp: light (crisp cool paper + slate ink) ---- */
   --primitive-neutral-light-1: #ffffff;

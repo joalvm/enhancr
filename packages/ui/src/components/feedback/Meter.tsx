@@ -1,14 +1,21 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
 
-const meterVariants = cva('meter h-0.5 w-full', {
+const meterVariants = cva('meter w-full', {
   variants: {
     tone: {
-      running: 'text-accent',
+      running: 'text-accent-solid',
       done: 'text-success',
       error: 'text-danger',
       idle: 'text-faint',
     },
+    weight: {
+      hairline: 'h-0.5',
+      bar: 'h-1 rounded-full',
+    },
+  },
+  defaultVariants: {
+    weight: 'hairline',
   },
 });
 
@@ -18,8 +25,8 @@ type MeterProps = VariantProps<typeof meterVariants> & {
   tone: 'running' | 'done' | 'error' | 'idle';
 };
 
-/** A hairline gauge of how far a job has come; its color is its state. */
-export function Meter({ value, tone }: MeterProps) {
+/** A gauge of how far a job has come; its color is its state, its weight is how much it matters there. */
+export function Meter({ value, tone, weight }: MeterProps) {
   return (
     <progress
       data-part="meter"
@@ -27,7 +34,7 @@ export function Meter({ value, tone }: MeterProps) {
       max={1}
       value={Math.max(0, Math.min(1, value))}
       aria-hidden="true"
-      className={cn(meterVariants({ tone }))}
+      className={cn(meterVariants({ tone, weight }))}
     />
   );
 }

@@ -5,7 +5,7 @@ import { useStore } from 'zustand';
 import { send } from '../bridge/bridge';
 import { TitleBar } from '../chrome/titlebar/TitleBar';
 import { ModelsDialog } from '../features/models';
-import { QueueDock } from '../features/queue';
+import { QueueDock, QueueProgress } from '../features/queue';
 import { SettingsDialog } from '../features/settings';
 import { SourceFacts, Workspace } from '../features/workspace';
 import { type Overlay, overlayStore, selectOverlay } from '../shell/overlay-store';
@@ -42,6 +42,7 @@ export function App() {
         <div inert={overlay !== null} className="flex h-full min-h-0 flex-col">
           <TitleBar>
             <SourceFacts />
+            <QueueProgress />
           </TitleBar>
           <Workspace>
             <QueueDock />

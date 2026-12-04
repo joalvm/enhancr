@@ -8,6 +8,7 @@ export {
   formatFrameRate,
   formatGigabytes,
   formatInteger,
+  formatPercent,
   formatTimeOfDay,
 } from './format';
 export { useMessages } from './hooks/useMessages';

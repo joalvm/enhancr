@@ -44,7 +44,7 @@ export function ResultNode() {
         <h2 className="shrink-0 text-sm font-emphasis text-primary">{t('result.title')}</h2>
         {/* What the video becomes is worth showing as soon as anything about it is known. */}
         {knownFacts(result) ? (
-          <span className="min-w-0 truncate text-xs text-muted tabular-nums">
+          <span className="min-w-0 truncate font-mono text-xs text-muted tabular-nums">
             {formatFacts(result, t('facts.unknown'), i18n, locale)}
           </span>
         ) : null}

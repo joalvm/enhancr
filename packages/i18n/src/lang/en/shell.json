@@ -3,7 +3,6 @@
     "name": "enhancr"
   },
   "titlebar": {
-    "noVideo": "No video loaded",
     "models": "Models",
     "settings": "Settings",
     "minimize": "Minimize",

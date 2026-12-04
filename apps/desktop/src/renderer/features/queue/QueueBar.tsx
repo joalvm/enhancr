@@ -23,6 +23,7 @@ export function QueueBar() {
           <span className="text-xs text-muted tabular-nums">{t('count', { count })}</span>
         </DisclosureButton>
       </div>
+      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-hairline-strong" />
       <QueueActive />
     </div>
   );

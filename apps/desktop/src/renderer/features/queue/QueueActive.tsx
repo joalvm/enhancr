@@ -1,5 +1,12 @@
 import type { JobState } from '@contracts';
-import { formatFrameRate, formatInteger, type I18nInstance, type Locale, useMessages } from '@i18n';
+import {
+  formatFrameRate,
+  formatInteger,
+  formatPercent,
+  type I18nInstance,
+  type Locale,
+  useMessages,
+} from '@i18n';
 import { Meter } from '@ui';
 import { useStore } from 'zustand';
 import { basename, formatEta } from '../../media/format';
@@ -40,7 +47,10 @@ function factsOf(job: JobState, i18n: I18nInstance, locale: Locale): Fact[] {
   return facts.filter((fact): fact is Fact => fact.text !== null);
 }
 
-/** What the graphics card is doing, in numbers: which video, how far, how fast, how long is left. */
+/**
+ * What the graphics card is doing, read left to right: which video and at what
+ * stage, a gauge wide enough to judge at a glance, then the numbers.
+ */
 export function QueueActive() {
   const { t, locale, i18n } = useMessages('queue');
   const job = useStore(queueStore, selectActiveJob);
@@ -48,28 +58,27 @@ export function QueueActive() {
 
   if (job === null) {
     return (
-      <div data-part="queue-active" className="flex min-w-0 flex-1 justify-end">
+      <div data-part="queue-active" className="flex min-w-0 flex-1">
         <span className="truncate text-xs text-muted">{count === 0 ? t('empty') : t('idle')}</span>
       </div>
     );
   }
 
   return (
-    <div
-      data-part="queue-active"
-      className="flex min-w-0 flex-1 items-center justify-end gap-3 text-xs text-muted tabular-nums"
-    >
+    <div data-part="queue-active" className="flex min-w-0 flex-1 items-center gap-4">
       {/* Spoken when the job changes state: the line is the only place the queue says what is happening. */}
-      <span aria-live="polite" className="min-w-0 truncate">
-        <span className="text-secondary">{basename(job.spec.inputPath)}</span>
-        {' · '}
-        {statusView(job, i18n).label}
-      </span>
-      <div className="w-24 shrink-0">
-        <Meter value={job.progress} tone="running" />
+      <div aria-live="polite" className="flex w-48 min-w-0 shrink flex-col leading-tight">
+        <span className="truncate text-xs text-primary">{basename(job.spec.inputPath)}</span>
+        <span className="truncate text-2xs text-muted">{statusView(job, i18n).label}</span>
       </div>
+      <div className="min-w-16 max-w-md flex-1">
+        <Meter value={job.progress} tone="running" weight="bar" />
+      </div>
+      <span className="shrink-0 font-mono text-xs text-primary tabular-nums">
+        {formatPercent(job.progress, locale)}
+      </span>
       {factsOf(job, i18n, locale).map((fact) => (
-        <span key={fact.key} className="shrink-0">
+        <span key={fact.key} className="shrink-0 font-mono text-xs text-muted tabular-nums">
           {fact.text}
         </span>
       ))}
