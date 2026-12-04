@@ -62,6 +62,10 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   fase 4.
 - Ampliar ×2 un video 720p con 16 flujos y sin bloques no se agota: avanza a 0,3 fps, y por bloques
   va a 5,1 fps. Sin revisar: por qué sin bloques cae tan lento en vez de fallar.
+- Con JetBrains Mono empaquetada, en densidad compacta a 1280 px los datos de la tarjeta «Entrada»
+  parten en dos líneas a partir de 21 caracteres («720p · 24 fps · 9,2 MB»): la línea tiene 142 px
+  y la fuente pide 145 (Cascadia Mono, 142). Visto al revisar la fase 5; la revisión de pantallas
+  en compacta va en otro plan.
 
 ## Librerías antes que código
 
@@ -235,7 +239,7 @@ contains packages/i18n/src/lang/es/queue.json "retryTiled"
 contains apps/desktop/src/renderer/features/queue/detail/QueueDetailError.tsx "gpu-memory"
 ```
 
-### [ ] Fase 5: JetBrains Mono empaquetada para las cifras
+### [x] Fase 5: JetBrains Mono empaquetada para las cifras
 
 **Objetivo.** Tiempos, fps, tamaños y contadores se ven en JetBrains Mono en cualquier equipo,
 como en los boards.
@@ -257,6 +261,11 @@ que no sea cifra.
 
 **Cierre.** `pnpm verify` en verde (`knip` no debe marcar la dependencia). Con `pnpm dev`: en
 DevTools, la fuente calculada de la velocidad en la cola es «JetBrains Mono Variable».
+
+**De la revisión (2026-12-04).** La tabla de arriba decía «sin CSP nueva» y no fue así: el build
+incrusta como `data:` la variante cirílica extendida (2 KB, por debajo del umbral de Vite) y la CSP
+la rechazaba en la app compilada. `font-src 'self' data:` en `index.html` lo arregla; las cifras
+las pinta la variante latina, que va en un archivo del build.
 
 ```check
 contains apps/desktop/package.json "@fontsource-variable/jetbrains-mono"
