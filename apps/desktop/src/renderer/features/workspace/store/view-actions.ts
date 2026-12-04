@@ -1,0 +1,68 @@
+import { framesOf } from '../../../media/format';
+import { previewRange } from '../lib/preview';
+import { blockOf, onSteps } from '../lib/steps';
+import type { ViewActions, WorkspaceDeps } from '../workspace.slice';
+import type { GetState, SetState } from './store-api';
+
+function warn(what: string): (error: unknown) => void {
+  return (error) => console.warn(what, error);
+}
+
+/** What the stage shows, and the preview that gives it something besides the original. */
+export function viewActions(set: SetState, get: GetState, deps: WorkspaceDeps): ViewActions {
+  return {
+    setView: (view) => {
+      // There is nothing to compare against until a preview is ready.
+      if (view === 'original' || get().preview?.status === 'ready') {
+        set({ view });
+      }
+    },
+
+    setSplit: (split) => set({ split: Math.min(1, Math.max(0, split)) }),
+    setZoom: (zoom) => set({ zoom }),
+
+    setPreview: (preview) => {
+      const ready = preview?.status === 'ready';
+      const wasReady = get().preview?.status === 'ready' && get().preview?.id === preview?.id;
+      let view = get().view;
+
+      if (!ready) {
+        view = 'original';
+      } else if (!wasReady) {
+        view = 'compare'; // a preview that just landed is there to be compared
+      }
+
+      set({ preview, view });
+    },
+
+    startPreview: (frame) => {
+      const { source, probe, steps, off, output } = get();
+      const total = probe === null ? null : framesOf(probe);
+      const fps = probe?.fps ?? null;
+
+      if (source === null || total === null || fps === null || blockOf(steps, off, true) !== null) {
+        return;
+      }
+
+      const range = previewRange(frame, total, fps);
+
+      if (range === null) {
+        return;
+      }
+
+      const spec = {
+        id: crypto.randomUUID(),
+        inputPath: source,
+        output,
+        steps: onSteps(steps, off),
+        createdAt: Date.now(),
+      };
+
+      void deps.startPreview(spec, range).catch(warn('The preview was refused'));
+    },
+
+    cancelPreview: () => {
+      void deps.cancelPreview().catch(warn('The preview could not be cancelled'));
+    },
+  };
+}

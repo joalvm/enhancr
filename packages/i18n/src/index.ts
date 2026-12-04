@@ -9,6 +9,7 @@ export {
   formatGigabytes,
   formatInteger,
   formatPercent,
+  formatSpeed,
   formatTimeOfDay,
 } from './format';
 export { useMessages } from './hooks/useMessages';

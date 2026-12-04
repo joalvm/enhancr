@@ -35,7 +35,7 @@ Utility (bg-canvas, bg-surface, bg-surface-raised, text-secondary, border-hairli
 | Tipografía | Inter Variable; pesos 400 cuerpo, 500 énfasis, 600 títulos; mono (Cascadia) para cifras |
 | Escala     | 11 / 12 / 13 / 14 / 16 / 22 px — densidad de herramienta; 22 solo para títulos de estado vacío |
 | Números    | `font-mono` + `tabular-nums` en todo readout (fps, ETA, %, fotogramas, timecode)     |
-| Radios     | 6 px controles, 10 px tarjetas y listas, 14 px diálogos                             |
+| Radios     | 6 px controles, 10 px tarjetas y listas, 14 px diálogos; píldoras de estado redondas |
 | Espaciado  | grid de 4 px; altura de controles gobernada por variables de densidad (`scales.css`)|
 | Iconos     | lucide 11–16 px, trazo 1.5, monocromos                                              |
 | Movimiento | transiciones rápidas y lineales en color; sin bounce ni zoom                        |
@@ -59,18 +59,51 @@ La app está pensada para personas que nunca han restaurado un vídeo:
   *Suavizar movimiento*, *Resultado*), nunca por su nombre técnico interno.
 - Cada ajuste tiene debajo una frase corta explicando qué hace. Los detalles técnicos (códec,
   calidad, tamaño de bloque, sensibilidad) se pliegan bajo **Avanzado**.
-- Números, tasas de fotogramas, tamaños y horas se formatean con `Intl` usando el idioma activo.
+- Números, tasas de fotogramas, tamaños y horas se formatean con `Intl` usando el idioma activo:
+  la cadencia de un vídeo con hasta 3 decimales (`23,976`), la velocidad de proceso con 1
+  (`18,4 fps`) y los tamaños con la coma o el punto del idioma (`10,3 MB`).
+
+## Pantallas
+
+Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
+
+- **Primer uso** — sin vídeo, el escenario es una zona de soltar con «Elegir video» (Ctrl O) y
+  tres pasos numerados; el inspector ya ofrece los preajustes.
+- **Editor** — barra de título (marca, vídeo y cifras en mono, píldora de progreso de la cola,
+  GPU, Modelos, Ajustes); a la izquierda el escenario: barra con *Original · Comparar ·
+  Resultado*, zoom y *Previsualizar (P)*; imagen sobre `#000`; transporte con el tramo
+  previsualizado marcado en la línea de tiempo; tira de la cola de 48 px con el trabajo en curso y
+  *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos · Preajuste*, tarjeta de
+  *Entrada*, una tarjeta por paso (asa, icono, nombre y resumen, chip de cambio `480p → 960p`,
+  interruptor) que se despliega en su editor, *Añadir mejora* y al pie *Salida*.
+- **Cola** — la cola abierta ocupa el cuerpo entero: cabecera con resumen, *Pausar cola*,
+  *Quitar terminados* y *Al terminar*; tarjetas arrastrables con miniatura, receta, píldora de
+  estado y barra; a la derecha el detalle del trabajo elegido —o del último que corrió— con cifra
+  grande, estadísticas, receta, salida, registro y dos acciones.
+
+## Comportamiento
+
+- **Preajustes** (*Restaurar video antiguo*, *Ampliar a 4K*, *Suavizar a 60 fps*, *Anime y
+  dibujo*) arman la cadena; tocar un paso lo vuelve *Personalizado*. 4K sin modelo 4× usa dos
+  pasadas 2×; 60 fps elige el menor múltiplo entero que llega a 60.
+- **Vista previa** — procesa unos segundos desde la posición (P), ocupa la GPU antes que la cola y
+  abre *Comparar* con el corte arrastrable.
+- **Cola** — *Añadir a la cola* no arranca nada; *Procesar ahora* (Ctrl ↵) la pone en marcha.
+  Pausar retiene el trabajo en curso donde está; *Al terminar* puede cerrar la app, suspender o
+  apagar el equipo.
+- **Estimaciones** — tiempo por la media de fotogramas por segundo de trabajos anteriores en esta
+  GPU (no aparece sin historial) y tamaño por bits por píxel del códec y la calidad.
 
 ## Reglas duras
 
 1. Un solo acento. Cualquier otro color indica estado, no decoración.
 2. Foco siempre visible (`--focus-ring`), operable por teclado.
-3. Progreso mediante `Meter`: fino (2 px) en tablas, barra (4 px, redondeada) en la tira de cola y
-   la barra de título; color de su estado.
+3. Progreso mediante `Meter` (4 px, redondeado) del color de su estado. Sobre una píldora
+   pulsada la pista baja un escalón para seguir viéndose.
 4. Estado vacío: icono en marco hairline + título + una frase. Sin ilustraciones.
-5. Layout: barra de título custom (44 px) con el nombre del vídeo y el progreso global, escenario a
-   la izquierda (visor + cajón/tira de cola de 48 px) e inspector a la derecha (380 px). Sin barra
-   lateral ni barra de estado. Cada dato vive en un solo sitio.
-6. **Resultado siempre abajo.** El inspector mantiene la cadena con scroll arriba y *Resultado* +
-   *Procesar* fijos al pie.
+5. Layout: barra de título custom (44 px), escenario a la izquierda que cede altura antes que
+   nada, inspector a la derecha (380–420 px). Sin barra lateral ni barra de estado. Cada dato vive
+   en un solo sitio.
+6. **Salida siempre abajo.** El inspector desplaza la cadena y mantiene *Salida* y los botones
+   fijos al pie.
 7. Agnóstica al vídeo: cualquier formato, resolución, orientación o fps.

@@ -9,14 +9,22 @@ import {
 describe('the smoothness choices', () => {
   it('say how many frames per second each one gives for the video on the stage', () => {
     expect(smoothnessOptions(24).map((option) => option.label)).toEqual([
-      '2× · 48 fps',
-      '3× · 72 fps',
-      '4× · 96 fps',
+      '×2 · 48',
+      '×3 · 72',
+      '×4 · 96',
+    ]);
+  });
+
+  it('count whole frames, as a person says a rate', () => {
+    expect(smoothnessOptions(23.976).map((option) => option.label)).toEqual([
+      '×2 · 48',
+      '×3 · 72',
+      '×4 · 96',
     ]);
   });
 
   it('count the frames only when the video says its frame rate', () => {
-    expect(smoothnessOptions(null).map((option) => option.label)).toEqual(['2×', '3×', '4×']);
+    expect(smoothnessOptions(null).map((option) => option.label)).toEqual(['×2', '×3', '×4']);
   });
 
   it('keep the settings themselves as their values', () => {
@@ -29,7 +37,7 @@ describe('the format choices', () => {
     expect(containerOptions()).toEqual([
       { value: 'mkv', label: 'MKV', hint: 'Best quality. Keeps everything. Recommended.' },
       { value: 'mp4', label: 'MP4', hint: 'Plays on most phones and TVs.' },
-      { value: 'webm', label: 'WebM', hint: 'For websites.' },
+      { value: 'webm', label: 'WebM', hint: 'For web pages.' },
     ]);
   });
 });

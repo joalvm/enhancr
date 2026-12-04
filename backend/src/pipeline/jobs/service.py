@@ -13,12 +13,14 @@ import threading
 import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ..errors import BUSY, INTERNAL, BackendError
 from ..protocol import Channel, Done
+from .control import JobControl
 
-JobRunner = Callable[[dict[str, Any], Channel, threading.Event], None]
+JobRunner = Callable[[dict[str, Any], Channel, threading.Event], Path | None]
 JobPlanner = Callable[[dict[str, Any]], dict[str, Any]]
 
 # A cancelled render kills its processes at once, so this only bounds a
@@ -29,7 +31,7 @@ SHUTDOWN_GRACE_SECONDS = 10.0
 @dataclass
 class ActiveJob:
     job_id: str
-    cancel: threading.Event = field(default_factory=threading.Event)
+    cancel: JobControl = field(default_factory=JobControl)
     finished: threading.Event = field(default_factory=threading.Event)
 
 
@@ -69,6 +71,29 @@ class JobService:
         active.cancel.set()
         return {"cancelled": True}
 
+    def pause(self, job_id: str) -> dict[str, bool]:
+        """Holds the running job where it stands. Idempotent, like cancel."""
+        active = self._running(job_id)
+        if active is None:
+            return {"paused": False}
+
+        active.cancel.pause()
+        return {"paused": True}
+
+    def resume(self, job_id: str) -> dict[str, bool]:
+        active = self._running(job_id)
+        if active is None:
+            return {"resumed": False}
+
+        active.cancel.resume()
+        return {"resumed": True}
+
+    def _running(self, job_id: str) -> ActiveJob | None:
+        with self._lock:
+            active = self._active
+
+        return active if active is not None and active.job_id == job_id else None
+
     def shutdown(self) -> None:
         """The app is going away: stop the render and wait for its processes to die."""
         with self._lock:
@@ -78,13 +103,15 @@ class JobService:
             return
 
         active.cancel.set()
+        active.cancel.resume()  # a frozen process cannot hear that it is being stopped
         active.finished.wait(SHUTDOWN_GRACE_SECONDS)
 
     def _execute(self, active: ActiveJob, plan: dict[str, Any]) -> None:
         error: BackendError | None = None
+        output: Path | None = None
 
         try:
-            self._run(plan, self._channel, active.cancel)
+            output = self._run(plan, self._channel, active.cancel)
         except BackendError as failure:
             error = failure
         except Exception as failure:  # the seam turns anything into job.done
@@ -96,4 +123,6 @@ class JobService:
 
             active.finished.set()
 
-        self._channel.send(Done(active.job_id, error is None, error))
+        self._channel.send(
+            Done(active.job_id, error is None, error, output if error is None else None)
+        )

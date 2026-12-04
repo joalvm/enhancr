@@ -20,7 +20,7 @@
   "languageSystem": "Seguir al sistema",
   "languageEn": "English",
   "languageEs": "Español",
-  "folder": "Guardar vídeos terminados en",
+  "folder": "Guardar videos terminados en",
   "defaults": "Nuevas mejoras",
   "streams": "Flujos paralelos de proceso",
   "streamsHint": "Más flujos aceleran el proceso hasta agotar la memoria de la gráfica. 4 funciona bien en la mayoría de equipos.",

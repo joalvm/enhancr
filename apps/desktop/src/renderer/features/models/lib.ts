@@ -1,5 +1,5 @@
 import type { ModelCategory, ModelInfo } from '@contracts';
-import { createI18n, type I18nInstance } from '@i18n';
+import { createI18n, type I18nInstance, type Locale } from '@i18n';
 import { formatSize } from '../../media/format';
 import { modelTag } from '../../shell/model-label';
 import type { EngineBuild } from '../../shell/models-store';
@@ -81,8 +81,12 @@ function saidOf(model: ModelInfo, i18n: I18nInstance): string | null {
 }
 
 /** The model behind a row, on one line: what names it, and how much room it takes. */
-export function modelMeta(model: ModelInfo, i18n: I18nInstance = DEFAULT_I18N): string {
-  const size = model.sizeMb === null ? null : formatSize(model.sizeMb * 1e6);
+export function modelMeta(
+  model: ModelInfo,
+  i18n: I18nInstance = DEFAULT_I18N,
+  locale: Locale = 'en',
+): string {
+  const size = model.sizeMb === null ? null : formatSize(model.sizeMb * 1e6, locale);
 
   return [saidOf(model, i18n), size].filter((part) => part !== null).join(' · ');
 }

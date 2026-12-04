@@ -1,6 +1,6 @@
 import { useMessages } from '@i18n';
 import { Button } from '@ui';
-import { Boxes, SlidersHorizontal } from 'lucide-react';
+import { Box, SlidersVertical } from 'lucide-react';
 import { useStore } from 'zustand';
 import { overlayStore, selectShow } from '../../shell/overlay-store';
 
@@ -10,13 +10,13 @@ export function ToolbarActions() {
   const show = useStore(overlayStore, selectShow);
 
   return (
-    <div data-part="toolbar-actions" className="flex shrink-0 items-center gap-0.5">
+    <div data-part="toolbar-actions" className="flex shrink-0 items-center">
       <Button variant="ghost" onClick={() => show('models')}>
-        <Boxes size={13} strokeWidth={1.5} />
+        <Box aria-hidden="true" size={14} strokeWidth={1.6} />
         {t('titlebar.models')}
       </Button>
       <Button variant="ghost" onClick={() => show('settings')}>
-        <SlidersHorizontal size={13} strokeWidth={1.5} />
+        <SlidersVertical aria-hidden="true" size={14} strokeWidth={1.6} />
         {t('titlebar.settings')}
       </Button>
     </div>

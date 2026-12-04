@@ -1,27 +1,25 @@
-import type { ReactNode } from 'react';
-import { SHOWN_FIXES, type ShownFix } from '../../lib/steps';
-import { DebandMode } from './restore/DebandMode';
+import { useMessages } from '@i18n';
+import { Advanced } from '@ui';
+import { RestoreAdvanced } from './RestoreAdvanced';
 import { DenoiseMode } from './restore/DenoiseMode';
-import { GrainMode } from './restore/GrainMode';
 import { SharpenMode } from './restore/SharpenMode';
-import { SpatialMode } from './restore/SpatialMode';
 import { TemporalMode } from './restore/TemporalMode';
 
-// One row per fix, chosen from a typed table — no branching on the mode.
-const ROWS = {
-  deband: DebandMode,
-  temporal: TemporalMode,
-  denoiseML: DenoiseMode,
-  spatial: SpatialMode,
-  sharpen: SharpenMode,
-  grain: GrainMode,
-} satisfies Record<ShownFix, () => ReactNode>;
+/** How many fixes wait under Advanced: banding, leftover noise and grain. */
+const ADVANCED_FIXES = 3;
 
-/** A clean-up as a person chooses it: each fix switched on or off, with what it does written under its name. */
+/** A clean-up as a person chooses it: the three fixes most videos need, the rest folded away. */
 export function RestoreEditor() {
-  return SHOWN_FIXES.map((mode) => {
-    const Row = ROWS[mode];
+  const { t } = useMessages('workspace');
 
-    return <Row key={mode} />;
-  });
+  return (
+    <>
+      <DenoiseMode />
+      <TemporalMode />
+      <SharpenMode />
+      <Advanced label={t('restore.more', { count: ADVANCED_FIXES })}>
+        <RestoreAdvanced />
+      </Advanced>
+    </>
+  );
 }

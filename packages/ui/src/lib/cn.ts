@@ -4,9 +4,23 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const merge = extendTailwindMerge({
   extend: {
     classGroups: {
-      h: [{ h: ['control', 'control-sm', 'titlebar', 'queuebar'] }],
+      h: [
+        {
+          h: [
+            'control',
+            'control-sm',
+            'control-lg',
+            'titlebar',
+            'toolbar',
+            'viewhead',
+            'panelhead',
+            'transport',
+            'queuebar',
+          ],
+        },
+      ],
       w: [{ w: ['inspector'] }],
-      'font-size': [{ text: ['2xs', 'xs', 'sm', 'md', 'lg'] }],
+      'font-size': [{ text: ['3xs', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'] }],
     },
   },
 });

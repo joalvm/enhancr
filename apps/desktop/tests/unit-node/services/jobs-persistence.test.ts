@@ -28,8 +28,8 @@ describe('JobStore persistence and recovery', () => {
 
   it('fails the running job when the backend dies, and resumes the queue when it returns', async () => {
     h = await createJobsHarness();
-    const first = h.store.create(jobSpecOf('first', 1));
-    h.store.create(jobSpecOf('second', 2));
+    const first = h.store.create(jobSpecOf('first', 1), true);
+    h.store.create(jobSpecOf('second', 2), true);
     await flush();
 
     h.backends[0]?.die(1);
@@ -51,10 +51,10 @@ describe('JobStore persistence and recovery', () => {
 
   it('carries the queue across a restart, and resumes what never finished', async () => {
     h = await createJobsHarness();
-    const done = h.store.create(jobSpecOf('done', 1));
+    const done = h.store.create(jobSpecOf('done', 1), true);
     runToCompletion(h, done.spec.id);
-    const running = h.store.create(jobSpecOf('running', 2));
-    h.store.create(jobSpecOf('waiting', 3));
+    const running = h.store.create(jobSpecOf('running', 2), true);
+    h.store.create(jobSpecOf('waiting', 3), true);
     await flush();
     await h.store.saved();
     const saved = await fs.readFile(path.join(h.dir, 'queue.json'), 'utf-8');
@@ -98,7 +98,7 @@ describe('JobStore persistence and recovery', () => {
 
   it('saves the queue on a transition, not on every progress tick', async () => {
     h = await createJobsHarness();
-    const job = h.store.create(jobSpecOf('first', 1));
+    const job = h.store.create(jobSpecOf('first', 1), true);
     await flush();
     await h.store.saved();
     const before = await fs.readFile(path.join(h.dir, 'queue.json'), 'utf-8');

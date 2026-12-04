@@ -7,16 +7,7 @@ const DEFAULT_I18N = createI18n('en');
  * The restore fixes in the order a person meets them: the one that matters most
  * first, the ones only an expert reaches for last.
  */
-export const SHOWN_FIXES = [
-  'denoiseML',
-  'temporal',
-  'deband',
-  'spatial',
-  'sharpen',
-  'grain',
-] as const;
-
-export type ShownFix = (typeof SHOWN_FIXES)[number];
+const SHOWN_FIXES = ['denoiseML', 'temporal', 'sharpen', 'deband', 'spatial', 'grain'] as const;
 
 /** The catalog entry a step names, or undefined for one the backend does not list. */
 export function modelFor(
@@ -24,12 +15,6 @@ export function modelFor(
   catalog: readonly ModelInfo[] | null,
 ): ModelInfo | undefined {
   return step.model ? catalog?.find((model) => model.id === step.model) : undefined;
-}
-
-function sizeOf(scale: number | null, i18n: I18nInstance): string {
-  return scale === null
-    ? i18n.t('workspace:step.sizeByModel')
-    : i18n.t('workspace:step.bigger', { scale });
 }
 
 const NAMED = 2;
@@ -42,6 +27,19 @@ function listed(names: readonly string[], i18n: I18nInstance): string {
 
   const extra = i18n.t('workspace:step.more', { count: names.length - NAMED });
   return `${names.slice(0, NAMED).join(SEPARATOR)}${SEPARATOR}${extra}`;
+}
+
+function upscaleSummary(model: ModelInfo | undefined, i18n: I18nInstance): string {
+  if (model?.scale == null) {
+    return i18n.t('workspace:step.sizeByModel');
+  }
+
+  return model.use === null
+    ? i18n.t('workspace:step.bigger', { scale: model.scale })
+    : i18n.t('workspace:step.byModel', {
+        use: i18n.t(`models:uses.${model.use}`),
+        scale: model.scale,
+      });
 }
 
 /** What a step does to the picture, in a person's words — the one line under its title. */
@@ -62,19 +60,47 @@ export function stepSummary(
   }
 
   if (step.kind === 'upscale') {
-    const size = sizeOf(model?.scale ?? null, i18n);
+    const size = upscaleSummary(model, i18n);
 
-    return step.tiling ? `${size} · ${i18n.t('workspace:step.tiled')}` : size;
+    return step.tiling ? `${size}${SEPARATOR}${i18n.t('workspace:step.tiled')}` : size;
   }
 
-  return i18n.t('workspace:step.moreFrames', { multiplier: step.multiplier });
+  return step.sceneDetection ? i18n.t('workspace:step.scenes') : i18n.t('workspace:step.noScenes');
 }
 
-/** A whole job on one line: what happens to its video, step after step. */
-export function jobSummary(
+/** One step as a few characters: `Limpiar imagen`, `2×`, `×2 fps`. */
+function stepChip(step: JobStep, model: ModelInfo | undefined, i18n: I18nInstance): string {
+  if (step.kind === 'restore') {
+    return i18n.t('workspace:step.chip.restore');
+  }
+
+  if (step.kind === 'upscale') {
+    return model?.scale == null
+      ? (model?.name ?? step.model)
+      : i18n.t('workspace:step.chip.upscale', { scale: model.scale });
+  }
+
+  return i18n.t('workspace:step.chip.interpolate', { multiplier: step.multiplier });
+}
+
+/** A whole job on one short line: `Limpiar imagen · 2× · ×2 fps`. */
+export function recipeOf(
   spec: JobSpec,
   catalog: readonly ModelInfo[] | null,
   i18n: I18nInstance = DEFAULT_I18N,
 ): string {
-  return spec.steps.map((step) => stepSummary(step, modelFor(step, catalog), i18n)).join('  ·  ');
+  return spec.steps.map((step) => stepChip(step, modelFor(step, catalog), i18n)).join(SEPARATOR);
+}
+
+/** Each step of a job by name, with what it does — the recipe written out. */
+export function recipeSteps(
+  spec: JobSpec,
+  catalog: readonly ModelInfo[] | null,
+  i18n: I18nInstance = DEFAULT_I18N,
+): { id: string; name: string; summary: string }[] {
+  return spec.steps.map((step) => ({
+    id: step.id,
+    name: i18n.t(`workspace:step.name.${step.kind}`),
+    summary: stepSummary(step, modelFor(step, catalog), i18n),
+  }));
 }

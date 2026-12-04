@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { usePopup } from '../../hooks/use-popup';
@@ -6,17 +7,39 @@ import { groupsOf, type SelectEntry, type SelectOption } from '../../lib/select-
 import { Listbox } from './Listbox';
 import { Popup, type PopupEnter } from './Popup';
 
-type SelectProps = {
+const triggerVariants = cva(
+  [
+    'popup-anchor flex min-w-0 items-center gap-1.5 text-left',
+    'transition-colors duration-100',
+    'disabled:opacity-40',
+  ],
+  {
+    variants: {
+      look: {
+        field:
+          'h-control w-full justify-between rounded-sm border border-hairline-strong bg-field px-2.5 text-sm text-primary hover:bg-surface-hover',
+        compact:
+          'h-control-sm rounded-sm border border-hairline-strong bg-surface-raised pr-2 pl-2.5 text-xs text-primary hover:bg-surface-hover',
+        ghost:
+          'h-7.5 rounded-sm pr-2 pl-2.5 text-xs text-secondary hover:bg-surface-hover hover:text-primary',
+      },
+    },
+    defaultVariants: {
+      look: 'field',
+    },
+  },
+);
+
+type SelectProps = VariantProps<typeof triggerVariants> & {
   /** Names the choice for assistive technology. */
   label: string;
+  /** Said before the chosen value, quieter — `Preset` in `Preset Restore VHS`. */
+  caption?: string;
   options: readonly SelectEntry[];
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
 };
-
-const TRIGGER =
-  'popup-anchor flex h-control w-full min-w-0 items-center gap-2 rounded-sm border border-control bg-well pl-2.5 pr-2 text-left text-sm text-primary transition-colors duration-100 hover:border-hairline-strong hover:bg-surface-hover disabled:opacity-40';
 
 const OPTION =
   'flex min-h-control w-full min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-primary transition-colors duration-100 hover:bg-surface-active focus-visible:bg-surface-active aria-selected:font-emphasis';
@@ -32,7 +55,7 @@ function isOption(entry: SelectEntry): entry is SelectOption {
 }
 
 /** One choice out of a few, as a closed list that opens on demand over everything else. */
-export function Select({ label, options, value, onChange, disabled }: SelectProps) {
+export function Select({ label, caption, options, value, look, onChange, disabled }: SelectProps) {
   const [list, setList] = useState<ListState>('closed');
   const trigger = useRef<HTMLButtonElement>(null);
   const open = list !== 'closed';
@@ -69,22 +92,20 @@ export function Select({ label, options, value, onChange, disabled }: SelectProp
             setList(event.key === 'ArrowUp' ? 'last' : 'first');
           }
         }}
-        className={TRIGGER}
+        className={cn(triggerVariants({ look }))}
       >
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          {caption === undefined ? null : <span className="shrink-0 text-muted">{caption}</span>}
           <span className="truncate">{chosen?.label ?? value}</span>
           {chosen?.tag === undefined ? null : (
-            <span className="shrink-0 text-xs text-muted">{chosen.tag}</span>
+            <span className="truncate text-muted">· {chosen.tag}</span>
           )}
         </span>
         <ChevronDown
           aria-hidden="true"
-          size={14}
-          strokeWidth={1.5}
-          className={cn(
-            'shrink-0 text-muted transition-transform duration-100',
-            open && 'rotate-180',
-          )}
+          size={12}
+          strokeWidth={2}
+          className={cn('shrink-0 transition-transform duration-100', open && 'rotate-180')}
         />
       </button>
       <Popup open={open} enter={list === 'closed' ? 'selected' : list}>

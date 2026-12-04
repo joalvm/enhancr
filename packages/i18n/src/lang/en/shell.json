@@ -12,7 +12,8 @@
   },
   "backend": {
     "connecting": "Starting up…",
-    "noGpu": "No graphics card detected"
+    "noGpu": "No graphics card detected",
+    "ready": "ready"
   },
   "error": {
     "title": "Something went wrong",

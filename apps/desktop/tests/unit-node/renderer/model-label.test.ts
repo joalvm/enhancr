@@ -21,8 +21,8 @@ function modelOf(extra: Partial<ModelInfo>): ModelInfo {
 
 describe('what a person calls a model', () => {
   it('is what it is for when the catalog says', () => {
-    expect(modelName(modelOf({}))).toBe('For real-life video');
-    expect(modelName(modelOf({ use: 'animation' }))).toBe('For anime and drawings');
+    expect(modelName(modelOf({}))).toBe('Real video');
+    expect(modelName(modelOf({ use: 'animation' }))).toBe('Anime and drawings');
   });
 
   it('is its own name when the catalog says nothing', () => {

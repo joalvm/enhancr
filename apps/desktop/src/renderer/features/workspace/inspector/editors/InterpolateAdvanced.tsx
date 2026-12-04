@@ -1,6 +1,6 @@
 import type { InterpolateStep } from '@contracts';
 import { useMessages } from '@i18n';
-import { Field, NumberInput, Select, SwitchField } from '@ui';
+import { Field, NumberInput, Select } from '@ui';
 import { useStore } from 'zustand';
 import { modelsStore, selectCatalog } from '../../../../shell/models-store';
 import { modelOptions } from '../../lib/models';
@@ -31,12 +31,6 @@ export function InterpolateAdvanced() {
           onChange={(model) => set({ model })}
         />
       </Field>
-      <SwitchField
-        label={t('interpolate.sceneDetection')}
-        hint={t('interpolate.sceneDetectionHint')}
-        checked={step.sceneDetection}
-        onChange={(sceneDetection) => set({ sceneDetection })}
-      />
       {step.sceneDetection ? (
         <Field label={t('interpolate.sceneThreshold')}>
           <NumberInput

@@ -6,8 +6,7 @@ export type StepContextValue = {
   /** Where the step stands in the chain; 0 is the first. */
   index: number;
   /** Whether its settings are showing. */
-  expanded: boolean;
-  setExpanded: (expanded: boolean) => void;
+  open: boolean;
   update: (change: (step: JobStep) => JobStep) => void;
 };
 

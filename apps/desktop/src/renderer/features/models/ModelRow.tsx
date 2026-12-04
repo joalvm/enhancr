@@ -13,7 +13,7 @@ type ModelRowProps = {
 
 /** One model: what it is for, and beside it whether it is optimized for this graphics card. */
 export const ModelRow = memo(function ModelRow({ id }: ModelRowProps) {
-  const { i18n } = useMessages('models');
+  const { i18n, locale } = useMessages('models');
   const model = useStore(modelsStore, selectModelFor(id));
   const build = useStore(modelsStore, selectBuildFor(id));
   const compile = useStore(modelsStore, selectBuild);
@@ -31,7 +31,7 @@ export const ModelRow = memo(function ModelRow({ id }: ModelRowProps) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm text-primary">{modelName(model, i18n)}</p>
         <p title={model.description} className="truncate text-xs text-muted">
-          {modelMeta(model, i18n)}
+          {modelMeta(model, i18n, locale)}
         </p>
       </div>
       <ModelEngine model={model} build={build} onCompile={() => void compile(id)} />

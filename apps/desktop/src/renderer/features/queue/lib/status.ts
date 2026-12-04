@@ -1,88 +1,123 @@
-import type { JobState, JobStatus } from '@contracts';
-import { createI18n, formatInteger, type I18nInstance, type Locale } from '@i18n';
-import { formatDuration } from '../../../media/format';
+import type { JobState, JobStatus, QueueMode } from '@contracts';
+import { createI18n, formatPercent, formatSpeed, type I18nInstance, type Locale } from '@i18n';
+import { formatDuration, formatSize } from '../../../media/format';
 
 const DEFAULT_I18N = createI18n('en');
 
-export type StatusView = {
-  /** What the status column says: the stage while it runs, the outcome once it has one. */
-  label: string;
-  /** The text color class of the status, as a full utility name. */
-  text: string;
-  tone: 'running' | 'done' | 'error' | 'idle';
-};
+/** The color a job's state is told in. */
+export type JobTone = 'running' | 'preparing' | 'waiting' | 'done' | 'error';
 
-const TEXT: Record<JobStatus, string> = {
-  queued: 'text-secondary',
-  running: 'text-accent',
-  completed: 'text-success',
-  failed: 'text-danger',
-  cancelled: 'text-muted',
-};
+/** The groups the queue's summary counts. */
+export type Tally = 'running' | 'waiting' | 'done' | 'failed' | 'other';
 
-const TONE: Record<JobStatus, StatusView['tone']> = {
-  queued: 'idle',
+const TALLY: Record<JobStatus, Tally> = {
   running: 'running',
+  queued: 'waiting',
+  completed: 'done',
+  failed: 'failed',
+  cancelled: 'other',
+};
+
+export function tallyOf(job: JobState): Tally {
+  return TALLY[job.status];
+}
+
+/** Still to be done: waiting or on the GPU. */
+export function isOpen(status: JobStatus): boolean {
+  return status === 'queued' || status === 'running';
+}
+
+/** Gone through the queue for good: done or called off. */
+export function isFinished(status: JobStatus): boolean {
+  return status === 'completed' || status === 'cancelled';
+}
+
+const TONE: Record<JobStatus, JobTone> = {
+  running: 'running',
+  queued: 'waiting',
   completed: 'done',
   failed: 'error',
-  cancelled: 'idle',
+  cancelled: 'waiting',
 };
 
-export function statusView(job: JobState, i18n: I18nInstance = DEFAULT_I18N): StatusView {
-  return {
-    label:
-      job.status === 'running' && job.stage !== null
-        ? i18n.t(`queue:stage.${job.stage}`)
-        : i18n.t(`queue:status.${job.status}`),
-    text: TEXT[job.status],
-    tone: TONE[job.status],
-  };
+/** Getting a model ready for this card is its own state: it is slow once and never again. */
+export function toneOf(job: JobState): JobTone {
+  return job.status === 'running' && job.stage === 'engine' ? 'preparing' : TONE[job.status];
 }
 
-/** What may be done to a job, from its status alone. */
-export function allows(job: JobState): {
-  cancel: boolean;
-  retry: boolean;
-  remove: boolean;
-  reveal: boolean;
-} {
-  return {
-    cancel: job.status === 'queued' || job.status === 'running',
-    retry: job.status === 'failed' || job.status === 'cancelled',
-    remove: job.status !== 'running',
-    reveal: job.status === 'completed',
-  };
+/** How long a job has run, in seconds; null before it started. */
+export function secondsRun(job: JobState, now = Date.now()): number | null {
+  return job.startedAt === null
+    ? null
+    : Math.max(0, ((job.finishedAt ?? now) - job.startedAt) / 1000);
 }
 
-/** How long a finished job took, in seconds; null while it has not finished. */
-function secondsTaken(job: JobState): number | null {
-  return job.startedAt !== null && job.finishedAt !== null
-    ? Math.max(0, (job.finishedAt - job.startedAt) / 1000)
-    : null;
+function runningLabel(job: JobState, mode: QueueMode, i18n: I18nInstance): string {
+  if (mode === 'paused') {
+    return i18n.t('queue:state.paused');
+  }
+
+  if (job.stage === 'engine') {
+    return i18n.t('queue:state.preparing');
+  }
+
+  return job.stage === 'mux' ? i18n.t('queue:state.muxing') : i18n.t('queue:state.running');
 }
 
-const NONE = '—';
+/** Where a job stands, in one or two words. */
+export function stateLabel(
+  job: JobState,
+  mode: QueueMode,
+  i18n: I18nInstance = DEFAULT_I18N,
+): string {
+  return job.status === 'running'
+    ? runningLabel(job, mode, i18n)
+    : i18n.t(`queue:state.${job.status}`);
+}
 
-/** The line under a job's gauge: frames while it renders, how long it took once it has, nothing in between. */
-export function progressCaption(
+function joined(parts: readonly (string | null)[]): string {
+  return parts.filter((part): part is string => part !== null).join(' · ');
+}
+
+function runningMeta(job: JobState, i18n: I18nInstance, locale: Locale): string {
+  if (job.stage === 'engine') {
+    return i18n.t('queue:meta.once', { percent: formatPercent(job.progress, locale) });
+  }
+
+  return joined([
+    job.fps === null ? null : i18n.t('queue:meta.rate', { rate: formatSpeed(job.fps, locale) }),
+    job.etaSeconds === null || job.etaSeconds <= 0
+      ? null
+      : i18n.t('queue:meta.left', { time: formatDuration(job.etaSeconds) }),
+  ]);
+}
+
+/** The figures beside a job's state: speed and time left, how long it took, where it failed. */
+export function metaLine(
   job: JobState,
   i18n: I18nInstance = DEFAULT_I18N,
   locale: Locale = 'en',
 ): string {
-  if (job.status === 'running') {
-    return job.currentFrame !== null && job.totalFrames !== null
-      ? i18n.t('queue:frames', {
-          frame: formatInteger(job.currentFrame, locale),
-          total: formatInteger(job.totalFrames, locale),
-        })
-      : NONE;
+  const run = secondsRun(job);
+
+  switch (job.status) {
+    case 'running':
+      return runningMeta(job, i18n, locale);
+    case 'queued':
+      return i18n.t('queue:meta.steps', { count: job.spec.steps.length });
+    case 'completed':
+      return joined([
+        run === null ? null : formatDuration(run),
+        job.outputBytes === null ? null : formatSize(job.outputBytes, locale),
+      ]);
+    case 'failed':
+      return run === null ? '' : i18n.t('queue:meta.failedAt', { time: formatDuration(run) });
+    default:
+      return '';
   }
+}
 
-  if (job.status === 'completed') {
-    const taken = secondsTaken(job);
-
-    return i18n.t('queue:took', { time: taken === null ? NONE : formatDuration(taken) });
-  }
-
-  return NONE;
+/** How full a job's bar is: a finished one is full whatever its last tick said. */
+export function fillOf(job: JobState): number {
+  return job.status === 'completed' ? 1 : job.progress;
 }

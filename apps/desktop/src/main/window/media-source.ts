@@ -31,7 +31,10 @@ export function typeOf(file: string): string | null {
   return VIDEO_TYPES[extension] ?? null;
 }
 
-/** The local file a `media://` address names; null for anything that is not one plain path. */
+/**
+ * The local file a `media://` address names; null for anything that is not one plain path.
+ * A fragment such as `#t=1` tells the player where to start, not which file, so it is ignored.
+ */
 export function fileOf(url: string): string | null {
   let parsed: URL;
 
@@ -41,12 +44,7 @@ export function fileOf(url: string): string | null {
     return null;
   }
 
-  if (
-    parsed.protocol !== 'media:' ||
-    parsed.host !== MEDIA_HOST ||
-    parsed.search !== '' ||
-    parsed.hash !== ''
-  ) {
+  if (parsed.protocol !== 'media:' || parsed.host !== MEDIA_HOST || parsed.search !== '') {
     return null;
   }
 

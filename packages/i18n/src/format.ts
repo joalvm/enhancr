@@ -19,6 +19,21 @@ export function formatFrameRate(fps: number | null, locale: Locale): string {
   }).format(fps);
 }
 
+/**
+ * Formats how many frames a second the GPU makes, always to one decimal (`18,4`): unlike a
+ * video's rate it has no exact value to keep, and three decimals in Spanish read as thousands.
+ */
+export function formatSpeed(fps: number | null, locale: Locale): string {
+  if (fps === null || !Number.isFinite(fps) || fps <= 0) {
+    return DASH;
+  }
+
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(fps);
+}
+
 /** Formats a 0–1 share as a whole percentage the locale's way (`42%`, `42 %`). */
 export function formatPercent(share: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(

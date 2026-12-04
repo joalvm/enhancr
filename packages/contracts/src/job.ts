@@ -145,12 +145,23 @@ export const outputSettingsSchema = z.object({
 });
 export type OutputSettings = z.infer<typeof outputSettingsSchema>;
 
+/** A stretch of the source in frames, `start` included and `end` left out. */
+export const frameRangeSchema = z
+  .object({ start: z.number().int().min(0), end: z.number().int().min(1) })
+  .refine((range) => range.end > range.start, { message: 'A range ends after it starts' });
+export type FrameRange = z.infer<typeof frameRangeSchema>;
+
 export const jobSpecSchema = z.object({
   id: z.string().uuid(),
   inputPath: z.string().min(1),
   output: outputSettingsSchema,
   steps: z.array(jobStepSchema).min(1),
   createdAt: z.number().int(),
+  /**
+   * Only for a preview: render this stretch of the source alone, with no sound,
+   * to a file the player can open. A queued job never carries one.
+   */
+  preview: frameRangeSchema.optional(),
 });
 export type JobSpec = z.infer<typeof jobSpecSchema>;
 
@@ -182,5 +193,37 @@ export const jobStateSchema = z.object({
   errorCode: jobErrorCodeSchema.nullable().default(null),
   startedAt: z.number().nullable(),
   finishedAt: z.number().nullable(),
+  /** The file a finished job wrote; null until it has written one. */
+  outputPath: z.string().nullable().default(null),
+  outputBytes: z.number().nullable().default(null),
 });
 export type JobState = z.infer<typeof jobStateSchema>;
+
+/**
+ * Whether the queue takes the next job by itself. `running` works through it,
+ * `paused` holds the job on the GPU where it stands, `idle` waits to be started.
+ */
+export const queueModeSchema = z.enum(['running', 'paused', 'idle']);
+export type QueueMode = z.infer<typeof queueModeSchema>;
+
+/** What the computer does once the queue has nothing left. Never kept between runs of the app. */
+export const whenDoneSchema = z.enum(['nothing', 'quit', 'sleep', 'shutdown']);
+export type WhenDone = z.infer<typeof whenDoneSchema>;
+
+export const queueStateSchema = z.object({ mode: queueModeSchema, whenDone: whenDoneSchema });
+export type QueueState = z.infer<typeof queueStateSchema>;
+
+/** Where a preview stands: waiting for the GPU, rendering, ready to play, or failed. */
+export const previewStatusSchema = z.enum(['waiting', 'running', 'ready', 'failed']);
+
+export const previewStateSchema = z.object({
+  /** The preview's own id; a newer request replaces an older one. */
+  id: z.string().uuid(),
+  status: previewStatusSchema,
+  range: frameRangeSchema,
+  progress: z.number().min(0).max(1),
+  /** The rendered stretch, once it is ready. */
+  file: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type PreviewState = z.infer<typeof previewStateSchema>;

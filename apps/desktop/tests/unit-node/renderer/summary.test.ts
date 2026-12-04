@@ -75,9 +75,7 @@ describe('what a step does, in one line', () => {
 
   it('says how much bigger the picture gets, and when it is worked on in tiles', () => {
     expect(stepSummary(upscale, modelOf(2))).toBe('2× bigger');
-    expect(stepSummary({ ...upscale, tiling: true }, modelOf(2))).toBe(
-      '2× bigger · Processed in tiles',
-    );
+    expect(stepSummary({ ...upscale, tiling: true }, modelOf(2))).toBe('2× bigger · in tiles');
   });
 
   it('leaves the size to the model when the catalog does not give one', () => {
@@ -85,8 +83,11 @@ describe('what a step does, in one line', () => {
     expect(stepSummary(upscale, undefined)).toBe('Size set by the model');
   });
 
-  it('counts the frames a smooth-motion step adds', () => {
-    expect(stepSummary(interpolate, undefined)).toBe('2× more frames');
+  it('says whether a smooth-motion step keeps scene cuts apart', () => {
+    expect(stepSummary(interpolate, undefined)).toBe('Scene cuts not detected');
+    expect(stepSummary({ ...interpolate, sceneDetection: true }, undefined)).toBe(
+      'Keeps scene cuts',
+    );
   });
 });
 

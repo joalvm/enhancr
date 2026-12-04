@@ -12,31 +12,47 @@
 
   --color-bg: var(--canvas);
   --color-canvas: var(--canvas);
+  --color-backdrop: var(--backdrop);
+  --color-toolbar: var(--toolbar);
   --color-surface: var(--surface);
   --color-modal: var(--modal);
   --color-surface-raised: var(--surface-raised);
+  --color-field: var(--field);
   --color-surface-hover: var(--surface-hover);
   --color-surface-active: var(--surface-active);
+  --color-surface-selected: var(--surface-selected);
   --color-overlay: var(--overlay);
   --color-well: var(--well);
+  --color-label: var(--label);
+  --color-handle: var(--handle);
+  --color-handle-foreground: var(--handle-foreground);
   --color-hairline: var(--border);
+  --color-divider: var(--divider);
   --color-hairline-strong: var(--border-strong);
+  --color-hairline-selected: var(--border-selected);
   --color-control: var(--border-control);
   --color-primary: var(--text-primary);
   --color-secondary: var(--text-secondary);
   --color-muted: var(--text-muted);
   --color-faint: var(--text-faint);
+  --color-disabled: var(--text-disabled);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-strong: var(--accent-strong);
   --color-accent-solid: var(--accent-solid);
   --color-accent-solid-hover: var(--accent-solid-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-subtle: var(--accent-subtle);
-  --color-accent-faint: var(--accent-faint);
+  --color-accent-soft: var(--accent-soft);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-soft: var(--danger-soft);
   --color-track: var(--track);
+  --color-track-strong: var(--track-strong);
   --color-stage: var(--stage);
   --color-scrim: var(--scrim);
   --color-transparent: transparent;
@@ -44,28 +60,40 @@
 
   --shadow-float: var(--shadow-float);
   --shadow-modal: var(--shadow-modal);
+  --shadow-thumb: var(--thumb-shadow);
 
+  --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
+  --radius-btn: var(--radius-btn);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-weight-body: var(--weight-regular);
   --font-weight-emphasis: var(--weight-emphasis);
   --font-weight-heading: var(--weight-heading);
+  --text-3xs: var(--text-3xs);
   --text-2xs: var(--text-2xs);
   --text-xs: var(--text-xs);
   --text-sm: var(--text-sm);
   --text-md: var(--text-md);
   --text-lg: var(--text-lg);
   --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
 
   --spacing-control: var(--control-height);
   --spacing-control-sm: var(--control-height-sm);
+  --spacing-control-lg: var(--control-height-lg);
   --spacing-titlebar: var(--titlebar-height);
+  --spacing-toolbar: var(--toolbar-height);
+  --spacing-viewhead: var(--viewhead-height);
+  --spacing-panelhead: var(--panelhead-height);
+  --spacing-transport: var(--transport-height);
   --spacing-queuebar: var(--queuebar-height);
   --spacing-inspector: var(--inspector-width);
+  --spacing-inspector-max: var(--inspector-max);
 }
 
 @layer base {
@@ -84,6 +112,7 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: var(--text-sm);
+    line-height: 1.4;
     font-weight: var(--weight-regular);
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -134,6 +163,14 @@
     border-left: var(--hairline) solid var(--border);
   }
 
+  /* Where a dragged item would land in a list: a line on the side it would take. */
+  [data-drop="before"] {
+    box-shadow: inset 0 2px 0 var(--accent-solid);
+  }
+  [data-drop="after"] {
+    box-shadow: inset 0 -2px 0 var(--accent-solid);
+  }
+
   .meter {
     appearance: none;
     border: none;
@@ -149,63 +186,91 @@
     background: currentColor;
     transition: width 150ms linear;
   }
+  /* A pressed pill is the track's own tone: the track steps down so it still shows. */
+  [data-part="pill-button"][aria-pressed="true"] {
+    --track: var(--surface-raised);
+  }
 
-  .seek-input {
+  /* A track with its filled part: the value comes in as `--fill`, a share from 0 to 1. */
+  .track-fill {
+    background: linear-gradient(
+      to right,
+      var(--fill-color, var(--text-secondary)) calc(var(--fill, 0) * 100%),
+      var(--track) calc(var(--fill, 0) * 100%)
+    );
+  }
+
+  .range-input {
     appearance: none;
     background: transparent;
     cursor: pointer;
   }
-  .seek-input::-webkit-slider-runnable-track {
+  .range-input::-webkit-slider-runnable-track {
     height: 100%;
     background: transparent;
   }
-  .seek-input::-webkit-slider-thumb {
+  .range-input::-webkit-slider-thumb {
     appearance: none;
-    width: 10px;
-    height: 10px;
-    margin-top: 3px;
+    width: 12px;
+    height: 12px;
+    margin-top: calc((var(--range-height, 20px) - 12px) / 2);
     border-radius: 50%;
-    background: var(--text-primary);
+    background: var(--handle);
+    box-shadow: var(--thumb-shadow);
     transition: transform 100ms linear;
   }
-  .seek-input:hover::-webkit-slider-thumb {
-    transform: scale(1.25);
+  .range-input:hover::-webkit-slider-thumb {
+    transform: scale(1.15);
   }
 
-  .slider {
+  /* The share of the timeline a preview covers, from `--from` to `--to` (0 to 1). */
+  .seek-range {
+    left: calc(var(--from, 0) * 100%);
+    width: calc((var(--to, 0) - var(--from, 0)) * 100%);
+  }
+
+  /* The picture fitted into its stage at the video's own shape, so labels sit on the picture. */
+  .stage-fit {
+    container-type: size;
+  }
+  .picture-fit {
+    aspect-ratio: var(--ratio, 16 / 9);
+    width: min(100cqw, 100cqh * var(--ratio, 16 / 9));
+  }
+  .picture-scaled {
+    aspect-ratio: var(--ratio, 16 / 9);
+    width: calc(var(--native-width, 0) * var(--zoom, 1) * 1px);
+    flex: none;
+  }
+
+  /* Compare: the original over the result, cut at `--split` (0 to 1). */
+  .compare-original {
+    clip-path: inset(0 calc((1 - var(--split, 0.5)) * 100%) 0 0);
+  }
+  .compare-line {
+    left: calc(var(--split, 0.5) * 100%);
+  }
+  .compare-input {
     appearance: none;
-    height: 20px;
     background: transparent;
-    cursor: pointer;
+    cursor: ew-resize;
   }
-  .slider::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: var(--track-strong);
+  .compare-input::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
   }
-  .slider::-webkit-slider-thumb {
+  .compare-input::-webkit-slider-thumb {
     appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 50%;
-    background: var(--text-primary);
-    box-shadow: var(--thumb-shadow);
-    transition:
-      background-color 100ms linear,
-      transform 100ms linear;
-  }
-  .slider:hover::-webkit-slider-thumb {
-    transform: scale(1.1);
-  }
-  .slider:active::-webkit-slider-thumb {
-    background: var(--accent);
+    width: 30px;
+    height: 100%;
+    background: transparent;
   }
 
   .titlebar {
     app-region: drag;
   }
   .titlebar button,
+  .titlebar a,
   .titlebar select,
   .titlebar input {
     app-region: no-drag;
@@ -232,47 +297,15 @@
     box-shadow: var(--shadow-float);
   }
 
-  [data-part="result"] .popup {
+  [data-part="output"] .popup {
     top: auto;
     bottom: calc(anchor(top) + 4px);
-  }
-
-  [data-part="result"] {
-    max-height: var(--result-max);
-  }
-
-  .chain {
-    --badge: 22px;
-    --badge-center: 13px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--chain-gap);
-  }
-  .chain-node {
-    position: relative;
-    padding-left: 32px;
-  }
-  .chain-node::before {
-    content: "";
-    position: absolute;
-    top: calc(var(--chain-gap) / -2);
-    bottom: calc(var(--chain-gap) / -2);
-    left: calc((var(--badge) - 1px) / 2);
-    width: 1px;
-    background: var(--border-strong);
-  }
-  .chain-node:first-child::before {
-    top: var(--badge-center);
-  }
-  .chain-node:last-child::before {
-    bottom: auto;
-    height: calc(var(--badge-center) + var(--badge) / 2 + var(--chain-gap) / 2);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seek-input::-webkit-slider-thumb,
-  .slider::-webkit-slider-thumb {
+  .range-input::-webkit-slider-thumb,
+  .meter::-webkit-progress-value {
     transition: none;
   }
 }
