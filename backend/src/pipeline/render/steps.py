@@ -15,6 +15,7 @@ import restore
 import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
 from inference import infer, pad, unpad, writable_plane
+from upscale import upscale
 from vapoursynth import core
 
 Step = Callable[[dict[str, Any], vs.VideoNode, Color, vs.VideoNode], vs.VideoNode]
@@ -82,30 +83,6 @@ def announce(clip: vs.VideoNode, source: vs.VideoNode, color: Color) -> None:
         + "\n"
     )
     sys.stderr.flush()
-
-
-def _upscale(
-    step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
-) -> vs.VideoNode:
-    inference = step["inference"]
-    padded, right, bottom = pad(to_rgb(clip, color))
-    fixed = inference.get("fixed")
-
-    if fixed and [padded.height, padded.width] != fixed:
-        raise ValueError(
-            f"Model '{step['model']}' only accepts {fixed[1]}×{fixed[0]} input, "
-            f"so it cannot process a {clip.width}×{clip.height} frame"
-        )
-
-    out = infer(
-        [padded],
-        inference,
-        step["streams"],
-        scale=inference.get("scale") or 1,
-        requested=step.get("tile"),
-    )
-
-    return unpad(out, right, bottom, (padded.width, padded.height))
 
 
 def _interpolate(
@@ -218,7 +195,7 @@ def _y4m_depth(bits: int) -> int:
 
 
 _STEPS: dict[str, Step] = {
-    "upscale": _upscale,
+    "upscale": upscale,
     "interpolate": _interpolate,
     "restore": restore.apply,
 }

@@ -4,7 +4,46 @@ from __future__ import annotations
 
 import pytest
 
-from pipeline.render.tiling import ALIGN, OVERLAP, pad_for, tile_for
+from pipeline.render.tiling import ALIGN, OVERLAP, pad_for, tile_for, tile_line, tiles_across
+
+
+@pytest.mark.parametrize(
+    ("length", "tile", "overlap", "expected"),
+    [
+        (3840, 1024, 32, 4),
+        (2160, 1024, 32, 3),
+        (100, 64, 0, 2),
+        (64, 64, 16, 1),
+        (3840, 512, 32, 8),
+    ],
+)
+def test_tiles_that_share_an_overlap_cover_a_side_exactly(
+    length: int, tile: int, overlap: int, expected: int
+) -> None:
+    assert tiles_across(length, tile, overlap) == expected
+
+    covered = tiles_across(length, tile, overlap) * (tile - overlap) + overlap
+
+    assert covered >= length  # nothing is left out
+    assert covered - (tile - overlap) < length  # and no tile is spare
+
+
+def test_the_tiling_is_said_in_one_line_for_the_job_log() -> None:
+    size, overlap = tile_for(3840, 2160, ceiling=(4096, 4096), scale=2, output_cap=2048)
+
+    assert size is not None and overlap is not None
+    assert tile_line(3840, 2160, size, overlap) == (
+        "Tiling 3840×2160 · 1024×1024 · 32 px overlap · 4 × 3"
+    )
+
+
+def test_an_axis_left_whole_is_not_counted_as_tiled() -> None:
+    size, overlap = tile_for(100, 8000, ceiling=(4096, 4096))
+
+    assert size is not None and overlap is not None
+    assert tile_line(100, 8000, size, overlap) == (
+        "Tiling 100×8000 · 100×4096 · 32 px overlap · 1 × 2"
+    )
 
 
 def test_a_frame_the_engine_takes_runs_whole() -> None:

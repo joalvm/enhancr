@@ -223,6 +223,22 @@ def test_defaults_fill_in_for_a_spec_an_older_version_wrote(fake_runtime: Path) 
 
     assert plan["steps"][0]["streams"] == 4
     assert plan["steps"][0]["tile"] is None
+    assert plan["steps"][0]["target"] is None
+
+
+def test_an_upscale_carries_the_size_asked_as_its_target(fake_runtime: Path) -> None:
+    plan = build_plan(job({**UPSCALE, "size": 2160}, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["steps"][0]["target"] == 2160
+
+
+@pytest.mark.parametrize("size", [2000, 0, -2160, "2160", 2160.0, True])
+def test_a_size_outside_the_standard_list_is_a_malformed_job(fake_runtime: Path, size: Any) -> None:
+    with pytest.raises(BackendError) as failure:
+        build_plan(job({**UPSCALE, "size": size}, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert failure.value.code == "bad-request"
+    assert repr(size) in failure.value.message
 
 
 def test_a_number_out_of_range_is_a_malformed_job(fake_runtime: Path) -> None:

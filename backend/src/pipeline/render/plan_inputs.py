@@ -12,6 +12,7 @@ from ..engines.onnx_inputs import fixed_size, takes_half
 from ..engines.onnx_inputs import inputs as onnx_inputs
 from ..errors import BAD_REQUEST, NOT_FOUND, UNAVAILABLE, BackendError
 from ..models.catalog import model_file, model_scale
+from .sizing import OUTPUT_SIZES
 
 CONTAINERS = ("mkv", "mp4", "webm")
 CODECS = ("auto", "hevc", "h264", "av1")
@@ -134,6 +135,18 @@ def parse_number(
         raise BackendError(BAD_REQUEST, f"{where} must be between {low} and {high}, got {value!r}")
 
     return value
+
+
+def parse_size(raw: Any, label: str) -> int | None:
+    """The short side the picture must end with; None for a step saved before sizes existed."""
+    if raw is None:
+        return None
+
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw not in OUTPUT_SIZES:
+        sizes = ", ".join(str(size) for size in OUTPUT_SIZES)
+        raise BackendError(BAD_REQUEST, f"{label}: size must be one of {sizes}, got {raw!r}")
+
+    return raw
 
 
 def parse_tile(raw: Any, label: str) -> tuple[int, int]:

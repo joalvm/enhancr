@@ -37,11 +37,14 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
 
 ## Fuera
 
-- Hacer que la interpolación a 4K quepa en 8 GB: RIFE no trocea; es un límite del hardware. Solo se
-  nombra el error.
+- Trocear RIFE para que la interpolación quepa en cualquier tarjeta: no trocea. Con un flujo cabe
+  en 8 GB a 4K, que es como corre tras `pasadas-en-disco-y-flujos.md`.
+- Que las pasadas del modelo no convivan en la tarjeta y que cada modelo reciba los flujos que
+  caben: `pasadas-en-disco-y-flujos.md`, que toma las deudas 2 y 5 de este plan.
 - El texto «Vacía» de la tira de la cola y la revisión de las pantallas nuevas en claro, alto
   contraste y densidad compacta: van en otro plan.
 - Cambiar `@fontsource-variable/inter` de rango a versión exacta.
+- 120 fps como tope, e interpolar a factores que no sean 2, 3 o 4 (de 24 a 60 fps pediría ×2,5).
 
 ## Deudas
 
@@ -76,6 +79,8 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
 | Reintentar por bloques        | —                                           | no entra  | `upscaleStepSchema.tiling` y `render/tiling.py` ya trocean; falta pedirlo al reintentar.                                                      |
 | Fuente monoespaciada          | `@fontsource-variable/jetbrains-mono`       | **entra** | 5.3.0 exacta, licencia OFL-1.1, publicada 2026-07-19 (`npm view`). Misma vía que Inter: archivo local, sin red, sin CSP nueva.                  |
 | Fuente monoespaciada (alt.)   | Cascadia Mono del sistema                   | no entra  | Solo en Windows 11 reciente; en el resto las cifras salen en otra fuente y no cuadran con los boards.                                          |
+| Ajustar al tamaño elegido     | `resize.Bicubic`, `resize.Lanczos` del core | no entra  | Ya vienen con el runtime de VapourSynth: no hay dependencia nueva que fijar.                                                                  |
+| Tamaños y tope de cadencia    | —                                           | no entra  | Dos constantes en el contrato (`OUTPUT_SIZES`, `MAX_FRAME_RATE`); el backend guarda la misma lista, como hace con `MULTIPLIERS`.               |
 
 ## Dónde vive cada pieza
 
@@ -88,6 +93,13 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   `apps/desktop/src/main/services/job-transitions.ts`, junto a las demás transiciones.
 - La fuente es de la app de escritorio (es quien empaqueta): dependencia de `apps/desktop`; el
   token `--font-mono` sigue en `packages/ui`.
+- `size` de un paso de ampliación cruza renderer → backend: va en `upscaleStepSchema`
+  (`packages/contracts/src/job.ts`), con la lista de tamaños al lado. Cómo llegar hasta ese tamaño
+  (pasadas del modelo y ajustes) solo lo necesita el backend: `backend/src/pipeline/render/sizing.py`.
+  Qué tamaños se ofrecen solo lo decide la interfaz:
+  `apps/desktop/src/renderer/features/workspace/lib/output-size.ts`.
+- Lo que la memoria de la tarjeta cuesta al correr no vive aquí: el corte por modelos, las pasadas
+  en disco y el reparto de flujos están en `pasadas-en-disco-y-flujos.md`.
 
 ## Fases
 
@@ -272,4 +284,182 @@ contains apps/desktop/package.json "@fontsource-variable/jetbrains-mono"
 contains apps/desktop/src/renderer/styles/app.css "@fontsource-variable/jetbrains-mono"
 contains packages/ui/src/styles/scales.css "JetBrains Mono Variable"
 absent packages/ui/src/styles/scales.css "nothing to bundle"
+```
+
+### [x] Fase 6: el backend deja la imagen en el tamaño elegido
+
+**Objetivo.** Un paso de ampliación lleva un tamaño de salida de la lista estándar — 720p, 1080p,
+2K, 4K, medidos por el lado corto — y el backend entrega ese tamaño sea cual sea el factor del
+modelo: lo pasa las veces que hagan falta y ajusta con el escalador normal lo que falte o sobre.
+
+**Cambios.**
+
+- `packages/contracts/src/job.ts`: `OUTPUT_SIZES` (`720`, `1080`, `1440`, `2160`) y
+  `MAX_FRAME_RATE` (`60`). `upscaleStepSchema` gana `size: outputSizeSchema.optional()`: ausente
+  solo en cadenas guardadas antes de existir los tamaños; entonces manda el factor del modelo,
+  como hasta ahora.
+- `backend/src/pipeline/render/sizing.py` (nuevo, stdlib): `target_size(width, height,
+  short_side)`, la imagen con ese lado corto y la misma forma con ambos lados pares; `route(width,
+  height, scale, short_side)`, que dice cuántas pasadas del modelo lleva y qué ajuste va entre las
+  pasadas y al final; y `asked`, la ruta que corre un paso:
+  - el tamaño cabe en una pasada del modelo (con un 5 % de holgura en el lado corto, para que unos
+    píxeles no fuercen otra pasada): una pasada y, si el resultado no es el elegido, se reduce o se
+    estira al final;
+  - no cabe: modelo, ajuste a «tamaño elegido ÷ factor del modelo» y modelo otra vez, que cae
+    exacto. Nunca más de dos pasadas, y ninguna imagen mayor que el mayor entre «vídeo × factor» y
+    el tamaño elegido.
+  - sin tamaño (una cadena guardada antes de que existieran): el modelo solo, si con eso no pasa de
+    4K por el lado corto; si pasa, una pasada y una reducción a 4K (`LARGEST`, la misma cifra del
+    contrato). Nunca sale un archivo de más de 4K.
+- `backend/src/pipeline/render/upscale.py` (nuevo, dentro de VSPipe): el paso de ampliación,
+  sacado de `steps.py`: relleno → modelo → recorte en cada pasada; `resize.Bicubic` al estirar y
+  `resize.Lanczos` al reducir. Escribe en stderr el camino que toma (`Upscale to 3840×2160 · ×2
+  twice, via 1920×1080`), que llega al registro del trabajo.
+- `backend/src/pipeline/render/plan_inputs.py` y `plan.py`: `size` se valida contra la lista
+  (`BAD_REQUEST`, con el tamaño recibido) y entra al plan como `target`.
+- `backend/src/pipeline/render/inference.py`: cuando trocea, escribe en stderr
+  `Tiling 3840×2160 · 960×544 · 32 px overlap · 5 × 4`. Saldar la fase 4.
+- Tests: `backend/tests/render/test_sizing.py` (nuevo), `test_plan.py` (`target` y su rechazo),
+  `test_tiling.py` (la línea de bloques).
+
+**No hacer.** No aplicar el tope de 60 fps en el backend: el contrato ya solo trae 2, 3 y 4, y
+elegir la cadencia es de la interfaz (fase 7). No un paso «redimensionar» aparte: el ajuste vive
+dentro de la ampliación. No tocar el escalado de la restauración ni de los rostros.
+
+**Cierre.** `pnpm verify` en verde. Con la app compilada: un 1080p ampliado a 2K termina en
+2560×1440 y otro a 4K en 3840×2160 (ffprobe a la salida), y el registro de cada uno dice su camino.
+
+**Cerrada (2026-12-05).** Los dos trabajos de 1080p terminaron en 2560×1440 y en 3840×2160 en 24 s
+cada uno, y sus registros dicen `Upscale to 2560×1440 · ×2 once, then resized` y `Upscale to
+3840×2160 · ×2 once`. Medidos el 2026-12-04 sobre esta misma fase.
+
+La ruta de dos pasadas (720p a 4K) no se cierra aquí: con las dos pasadas en un mismo grafo la
+tarjeta de 8 GB se desborda (7,8 GB de vídeo y unos 3 GB compartidas, 150 s sin pasar del 6 %,
+2026-12-04). Se cierra en `pasadas-en-disco-y-flujos.md`, fase 1, donde cada pasada corre sola.
+
+```check
+contains packages/contracts/src/job.ts "OUTPUT_SIZES"
+contains backend/src/pipeline/render/plan.py "target"
+file backend/src/pipeline/render/sizing.py
+tested backend/src/pipeline/render/sizing.py
+file backend/tests/render/test_sizing.py
+contains backend/src/pipeline/render/sizing.py "LARGEST"
+file backend/src/pipeline/render/upscale.py
+contains backend/src/pipeline/render/upscale.py "asked"
+contains backend/src/pipeline/render/inference.py "sys.stderr.write"
+```
+
+### [ ] Fase 7: se elige por tamaño y por fotogramas, con tope de 4K y 60 fps
+
+**Objetivo.** La ampliación se elige por tamaño de salida (720p, 1080p, 2K, 4K) y la interpolación
+por los fotogramas por segundo que deja. Solo se ofrecen los que el vídeo admite, los demás se ven
+bloqueados con su motivo, y ningún resultado pasa de 4K ni de 60 fps.
+
+**Cambios.**
+
+- `apps/desktop/src/renderer/features/workspace/lib/facts.ts` (nuevo, sacado de `stages.ts`): qué es
+  un clip en un punto de la cadena (`Facts`, `NO_FACTS`, `sourceFacts`, `dimensionsOf`), para que las
+  reglas de tamaño y las etapas lo compartan sin depender la una de la otra.
+- `lib/output-size.ts` (nuevo): `sizesOffered` — los tamaños al menos un quinto mayores que el lado
+  corto del vídeo —, `sizeOf` (misma forma, lados pares), `sizeAllowed`, `defaultSize` (lo que el
+  factor del modelo da, al tamaño estándar más cercano), `passes` (una o dos), `sizeOptions` (cada
+  tamaño como opción; los que no sirven, bloqueados con su motivo; el que un paso ya tiene sigue a la
+  mano) y `sizeLimit` (`already4k`, `past4k`).
+- `lib/frame-rate.ts` (nuevo): `MULTIPLIERS`, `rateAllowed`, `smoothest` (el mayor factor que no pasa
+  de 60) y `rateLimit` (`already60`, `past60`).
+- `lib/submit-block.ts` (nuevo, sacado de `steps.ts`): `blockOfVideo`, con el bloque nuevo
+  `needsSize` — un paso pide un tamaño o una cadencia que este vídeo no admite, por ejemplo después
+  de abrir otro vídeo. Lo leen los botones, la vista previa y las acciones de encolar y previsualizar.
+- `lib/stages.ts`: un paso con `size` deja la imagen en ese tamaño.
+- `lib/steps.ts`: `newUpscale` lleva `size`; un paso nuevo pide el tamaño que su modelo hace del clip
+  al que se añade (`newStep` lo recibe).
+- `lib/presets.ts`: cada preajuste se arma de partes que caen solas cuando el vídeo no las necesita
+  (un 4K no se amplía; un vídeo a 60 fps no se suaviza) y dice por qué no se puede cargar
+  (`needsVideo`, `needsModel`, o el motivo del vídeo). «Ampliar a 4K» pide 2160 con un solo paso; los
+  que ampliaban ×2 piden el tamaño más cercano a lo que da el modelo; «Movimiento más fluido» toma el
+  mayor factor que no pasa de 60 (×2 para el cine, que ningún factor entero lleva a 60).
+- `lib/options.ts` y `lib/summary.ts`: `smoothnessOptions` nombra la cadencia que deja («48 fps») y
+  bloquea la que pasa de 60; el menú de modelos dice las pasadas que necesita cada uno.
+  `shell/job-summary.ts`: un paso con tamaño se nombra por él («Lo deja en 4K»; «4K» en la receta).
+- Los preajustes dejan de ser tarjetas: se quitan `inspector/body/PresetPicker.tsx` y
+  `PresetButton.tsx`, y `inspector/header/PresetSelect.tsx` queda siempre en la cabecera. Con la
+  cadena vacía dice «Cargar un preajuste»; elegir uno carga sus mejoras en la cadena de abajo, y el
+  que no sirve para el vídeo se ve bloqueado con su motivo. `inspector/body/InspectorBody.tsx` pone
+  una línea mientras la cadena está vacía.
+- `inspector/editors/UpscaleEditor.tsx`: «Tamaño de salida» arriba; el modelo pasa a *Avanzado*, sin
+  el segmentado de escala. `inspector/editors/InterpolateEditor.tsx` usa las opciones nuevas.
+- `inspector/body/AddStep.tsx`: «Aumentar resolución» y «Suavizar movimiento» bloqueados con su
+  motivo cuando el vídeo no deja.
+- `packages/ui`: `Select` y `Menu` pasan a respetar `disabled` en una opción — el foco y las flechas
+  saltan las rehusadas (`overlay/Select.tsx`, `overlay/Menu.tsx`, `overlay/Popup.tsx`,
+  `hooks/use-popup.ts`); `Select` gana `placeholder`.
+- `packages/i18n/src/lang/en/workspace.json` y `es/workspace.json`: los textos nuevos;
+  `preset.name.smooth` pasa a «Movimiento más fluido», que ya no promete 60.
+- `docs/DESIGN.md` (*Pantallas* → inspector): el paso de ampliación elige tamaño; los preajustes son
+  un selector.
+
+**No hacer.** No ofrecer 120 fps. No juzgar en la interfaz un paso guardado sin tamaño: va por su
+modelo y el backend lo deja en 4K a lo sumo. No repetir en el backend lo que la interfaz ya no deja
+pedir.
+
+**Cierre.** `pnpm verify` en verde. Con la app: un 1080p ofrece 2K y 4K; un 4K muestra «Aumentar
+resolución» bloqueado y dice que ya está en 4K; un vídeo de 24 fps solo deja 48 fps; el selector carga
+«Restaurar video antiguo» y la cadena aparece debajo. En oscuro, claro y compacta a 1280 px.
+
+```check
+file apps/desktop/src/renderer/features/workspace/lib/output-size.ts
+tested apps/desktop/src/renderer/features/workspace/lib/output-size.ts
+file apps/desktop/src/renderer/features/workspace/lib/frame-rate.ts
+tested apps/desktop/src/renderer/features/workspace/lib/frame-rate.ts
+file apps/desktop/src/renderer/features/workspace/lib/submit-block.ts
+tested apps/desktop/src/renderer/features/workspace/lib/submit-block.ts
+file apps/desktop/src/renderer/features/workspace/lib/facts.ts
+contains apps/desktop/src/renderer/features/workspace/lib/steps.ts "defaultSize"
+contains apps/desktop/src/renderer/features/workspace/inspector/editors/UpscaleEditor.tsx "sizeOptions"
+matches packages/ui/src/components/overlay/Menu.tsx /disabled=\{option\.disabled\}/
+matches packages/ui/src/components/overlay/Select.tsx /disabled=\{option\.disabled\}/
+contains packages/i18n/src/lang/es/workspace.json "already4k"
+no-file apps/desktop/src/renderer/features/workspace/inspector/body/PresetPicker.tsx
+absent apps/desktop/src/renderer/features/workspace/inspector/editors/UpscaleEditor.tsx "SCALES"
+```
+
+### [ ] Fase 8: las deudas de conducta y de dibujo
+
+**Objetivo.** Pagadas las deudas que dejó la revisión con la app abierta: al reabrir con un trabajo
+a medias la tira ya no muestra el avance del intento interrumpido, el pie del inspector no se tapa a
+1280 px y los datos de «Entrada» no parten en dos líneas en densidad compacta. Las otras tres se
+explican aquí o se pagan en otro plan.
+
+**Cambios.**
+
+- Deuda 1 (código del 2026-12-05): `apps/desktop/src/main/services/job-transitions.ts` exporta
+  `interruptedPatch()`: lo que un trabajo a medias vuelve al reabrir — a la cola, sin etapa, sin
+  error y sin salida. `services/job-queue-disk.ts` lo aplica en vez de solo cambiar el estado, que
+  dejaba `progress`, `fps`, `etaSeconds` y `currentFrame` del intento viejo hasta que el nuevo
+  informaba su primer fotograma. `retryPatch` usa el mismo parche. Test en
+  `apps/desktop/tests/unit-node/services/jobs-persistence.test.ts`.
+- Deuda 3: `inspector/footer/OutputDetails.tsx`. Las cifras de la estimación no encogen
+  (`whitespace-nowrap`) y su contenedor sí (`min-w-0`), así desbordan sobre «Formato y códec». La
+  fila parte cuando no cabe: `flex-wrap`, y el enlace a la derecha con `ml-auto` en vez del relleno.
+- Deuda 6: `inspector/body/SourceCard.tsx`. Los datos de «Entrada» van cada uno entero
+  (`whitespace-nowrap`) y con menos aire entre ellos: `720p · 24 fps · 9,2 MB` entra en una línea en
+  compacta a 1280 px; lo que no cabe parte entre datos, nunca dentro de uno.
+- Deuda 4, sin código: la ampliación no pasa de 4K desde la fase 7, así que el 8K ya no se pide. Los
+  3–4 minutos eran las dos sondas de codificador agotando su espera (60 s cada una) con la tarjeta
+  ocupada por VSPipe; con la tarjeta libre la misma sonda pasa en menos de 1 s.
+- Deudas 2 y 5, sin código aquí: la causa medida es la misma en las dos — cada flujo cuesta diez
+  veces lo que `engines/fit.py` supone, y Windows deja seguir por memoria compartida en vez de
+  fallar —. Se pagan en `pasadas-en-disco-y-flujos.md`, fase 3.
+
+**No hacer.** No rehacer la revisión de pantallas en claro, alto contraste y compacta: va en otro
+plan. No tocar el texto «Vacía» de la tira.
+
+**Cierre.** `pnpm verify` en verde. Con la app compilada a 1280 px, en oscuro, claro y compacta: en
+el pie ninguna cifra se monta sobre otra y la tarjeta «Entrada» pone sus datos en una línea.
+
+```check
+contains apps/desktop/src/main/services/job-transitions.ts "interruptedPatch"
+contains apps/desktop/src/main/services/job-queue-disk.ts "interruptedPatch"
+contains apps/desktop/src/renderer/features/workspace/inspector/footer/OutputDetails.tsx "flex-wrap"
+contains apps/desktop/src/renderer/features/workspace/inspector/body/SourceCard.tsx "whitespace-nowrap"
 ```

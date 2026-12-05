@@ -15,6 +15,7 @@ from .plan_inputs import (
     parse_model_id,
     parse_number,
     parse_output,
+    parse_size,
     parse_streams,
     parse_tile,
     preload_libraries,
@@ -106,6 +107,7 @@ def _upscale(step: dict[str, Any], label: str) -> dict[str, Any]:
         "kind": "upscale",
         "model": model_id,
         "inference": resolve_inference(model_id, label),
+        "target": parse_size(step.get("size"), label),
         "tile": list(tile) if tile is not None else None,
         "streams": parse_streams(step, label),
     }

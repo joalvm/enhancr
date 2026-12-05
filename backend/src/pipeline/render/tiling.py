@@ -58,6 +58,28 @@ def tile_for(  # noqa: PLR0913 — keyword-only constraints keep tiling policy e
     return [tile_w, tile_h], [overlap_x, overlap_y]
 
 
+def tiles_across(length: int, tile: int, overlap: int) -> int:
+    """How many tiles of `tile` pixels, sharing `overlap` with their neighbours, cover one side."""
+    if tile >= length:
+        return 1
+
+    strides = length - tile
+    reach = tile - overlap
+
+    return strides // reach + 1 + (strides % reach > 0)
+
+
+def tile_line(width: int, height: int, tile: list[int], overlap: list[int]) -> str:
+    """The tiling in one line, for the job log."""
+    columns = tiles_across(width, tile[0], overlap[0])
+    rows = tiles_across(height, tile[1], overlap[1])
+    shared = overlap[0] if columns > 1 else overlap[1]
+
+    return (
+        f"Tiling {width}×{height} · {tile[0]}×{tile[1]} · {shared} px overlap · {columns} × {rows}"
+    )
+
+
 def pad_for(width: int, height: int) -> tuple[int, int]:
     """(right, bottom) pixels to add so both sides sit on the inference grid."""
     right = -width % ALIGN
