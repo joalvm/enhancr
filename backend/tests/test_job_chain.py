@@ -76,7 +76,8 @@ def test_a_chain_of_models_runs_one_at_a_time_and_saves_what_the_one_before_made
     first = job.standing_when("Pass 1 of 2 saved")
 
     assert (first["frame"], first["totalFrames"]) == (16, 48), f"{told}\n{job.log}"
-    assert first["etaSeconds"] > 0, f"{told}\n{job.log}"
+    # Never "nothing left" at the first leg's end; with no speed measured yet, no estimate at all.
+    assert first["etaSeconds"] != 0, f"{told}\n{job.log}"
     assert len(frames) > 2, job.log
     assert frames == sorted(frames), told
     assert progress[-1]["frame"] == progress[-1]["totalFrames"] == 48, told
