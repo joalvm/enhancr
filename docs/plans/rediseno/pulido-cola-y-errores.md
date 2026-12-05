@@ -77,6 +77,10 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   «Suavizar movimie…»); en compacta tiene 96,8 px, y «Aumentar resolución» 103,4 de 129,2. De antes
   de este plan: la fila del paso no cambia aquí. Visto al revisar la fase 7. Cambiar dónde va la
   ficha (a la línea del resumen, con el interruptor solo en la del nombre) es decisión de diseño.
+- «Reintentar por bloques» no sabe qué paso agotó la memoria: pone bloques en las ampliaciones y
+  nada más. Si el culpable es un paso que no trocea, el reintento muere igual —interpolación ×2 en
+  4K a 16 flujos detrás de una ampliación, visto al cerrar la fase 4—. Lo resuelve repartir los
+  flujos por lo que cabe en la tarjeta: `pasadas-en-disco-y-flujos.md`, fase 3.
 
 ## Librerías antes que código
 
@@ -214,7 +218,7 @@ contains apps/desktop/src/renderer/features/workspace/viewer/PreviewStatus.tsx "
 file apps/desktop/tests/unit-node/services/preview.test.ts
 ```
 
-### [ ] Fase 4: reintentar por bloques tras quedarse sin memoria
+### [x] Fase 4: reintentar por bloques tras quedarse sin memoria
 
 **Objetivo.** Un trabajo fallido con `gpu-memory` que tiene algún paso de ampliación sin bloques
 ofrece «Reintentar por bloques»: vuelve a la cola con `tiling` encendido en esos pasos.
@@ -241,22 +245,27 @@ ofrece «Reintentar por bloques»: vuelve a la cola con `tiling` encendido en es
 **No hacer.** No encender bloques solo en el siguiente intento automático: lo pide la persona. No
 tocar interpolación ni restauración: no trocean.
 
-**Cierre.** `pnpm verify` en verde. Con `pnpm dev`: forzar `gpu-memory` en una ampliación ×4 de un
-4K, pulsar «Reintentar por bloques»; el trabajo vuelve a la cola y el log del backend muestra el
-tamaño de bloque.
+**Cierre.** `pnpm verify` en verde. Con la app compilada: un trabajo con un paso de ampliación muere
+con `gpu-memory` de verdad, la cola ofrece «Reintentar por bloques», y al pulsarlo el trabajo vuelve
+a la cola con bloques en ese paso y su registro dice el tamaño de bloque.
 
-**Sin cerrar (2026-12-04).** El botón está y se ve bien en todos los temas, densidades e inglés; al
-pulsarlo el trabajo vuelve a la cola con `tiling: true` y termina por bloques (720p ×2 a 16 flujos:
-56 s a 5,1 fps; sin bloques iba a 0,3 fps). Faltan dos cosas del cierre: forzar el fallo con una
-ampliación ×4 de un 4K no llega a la GPU en este equipo (el estado fallido se forzó sembrando el
-trabajo en la cola), y el registro del trabajo no dice el tamaño de bloque porque ningún módulo del
-backend lo escribe.
+**Cerrada (2026-12-05).** Un trabajo con un paso de ampliación muere con `gpu-memory` de verdad:
+ampliación de 1080p a 4K a 4 flujos seguida de interpolación ×2 en 4K a 16 flujos; VSPipe sale con
+`'cudaMalloc(&d_context_allocation.data, buffer_size)' failed: out of memory`. La cola dice «La
+tarjeta gráfica se quedó sin memoria con este video…» y ofrece «Reintentar por bloques». Pulsado, el
+trabajo vuelve a la cola con `tiling: true` en la ampliación y nada más cambia; su registro dice
+`Upscale to 3840×2160 · ×2 once` y `Tiling 1920×1088 · 512×512 · 32 px overlap · 4 × 3`. El reintento
+vuelve a morir con `gpu-memory`: quien agota la memoria aquí es la interpolación, que no trocea y
+conserva sus 16 flujos (deuda de abajo). Una ampliación sola no se deja matar en este equipo: 1080p y
+1440p a 4K con 16 flujos y sin bloques siguen por memoria compartida a 0,1 y 0,06 fps (40 % en 300 s
+y 33 % en 420 s) sin fallar.
 
 ```check
 contains packages/contracts/src/ipc.ts "tiled"
 contains apps/desktop/src/main/services/job-transitions.ts "tiling: true"
 contains packages/i18n/src/lang/es/queue.json "retryTiled"
 contains apps/desktop/src/renderer/features/queue/detail/QueueDetailError.tsx "gpu-memory"
+contains backend/src/pipeline/render/inference.py "tile_line"
 ```
 
 ### [x] Fase 5: JetBrains Mono empaquetada para las cifras
@@ -325,8 +334,9 @@ modelo: lo pasa las veces que hagan falta y ajusta con el escalador normal lo qu
   twice, via 1920×1080`), que llega al registro del trabajo.
 - `backend/src/pipeline/render/plan_inputs.py` y `plan.py`: `size` se valida contra la lista
   (`BAD_REQUEST`, con el tamaño recibido) y entra al plan como `target`.
-- `backend/src/pipeline/render/inference.py`: cuando trocea, escribe en stderr
-  `Tiling 3840×2160 · 960×544 · 32 px overlap · 5 × 4`. Saldar la fase 4.
+- `backend/src/pipeline/render/inference.py`: cuando el modelo trocea, escribe en stderr lo que
+  recibe y en qué trozos (`Tiling 1920×1088 · 512×512 · 32 px overlap · 4 × 3`: un 1080p
+  completado a la rejilla, por bloques), que llega al registro del trabajo. Saldar la fase 4.
 - Tests: `backend/tests/render/test_sizing.py` (nuevo), `test_plan.py` (`target` y su rechazo),
   `test_tiling.py` (la línea de bloques).
 
