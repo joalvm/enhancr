@@ -69,6 +69,14 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   parten en dos líneas a partir de 21 caracteres («720p · 24 fps · 9,2 MB»): la línea tiene 142 px
   y la fuente pide 145 (Cascadia Mono, 142). Visto al revisar la fase 5; la revisión de pantallas
   en compacta va en otro plan.
+- En tema claro, la etiqueta del escenario («Original 1080p») es ilegible: `PictureLabel` escribe
+  con el color de texto del tema sobre una píldora oscura que es la misma en los dos temas
+  (`--label`). De antes de este plan; visto al revisar la fase 7 en claro.
+- El nombre de un paso se recorta cuando el paso lleva ficha de cifra y el inspector tiene barra
+  de desplazamiento: en cómoda a 1280 px «Suavizar movimiento» tiene 128,8 px y pide 129,6 (sale
+  «Suavizar movimie…»); en compacta tiene 96,8 px, y «Aumentar resolución» 103,4 de 129,2. De antes
+  de este plan: la fila del paso no cambia aquí. Visto al revisar la fase 7. Cambiar dónde va la
+  ficha (a la línea del resumen, con el interruptor solo en la del nombre) es decisión de diseño.
 
 ## Librerías antes que código
 
@@ -349,7 +357,7 @@ contains backend/src/pipeline/render/upscale.py "asked"
 contains backend/src/pipeline/render/inference.py "sys.stderr.write"
 ```
 
-### [ ] Fase 7: se elige por tamaño y por fotogramas, con tope de 4K y 60 fps
+### [x] Fase 7: se elige por tamaño y por fotogramas, con tope de 4K y 60 fps
 
 **Objetivo.** La ampliación se elige por tamaño de salida (720p, 1080p, 2K, 4K) y la interpolación
 por los fotogramas por segundo que deja. Solo se ofrecen los que el vídeo admite, los demás se ven
@@ -397,6 +405,20 @@ bloqueados con su motivo, y ningún resultado pasa de 4K ni de 60 fps.
   `preset.name.smooth` pasa a «Movimiento más fluido», que ya no promete 60.
 - `docs/DESIGN.md` (*Pantallas* → inspector): el paso de ampliación elige tamaño; los preajustes son
   un selector.
+- De la revisión a 1280 px (2026-12-05). El selector de la cabecera se salía de su contenedor y su
+  lista, de la ventana:
+  - `packages/ui/src/components/overlay/Select.tsx`: el disparador lleva `max-w-full`. Un
+    `<button>` mide lo que su contenido por más que sea `flex`, y el texto que no parte cuenta
+    entero: en compacta su contenedor se encogía a 196 px y el botón seguía en 232.
+  - `inspector/header/PresetSelect.tsx`: sin «Preajuste» delante del nombre. Con la palabra, la fila
+    no cabía en el inspector ni en cómoda (4 px) ni en compacta (22 px), y al enfocar lo que
+    sobresalía el documento entero se desplazaba 21 px a la izquierda.
+  - `packages/ui/src/styles/index.css` y `renderer/app/App.tsx`: la lista se acota a la ventana por
+    sus dos lados (solo se daba la vuelta arriba/abajo, y un disparador pegado a la derecha con la
+    cadena vacía la sacaba) y el marco de la app pasa a `overflow-clip`, que no es un contenedor de
+    desplazamiento: con `overflow: hidden` el marco sigue desplazándose a lo que se enfoca dentro.
+  - Tests: `packages/ui/tests/styles/popup.test.ts` y `packages/ui/tests/overlay/select-trigger.test.tsx`
+    (nuevos) y un caso más en `apps/desktop/tests/unit-dom/renderer/PresetSelect.test.tsx`.
 
 **No hacer.** No ofrecer 120 fps. No juzgar en la interfaz un paso guardado sin tamaño: va por su
 modelo y el backend lo deja en 4K a lo sumo. No repetir en el backend lo que la interfaz ya no deja
@@ -405,6 +427,16 @@ pedir.
 **Cierre.** `pnpm verify` en verde. Con la app: un 1080p ofrece 2K y 4K; un 4K muestra «Aumentar
 resolución» bloqueado y dice que ya está en 4K; un vídeo de 24 fps solo deja 48 fps; el selector carga
 «Restaurar video antiguo» y la cadena aparece debajo. En oscuro, claro y compacta a 1280 px.
+
+**Cerrada (2026-12-05).** Con la app compilada en una ventana real de 1280×800, en oscuro, claro,
+alto contraste y compacta: un 1080p ofrece 2K y 4K (720p y 1080p bloqueados: «El video ya tiene este
+tamaño o más»); un 4K bloquea «Ampliar a 4K» y «Aumentar resolución» con «Este video ya está en 4K o
+más»; un vídeo de 24 fps deja 48 fps y bloquea 72 y 96 («Pasa de 60 fps»). El selector carga
+«Restaurar video antiguo» y la cadena aparece debajo (3 pasos en 1080p, 2 en 4K: no se amplía). Por
+teclado, el foco salta las opciones rehusadas y vuelve al disparador al cerrar. Tras los arreglos de
+arriba, las cinco listas quedan dentro de la ventana, la cabecera no desborda en ninguna densidad y
+el documento no se desplaza. Quedan apuntadas arriba dos deudas vistas en esta revisión, las dos de
+antes del plan.
 
 ```check
 file apps/desktop/src/renderer/features/workspace/lib/output-size.ts
@@ -421,6 +453,10 @@ matches packages/ui/src/components/overlay/Select.tsx /disabled=\{option\.disabl
 contains packages/i18n/src/lang/es/workspace.json "already4k"
 no-file apps/desktop/src/renderer/features/workspace/inspector/body/PresetPicker.tsx
 absent apps/desktop/src/renderer/features/workspace/inspector/editors/UpscaleEditor.tsx "SCALES"
+contains packages/ui/src/components/overlay/Select.tsx "max-w-full"
+absent apps/desktop/src/renderer/features/workspace/inspector/header/PresetSelect.tsx "caption"
+contains packages/ui/src/styles/index.css "min(anchor(left)"
+contains apps/desktop/src/renderer/app/App.tsx "overflow-clip"
 ```
 
 ### [ ] Fase 8: las deudas de conducta y de dibujo

@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PropsWithChildren, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
+import { CHOOSABLE } from '../../lib/popup-nav';
 
 /** Where focus goes when a list opens: the chosen entry, or an end of the list. */
 export type PopupEnter = 'first' | 'last' | 'selected';
@@ -13,14 +14,14 @@ type PopupProps = PropsWithChildren<{
 
 function entryToFocus(popup: HTMLDivElement, enter: PopupEnter): HTMLElement | undefined {
   if (enter === 'selected') {
-    const chosen = popup.querySelector<HTMLElement>('[aria-selected="true"]');
+    const chosen = popup.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled)');
 
     if (chosen !== null) {
       return chosen;
     }
   }
 
-  const entries = popup.querySelectorAll<HTMLElement>('[data-option]');
+  const entries = popup.querySelectorAll<HTMLElement>(CHOOSABLE);
 
   return enter === 'last' ? entries[entries.length - 1] : entries[0];
 }

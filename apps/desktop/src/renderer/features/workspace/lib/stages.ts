@@ -1,27 +1,9 @@
 import type { JobStep, ModelInfo, VideoProbe } from '@contracts';
 import { createI18n, formatFrameRate, formatInteger, type I18nInstance, type Locale } from '@i18n';
-import { framesOf } from '../../../media/format';
+import { dimensionsOf, type Facts, NO_FACTS, sourceFacts } from './facts';
+import { sizeOf } from './output-size';
 
 const DEFAULT_I18N = createI18n('en');
-
-/** What a clip is at one point of the chain; null is "not known", never a guess. */
-export type Facts = {
-  width: number | null;
-  height: number | null;
-  fps: number | null;
-  frames: number | null;
-};
-
-/** No clip to describe yet. */
-export const NO_FACTS: Facts = { width: null, height: null, fps: null, frames: null };
-
-export function sourceFacts(probe: VideoProbe | null): Facts {
-  if (probe === null) {
-    return NO_FACTS;
-  }
-
-  return { width: probe.width, height: probe.height, fps: probe.fps, frames: framesOf(probe) };
-}
 
 function multiply(value: number | null, factor: number | null): number | null {
   return value !== null && factor !== null ? value * factor : null;
@@ -30,13 +12,15 @@ function multiply(value: number | null, factor: number | null): number | null {
 /** The clip as it leaves one step. A step that does not touch a fact passes it through. */
 export function after(step: JobStep, input: Facts, model: ModelInfo | undefined): Facts {
   if (step.kind === 'upscale') {
+    const asked = step.size === undefined ? null : sizeOf(input.width, input.height, step.size);
+
+    if (asked !== null) {
+      return { ...input, ...asked };
+    }
+
     const scale = model?.scale ?? null;
 
-    return {
-      ...input,
-      width: multiply(input.width, scale),
-      height: multiply(input.height, scale),
-    };
+    return { ...input, width: multiply(input.width, scale), height: multiply(input.height, scale) };
   }
 
   if (step.kind === 'interpolate') {
@@ -69,15 +53,6 @@ export function stages(
   }
 
   return seen;
-}
-
-/** A picture's width and height as one writes them — `854×480`; not known without both. */
-export function dimensionsOf(facts: Facts): string | null {
-  if (facts.width === null || facts.height === null) {
-    return null;
-  }
-
-  return `${String(facts.width)}×${String(facts.height)}`;
 }
 
 type FactGroup = {

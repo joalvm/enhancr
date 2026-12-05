@@ -1,18 +1,27 @@
+import { OUTPUT_SIZES, type UpscaleStep } from '@contracts';
 import { useMessages } from '@i18n';
-import { Advanced, Field, Segmented, Select } from '@ui';
+import { Advanced, Field, Select } from '@ui';
 import { useStore } from 'zustand';
 import { modelFor } from '../../../../shell/job-summary';
+import { modelName } from '../../../../shell/model-label';
 import { modelsStore, selectCatalog } from '../../../../shell/models-store';
-import { modelOptions, SCALES, scaledModel } from '../../lib/models';
+import { modelOptions } from '../../lib/models';
+import { memberOf } from '../../lib/options';
+import { sizeOptions } from '../../lib/output-size';
 import { upscaleEffect } from '../../lib/summary';
 import { useStep } from '../hooks/use-step';
 import { useStepFacts } from '../hooks/use-step-facts';
 import { UpscaleAdvanced } from './UpscaleAdvanced';
 
+type UpscaleChange = Partial<Omit<UpscaleStep, 'id' | 'kind'>>;
+
 /** The uses whose models come with a sentence of their own about when to pick them. */
 const HINTED = ['liveAction', 'animation'] as const;
 
-/** Which model makes the picture bigger, and by how much; tiling is folded away under Advanced. */
+/** What the trigger says for a step saved without a size: it goes by its model. */
+const BY_MODEL = '';
+
+/** What size the picture ends at; which model gets it there, and whether it works in tiles, sit under Advanced. */
 export function UpscaleEditor() {
   const { t, i18n } = useMessages('workspace');
   const { t: tc } = useMessages('common');
@@ -27,57 +36,46 @@ export function UpscaleEditor() {
   const model = modelFor(step, catalog);
   const use = model?.use ?? null;
   const hint = HINTED.find((kind) => kind === use) ?? 'other';
-  const setModel = (id: string) =>
-    update((current) => (current.kind === 'upscale' ? { ...current, model: id } : current));
-  const scales = SCALES.map((scale) => {
-    const found = scaledModel(catalog, use, scale) !== undefined;
+  const set = (change: UpscaleChange) =>
+    update((current) => (current.kind === 'upscale' ? { ...current, ...change } : current));
+  const setSize = (value: string) => {
+    const size = memberOf(OUTPUT_SIZES, value);
 
-    return {
-      value: String(scale),
-      label: `${String(scale)}×`,
-      disabled: !found,
-      ...(found ? {} : { hint: t('upscale.noScale', { scale }) }),
-    };
-  });
+    if (size !== undefined) {
+      set({ size });
+    }
+  };
 
   return (
     <>
-      <Field label={t('upscale.model')}>
+      <Field label={t('upscale.size')}>
         <Select
-          label={t('upscale.model')}
-          options={modelOptions(
-            catalog,
-            'upscale',
-            step.model,
-            (option) => upscaleEffect(step, before, option, i18n),
-            i18n,
-          )}
-          value={step.model}
-          onChange={setModel}
+          label={t('upscale.size')}
+          options={sizeOptions(before, step.size, i18n)}
+          value={step.size === undefined ? BY_MODEL : String(step.size)}
+          placeholder={t('upscale.sizeUnset')}
+          onChange={setSize}
         />
       </Field>
-      <div className="flex items-center justify-between gap-2.5">
-        <span className="text-xs text-secondary">{t('upscale.scale')}</span>
-        <Segmented
-          label={t('upscale.scale')}
-          options={scales}
-          value={String(model?.scale ?? '')}
-          onChange={(value) => {
-            const next = scaledModel(catalog, use, Number(value));
-
-            if (next !== undefined) {
-              setModel(next.id);
-            }
-          }}
-        />
-      </div>
-      <p className="text-xs leading-snug text-muted">{t(`upscale.useHint.${hint}`)}</p>
       <Advanced
         label={tc('advanced')}
-        summary={t('upscale.tiledSummary', {
-          state: step.tiling ? t('upscale.yes') : t('upscale.no'),
-        })}
+        {...(model === undefined ? {} : { summary: modelName(model, i18n) })}
       >
+        <Field label={t('upscale.model')}>
+          <Select
+            label={t('upscale.model')}
+            options={modelOptions(
+              catalog,
+              'upscale',
+              step.model,
+              (option) => upscaleEffect(step, before, option, i18n),
+              i18n,
+            )}
+            value={step.model}
+            onChange={(id) => set({ model: id })}
+          />
+        </Field>
+        <p className="text-xs leading-snug text-muted">{t(`upscale.useHint.${hint}`)}</p>
         <UpscaleAdvanced />
       </Advanced>
     </>

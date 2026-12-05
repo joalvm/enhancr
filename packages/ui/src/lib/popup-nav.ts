@@ -1,5 +1,8 @@
 type Walk = (index: number, count: number) => number;
 
+/** The entries of a list that can be taken: the ones shown that are not disabled. */
+export const CHOOSABLE = '[data-option]:not(:disabled)';
+
 const WALKS: Record<string, Walk> = {
   Home: () => 0,
   End: (_, count) => count - 1,

@@ -4,7 +4,7 @@ import { formatSize } from '../../../../media/format';
 import { activityStore, selectFramesPerSecond } from '../../../../shell/activity-store';
 import { useStages } from '../../hooks/use-stages';
 import { minutesEstimate, sizeEstimate } from '../../lib/estimate';
-import { NO_FACTS } from '../../lib/stages';
+import { NO_FACTS } from '../../lib/facts';
 import { selectOutput } from '../../workspace-selectors';
 import { workspaceStore } from '../../workspace-store';
 

@@ -1,6 +1,6 @@
 import { useMessages } from '@i18n';
 import { CircleAlert } from 'lucide-react';
-import type { SubmitBlock } from '../../lib/steps';
+import type { SubmitBlock } from '../../lib/submit-block';
 
 type SubmitHintProps = {
   /** What keeps the chain from being processed. */

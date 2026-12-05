@@ -5,9 +5,12 @@ import type {
   JobStepKind,
   ModelCategory,
   ModelInfo,
+  OutputSize,
   RestoreStep,
   UpscaleStep,
 } from '@contracts';
+import type { Facts } from './facts';
+import { defaultSize } from './output-size';
 
 /** Tile sizes a user can pick; leaving it out is the backend's own choice. */
 export const TILE_SIZES = ['256x256', '512x512', '1024x1024'] as const;
@@ -43,11 +46,12 @@ export function newRestore(denoiser: string): RestoreStep {
   };
 }
 
-export function newUpscale(modelId: string, settings: AppSettings): UpscaleStep {
+export function newUpscale(modelId: string, settings: AppSettings, size: OutputSize): UpscaleStep {
   return {
     id: crypto.randomUUID(),
     kind: 'upscale',
     model: modelId,
+    size,
     tiling: settings.processing.tilingByDefault,
     numStreams: settings.hardware.numStreams,
   };
@@ -89,33 +93,41 @@ export function availableKinds(catalog: readonly ModelInfo[] | null): JobStepKin
   return KINDS.filter((kind) => firstModel(catalog, kind) !== undefined);
 }
 
-function requiredModel(catalog: readonly ModelInfo[] | null, category: ModelCategory): string {
+function requiredModel(catalog: readonly ModelInfo[] | null, category: ModelCategory): ModelInfo {
   const model = firstModel(catalog, category);
 
   if (model === undefined) {
     throw new Error(`No ${category} model in the catalog`);
   }
 
-  return model.id;
+  return model;
 }
 
 const NEW_STEP: Record<
   JobStepKind,
-  (catalog: readonly ModelInfo[] | null, settings: AppSettings) => JobStep
+  (catalog: readonly ModelInfo[] | null, settings: AppSettings, before: Facts) => JobStep
 > = {
-  restore: (catalog) => newRestore(requiredModel(catalog, 'restore')),
-  upscale: (catalog, settings) => newUpscale(requiredModel(catalog, 'upscale'), settings),
+  restore: (catalog) => newRestore(requiredModel(catalog, 'restore').id),
+  upscale: (catalog, settings, before) => {
+    const model = requiredModel(catalog, 'upscale');
+
+    return newUpscale(model.id, settings, defaultSize(before, model.scale));
+  },
   interpolate: (catalog, settings) =>
-    newInterpolate(requiredModel(catalog, 'interpolate'), settings),
+    newInterpolate(requiredModel(catalog, 'interpolate').id, settings),
 };
 
-/** A step as the Add-step menu creates it: every parameter already decided. */
+/**
+ * A step as the Add-step menu creates it: every parameter already decided. An
+ * upscale asks for the size its model makes of the clip it is added to.
+ */
 export function newStep(
   kind: JobStepKind,
   catalog: readonly ModelInfo[] | null,
   settings: AppSettings,
+  before: Facts,
 ): JobStep {
-  return NEW_STEP[kind](catalog, settings);
+  return NEW_STEP[kind](catalog, settings, before);
 }
 
 /** Tiling on with a size, or off — a step never carries a tile size it does not use. */
@@ -141,39 +153,13 @@ export function withMode<M extends RestoreMode>(
 }
 
 /** Whether a step has work in it: any step but a clean-up with every fix off. */
-function hasWork(step: JobStep): boolean {
+export function hasWork(step: JobStep): boolean {
   return step.kind !== 'restore' || RESTORE_MODES.some((mode) => step[mode].enabled);
 }
-
-/** What keeps a chain from being queued, in the order a person meets it. */
-export type SubmitBlock = 'needsVideo' | 'needsStep' | 'needsOn' | 'needsFix';
 
 /** The steps that run: the chain without the ones switched off. */
 export function onSteps(steps: readonly JobStep[], off: readonly string[]): JobStep[] {
   return steps.filter((step) => !off.includes(step.id));
-}
-
-/** The first thing the chain lacks; null once it is ready to be queued. */
-export function blockOf(
-  steps: readonly JobStep[],
-  off: readonly string[],
-  hasVideo: boolean,
-): SubmitBlock | null {
-  if (!hasVideo) {
-    return 'needsVideo';
-  }
-
-  if (steps.length === 0) {
-    return 'needsStep';
-  }
-
-  const on = onSteps(steps, off);
-
-  if (on.length === 0) {
-    return 'needsOn';
-  }
-
-  return on.every(hasWork) ? null : 'needsFix';
 }
 
 /** The list with one step moved one place; the same list when it cannot move. */

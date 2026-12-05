@@ -43,8 +43,12 @@ Utility (bg-canvas, bg-surface, bg-surface-raised, text-secondary, border-hairli
 ## Listas flotantes (`Select`, `Menu`)
 
 - `<div popover="manual">` en la top layer, anclado al disparador con CSS (`anchor-name` /
-  `position-anchor`): acompaña al scroll, se voltea cerca del borde y ningún contenedor lo recorta.
+  `position-anchor`): acompaña al scroll, se voltea cerca del borde, nunca sale de la ventana y
+  ningún contenedor lo recorta.
+- El disparador nunca es más ancho que su sitio: lo que no cabe se corta dentro, con `…`.
 - Cada opción muestra título y frase breve de ayuda; la activa lleva marca de verificación.
+- Una opción que no sirve se ve igual, en gris, con su motivo debajo: no se pulsa, y el foco y las
+  flechas la saltan.
 - Teclado completo: flechas, Inicio/Fin, Escape (cierra y devuelve foco), Tab y salto al escribir.
   Las listas que cuelgan de *Resultado* abren hacia arriba para no tapar el botón principal.
 
@@ -68,14 +72,16 @@ La app está pensada para personas que nunca han restaurado un vídeo:
 Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 
 - **Primer uso** — sin vídeo, el escenario es una zona de soltar con «Elegir video» (Ctrl O) y
-  tres pasos numerados; el inspector ya ofrece los preajustes.
+  tres pasos numerados; el inspector ya ofrece el selector de preajustes, que se activa al abrir un
+  vídeo.
 - **Editor** — barra de título (marca, vídeo y cifras en mono, píldora de progreso de la cola,
   GPU, Modelos, Ajustes); a la izquierda el escenario: barra con *Original · Comparar ·
   Resultado*, zoom y *Previsualizar (P)*; imagen sobre `#000`; transporte con el tramo
   previsualizado marcado en la línea de tiempo; tira de la cola de 48 px con el trabajo en curso y
-  *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos · Preajuste*, tarjeta de
-  *Entrada*, una tarjeta por paso (asa, icono, nombre y resumen, chip de cambio `480p → 960p`,
-  interruptor) que se despliega en su editor, *Añadir mejora* y al pie *Salida*.
+  *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos* con el selector de
+  preajustes, tarjeta de *Entrada*, una frase mientras no hay mejoras, una tarjeta por paso (asa,
+  icono, nombre y resumen, chip de cambio `1080p → 4K`, interruptor) que se despliega en su editor,
+  *Añadir mejora* y al pie *Salida*.
 - **Cola** — la cola abierta ocupa el cuerpo entero: cabecera con resumen, *Pausar cola*,
   *Quitar terminados* y *Al terminar*; tarjetas arrastrables con miniatura, receta, píldora de
   estado y barra; a la derecha el detalle del trabajo elegido —o del último que corrió— con cifra
@@ -83,9 +89,18 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 
 ## Comportamiento
 
-- **Preajustes** (*Restaurar video antiguo*, *Ampliar a 4K*, *Suavizar a 60 fps*, *Anime y
-  dibujo*) arman la cadena; tocar un paso lo vuelve *Personalizado*. 4K sin modelo 4× usa dos
-  pasadas 2×; 60 fps elige el menor múltiplo entero que llega a 60.
+- **Preajustes** — un selector en la cabecera del inspector, nada más: son la manera rápida de
+  configurar la cola de mejoras. *Restaurar video antiguo*, *Ampliar a 4K*, *Movimiento más
+  fluido* y *Anime y dibujo* cargan su cadena al elegirlos; tocar un paso lo vuelve
+  *Personalizado*. Cada parte cae sola cuando el vídeo no la necesita (un 4K no se amplía, un vídeo
+  a 60 fps no se suaviza), y un preajuste que no tiene nada que hacer en este vídeo se ve bloqueado
+  con su motivo.
+- **Tamaños y cadencias** — la ampliación se elige por tamaño de salida (720p, 1080p, 2K, 4K, por el
+  lado corto) y la interpolación por los fotogramas por segundo que deja. Solo se ofrecen los que el
+  vídeo admite — al menos un quinto más grandes —; los demás se ven bloqueados con su motivo, y
+  ningún resultado pasa de 4K ni de 60 fps. Un modelo que no alcanza el tamaño en una pasada pasa dos
+  veces, con el ajuste al tamaño exacto al final; *Avanzado* dice cuántas pasadas necesita cada
+  modelo.
 - **Vista previa** — procesa unos segundos desde la posición (P), ocupa la GPU antes que la cola y
   abre *Comparar* con el corte arrastrable.
 - **Cola** — *Añadir a la cola* no arranca nada; *Procesar ahora* (Ctrl ↵) la pone en marcha.
@@ -100,7 +115,8 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 2. Foco siempre visible (`--focus-ring`), operable por teclado.
 3. Progreso mediante `Meter` (4 px, redondeado) del color de su estado. Sobre una píldora
    pulsada la pista baja un escalón para seguir viéndose.
-4. Estado vacío: icono en marco hairline + título + una frase. Sin ilustraciones.
+4. Estado vacío (escenario, cola): icono en marco hairline + título + una frase. Sin
+   ilustraciones. Dentro de un panel, una sola frase.
 5. Layout: barra de título custom (44 px), escenario a la izquierda que cede altura antes que
    nada, inspector a la derecha (380–420 px). Sin barra lateral ni barra de estado. Cada dato vive
    en un solo sitio.

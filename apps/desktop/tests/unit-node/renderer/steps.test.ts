@@ -1,18 +1,17 @@
 import {
   defaultAppSettings,
-  type InterpolateStep,
   type ModelCategory,
   type ModelInfo,
   type RestoreStep,
 } from '@contracts';
 import { describe, expect, it } from 'vitest';
+import { type Facts, NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
 import {
   availableKinds,
-  blockOf,
   firstModel,
   moveStep,
-  newInterpolate,
   newRestore,
+  newStep,
 } from '../../../src/renderer/features/workspace/lib/steps';
 
 function modelOf(
@@ -50,6 +49,8 @@ const ID = {
   c: '33333333-3333-4333-8333-333333333333',
 };
 
+const HD = { width: 1920, height: 1080, fps: 24, frames: 1440 };
+
 /** A clean-up step with only the fixes named switched on. */
 function cleanup(id: string, ...on: ('denoiseML' | 'sharpen')[]): RestoreStep {
   const base = newRestore('drunet');
@@ -62,33 +63,13 @@ function cleanup(id: string, ...on: ('denoiseML' | 'sharpen')[]): RestoreStep {
   };
 }
 
-describe('what stops a chain from being queued', () => {
-  it('asks for a video before anything else', () => {
-    expect(blockOf([], [], false)).toBe('needsVideo');
-    expect(blockOf([cleanup(ID.a, 'denoiseML')], [], false)).toBe('needsVideo');
-  });
+describe('the size a new upscale starts with', () => {
+  it('follows from the video it is added to, at the nearest standard size', () => {
+    const at = (facts: Facts) => newStep('upscale', CATALOG, defaultAppSettings, facts);
 
-  it('asks for at least one enhancement', () => {
-    expect(blockOf([], [], true)).toBe('needsStep');
-  });
-
-  it('refuses a clean-up step that would do nothing', () => {
-    expect(blockOf([cleanup(ID.a)], [], true)).toBe('needsFix');
-    expect(blockOf([cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [], true)).toBe('needsFix');
-  });
-
-  it('asks for at least one step switched on, and leaves out those that are off', () => {
-    expect(blockOf([cleanup(ID.a, 'denoiseML')], [ID.a], true)).toBe('needsOn');
-    expect(blockOf([cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [ID.b], true)).toBeNull();
-  });
-
-  it('lets a chain through once every step has work in it', () => {
-    const smooth = {
-      ...newInterpolate('rife', defaultAppSettings),
-      id: ID.b,
-    } satisfies InterpolateStep;
-
-    expect(blockOf([cleanup(ID.a, 'sharpen'), smooth], [], true)).toBeNull();
+    expect(at(HD)).toMatchObject({ kind: 'upscale', model: 'anime-2x', size: 2160 });
+    expect(at({ ...HD, width: 1280, height: 720 })).toMatchObject({ size: 1440 });
+    expect(at(NO_FACTS)).toMatchObject({ size: 2160 });
   });
 });
 

@@ -1,6 +1,12 @@
-import type { InterpolateStep, OutputSettings, RestoreStep } from '@contracts';
+import {
+  type InterpolateStep,
+  MAX_FRAME_RATE,
+  type OutputSettings,
+  type RestoreStep,
+} from '@contracts';
 import { createI18n, formatInteger, type I18nInstance, type Locale } from '@i18n';
 import type { SelectOption } from '@ui';
+import { MULTIPLIERS, rateAllowed } from './frame-rate';
 
 const DEFAULT_I18N = createI18n('en');
 
@@ -11,7 +17,6 @@ const CODECS = [
   'h264',
   'av1',
 ] as const satisfies readonly OutputSettings['videoCodec'][];
-export const MULTIPLIERS = [2, 3, 4] as const satisfies readonly InterpolateStep['multiplier'][];
 const BLOCK_SIZES = [8, 16, 32] as const satisfies readonly RestoreStep['temporal']['blockSize'][];
 
 /** The range of a setting as menu choices, each said in the interface's own words. */
@@ -43,22 +48,42 @@ export const BLOCK_SIZE_OPTIONS = options(BLOCK_SIZES, (value) => ({
   label: String(value),
 }));
 
-/** How much smoother motion can get; each choice says, in whole frames, what it gives this video. */
+/** How a choice is named: by the rate it gives this video, or by its factor alone before the video says its rate. */
+function rateLabel(
+  multiplier: InterpolateStep['multiplier'],
+  fps: number | null,
+  i18n: I18nInstance,
+  locale: Locale,
+): string {
+  if (fps === null) {
+    return i18n.t('workspace:interpolate.framesNoFps', { multiplier });
+  }
+
+  return i18n.t('workspace:interpolate.rate', {
+    rate: formatInteger(Math.round(fps * multiplier), locale),
+  });
+}
+
+/** How much smoother motion can get; a choice that would pass 60 frames a second is shown but refused. */
 export function smoothnessOptions(
   fps: number | null,
+  current: InterpolateStep['multiplier'] | undefined = undefined,
   i18n: I18nInstance = DEFAULT_I18N,
   locale: Locale = 'en',
 ): SelectOption[] {
-  return MULTIPLIERS.map((multiplier) => ({
-    value: String(multiplier),
-    label:
-      fps === null
-        ? i18n.t('workspace:interpolate.framesNoFps', { multiplier })
-        : i18n.t('workspace:interpolate.framesWithFps', {
-            multiplier,
-            rate: formatInteger(Math.round(fps * multiplier), locale),
-          }),
-  }));
+  return MULTIPLIERS.map((multiplier) => {
+    const allowed = rateAllowed(fps, multiplier);
+    const refused = allowed === false;
+
+    return {
+      value: String(multiplier),
+      label: rateLabel(multiplier, fps, i18n, locale),
+      ...(refused
+        ? { hint: i18n.t('workspace:interpolate.rateTooHigh', { max: MAX_FRAME_RATE }) }
+        : {}),
+      disabled: refused && multiplier !== current,
+    };
+  });
 }
 
 /** Turns what a menu hands back — a string — into the value the contract expects. */

@@ -1,6 +1,6 @@
 import type { OutputSettings } from '@contracts';
 import { createI18n, formatFrameRate, type I18nInstance, type Locale } from '@i18n';
-import { dimensionsOf, type Facts } from './stages';
+import { dimensionsOf, type Facts } from './facts';
 
 const DEFAULT_I18N = createI18n('en');
 

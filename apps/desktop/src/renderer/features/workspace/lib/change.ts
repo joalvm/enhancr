@@ -1,6 +1,6 @@
 import { createI18n, formatInteger, type I18nInstance, type Locale } from '@i18n';
 import { qualityLabel } from '../../../media/format';
-import type { Facts } from './stages';
+import type { Facts } from './facts';
 
 const DEFAULT_I18N = createI18n('en');
 

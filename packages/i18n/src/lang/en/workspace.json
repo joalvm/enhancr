@@ -61,10 +61,8 @@
     "title": "Enhancements",
     "count_one": "{{count}} step",
     "count_other": "{{count}} steps",
-    "start": "Start from a preset",
-    "or": "or",
+    "empty": "No enhancements yet. Load a preset or add one.",
     "add": "Add enhancement",
-    "addByHand": "Add an enhancement by hand",
     "stepMenu": "Move or remove this step",
     "moveUp": "Move earlier",
     "moveDown": "Move later",
@@ -80,11 +78,12 @@
   },
   "preset": {
     "label": "Preset",
+    "load": "Load a preset",
     "custom": "Custom",
     "name": {
       "vhs": "Restore old video",
       "uhd": "Upscale to 4K",
-      "smooth": "Smooth to 60 fps",
+      "smooth": "Smoother motion",
       "anime": "Anime and drawings"
     },
     "about": {
@@ -92,15 +91,6 @@
       "uhd": "Recent recordings with more detail.",
       "smooth": "Fluid motion without changing the size.",
       "anime": "Crisp lines and flat colors."
-    },
-    "chip": {
-      "clean": "Clean",
-      "fps60": "60 fps",
-      "realVideo": "Real video",
-      "cuts": "Keeps cuts",
-      "anime": "Anime",
-      "x2": "2×",
-      "x4": "4×"
     }
   },
   "step": {
@@ -120,6 +110,8 @@
     "sizeByModel": "Size set by the model",
     "tiled": "in tiles",
     "byModel": "{{use}} · {{scale}}×",
+    "onePass": "In one pass",
+    "twoPasses": "In two passes",
     "scenes": "Keeps scene cuts",
     "noScenes": "Scene cuts not detected",
     "off": "Off",
@@ -171,14 +163,22 @@
   },
   "upscale": {
     "model": "AI model",
-    "scale": "Scale",
-    "noScale": "There is no {{scale}}× model of this kind",
     "useHint": {
       "liveAction": "For camera recordings. For animation, choose “Anime and drawings”.",
       "animation": "For anime and drawings. For camera recordings, choose “Real video”.",
       "other": "Each model enlarges the picture by its own factor."
     },
     "makesIt": "Makes it {{size}}",
+    "size": "Output size",
+    "sizes": {
+      "720": "720p",
+      "1080": "1080p",
+      "1440": "2K",
+      "2160": "4K"
+    },
+    "sizeTooSmall": "The video is already this size or larger",
+    "sizeTooClose": "Barely larger than the video",
+    "sizeUnset": "As the model makes it",
     "tiling": "Process in tiles",
     "tilingHint": "Splits each frame into pieces for cards with less memory. Slower.",
     "tiledSummary": "In tiles: {{state}}",
@@ -190,11 +190,20 @@
   "interpolate": {
     "smoothness": "Frames per second",
     "framesNoFps": "×{{multiplier}}",
-    "framesWithFps": "×{{multiplier}} · {{rate}}",
     "model": "AI model",
     "sceneDetection": "Keep scene cuts",
     "sceneDetectionHint": "Avoids blending frames across two different scenes",
-    "sceneThreshold": "Cut sensitivity"
+    "sceneThreshold": "Cut sensitivity",
+    "rate": "{{rate}} fps",
+    "rateTooHigh": "Past {{max}} fps"
+  },
+  "limit": {
+    "already4k": "This video is already at 4K or larger",
+    "past4k": "Enlarging it would only take it past 4K",
+    "already60": "This video already runs at 60 fps or more",
+    "past60": "Smoothing it would only take it past 60 fps",
+    "needsVideo": "Open a video to load a preset",
+    "needsModel": "A model this preset needs is missing"
   },
   "result": {
     "title": "Output",
@@ -242,6 +251,7 @@
     "needsStep": "Add at least one enhancement",
     "needsFix": "Switch on at least one setting in each step",
     "needsOn": "Switch on at least one step",
+    "needsSize": "A step asks for a size or a frame rate this video cannot take",
     "shortcut": "Ctrl ↵"
   }
 }

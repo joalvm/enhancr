@@ -1,13 +1,15 @@
 import type { InterpolateStep, ModelInfo, UpscaleStep, VideoProbe } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  after,
-  changedFacts,
   dimensionsOf,
-  formatFacts,
-  knownFacts,
   NO_FACTS,
   sourceFacts,
+} from '../../../src/renderer/features/workspace/lib/facts';
+import {
+  after,
+  changedFacts,
+  formatFacts,
+  knownFacts,
   stages,
 } from '../../../src/renderer/features/workspace/lib/stages';
 import { newRestore } from '../../../src/renderer/features/workspace/lib/steps';
@@ -101,6 +103,15 @@ describe('what leaves one enhancement', () => {
       height: null,
     });
     expect(after(step, SD, undefined)).toEqual({ ...SD, width: null, height: null });
+  });
+
+  it('is the size a resolution enhancement asks for, whatever its model says', () => {
+    const { model, step } = upscaleOf(2);
+    const sized: UpscaleStep = { ...step, size: 1080 };
+    const asked = { ...SD, width: 1922, height: 1080 };
+
+    expect(after(sized, SD, model)).toEqual(asked);
+    expect(after(sized, SD, undefined)).toEqual(asked);
   });
 
   it('has more frames after a smooth-motion enhancement', () => {

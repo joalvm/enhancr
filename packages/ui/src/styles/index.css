@@ -284,7 +284,9 @@
     inset: auto;
     position-anchor: --popup-anchor;
     top: calc(anchor(bottom) + 4px);
-    left: anchor(left);
+    /* Tied to the trigger's left edge, but never so far that the list leaves the window: a trigger
+       at the far right, like the presets of the inspector's header, would push it out, cut. */
+    left: max(8px, min(anchor(left), calc(100% - max(200px, anchor-size(width)) - 8px)));
     width: max(200px, anchor-size(width));
     max-height: min(360px, calc(100vh - 16px));
     position-try-fallbacks: flip-block;

@@ -1,6 +1,8 @@
 import { defaultAppSettings, type ModelInfo, type ModelUse } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { presetSteps, toSixty } from '../../../src/renderer/features/workspace/lib/presets';
+import { type Facts, NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
+import { smoothest } from '../../../src/renderer/features/workspace/lib/frame-rate';
+import { presetBlock, presetSteps } from '../../../src/renderer/features/workspace/lib/presets';
 
 function model(
   id: string,
@@ -29,28 +31,31 @@ const ANIME_2X = model('anime-2x', 'upscale', 'animation', 2);
 const RIFE = model('rife', 'interpolate', null, null);
 const CATALOG = [DENOISE, LIVE_2X, ANIME_2X, RIFE];
 
-function input(catalog: readonly ModelInfo[] | null, fps: number | null = 23.976) {
-  return { catalog, settings: defaultAppSettings, fps };
+const SD: Facts = { width: 854, height: 480, fps: 23.976, frames: 1420 };
+const UHD: Facts = { width: 3840, height: 2160, fps: 24, frames: 1440 };
+
+function input(catalog: readonly ModelInfo[] | null, facts: Facts = SD) {
+  return { catalog, settings: defaultAppSettings, facts };
 }
 
+const kindsOf = (facts: Facts, preset: 'vhs' | 'anime') =>
+  presetSteps(preset, input(CATALOG, facts))?.map((step) => step.kind);
+
 describe('a preset', () => {
-  it('restores old video: cleans up, doubles the size, then smooths to 60 fps', () => {
+  it('restores old video: cleans up, enlarges it, then makes the motion smoother', () => {
     const steps = presetSteps('vhs', input(CATALOG));
 
     expect(steps?.map((step) => step.kind)).toEqual(['restore', 'upscale', 'interpolate']);
-    expect(steps?.[1]).toMatchObject({ model: LIVE_2X.id });
-    expect(steps?.[2]).toMatchObject({ model: RIFE.id, multiplier: 3, sceneDetection: true });
+    expect(steps?.[1]).toMatchObject({ model: LIVE_2X.id, size: 1080 });
+    expect(steps?.[2]).toMatchObject({ model: RIFE.id, multiplier: 2, sceneDetection: true });
   });
 
-  it('reaches 4K with two 2× passes when there is no 4× model', () => {
-    const steps = presetSteps('uhd', input(CATALOG));
-
-    expect(steps?.map((step) => step.model)).toEqual([LIVE_2X.id, LIVE_2X.id]);
-  });
-
-  it('uses one 4× model when there is one', () => {
+  it('enlarges to 4K with a single step, whatever the model', () => {
     const four = model('live-4x', 'upscale', 'liveAction', 4);
 
+    expect(presetSteps('uhd', input(CATALOG))).toEqual([
+      expect.objectContaining({ kind: 'upscale', model: LIVE_2X.id, size: 2160 }),
+    ]);
     expect(presetSteps('uhd', input([...CATALOG, four]))?.map((step) => step.model)).toEqual([
       four.id,
     ]);
@@ -60,26 +65,51 @@ describe('a preset', () => {
     const steps = presetSteps('anime', input(CATALOG));
 
     expect(steps?.[0]).toMatchObject({ kind: 'restore', deband: { enabled: true } });
-    expect(steps?.[1]).toMatchObject({ model: ANIME_2X.id });
+    expect(steps?.[1]).toMatchObject({ model: ANIME_2X.id, size: 1080 });
   });
 
-  it('cannot be built while a model it needs is missing', () => {
-    expect(presetSteps('smooth', input([DENOISE, LIVE_2X]))).toBeNull();
-    expect(presetSteps('vhs', input(null))).toBeNull();
+  it('cannot be loaded while a model it needs is missing', () => {
+    expect(presetBlock('smooth', input([DENOISE, LIVE_2X]))).toBe('needsModel');
+    expect(presetBlock('vhs', input(null))).toBe('needsModel');
+  });
+
+  it('cannot be loaded until a video is read, because its steps follow from the video', () => {
+    expect(presetBlock('uhd', input(CATALOG, NO_FACTS))).toBe('needsVideo');
+    expect(presetBlock('smooth', input(CATALOG, NO_FACTS))).toBe('needsVideo');
+  });
+
+  it('cannot be loaded when the video leaves it nothing to do', () => {
+    expect(presetBlock('uhd', input(CATALOG, UHD))).toBe('already4k');
+    expect(presetBlock('uhd', input(CATALOG, { ...UHD, width: 3200, height: 2000 }))).toBe(
+      'past4k',
+    );
+    expect(presetBlock('smooth', input(CATALOG, { ...SD, fps: 60 }))).toBe('already60');
+    expect(presetBlock('smooth', input(CATALOG, { ...SD, fps: 50 }))).toBe('past60');
+  });
+
+  it('leaves out the part a video has no use for, and keeps the rest', () => {
+    expect(kindsOf(UHD, 'vhs')).toEqual(['restore', 'interpolate']);
+    expect(kindsOf(UHD, 'anime')).toEqual(['restore']);
+    expect(kindsOf({ ...SD, fps: 60 }, 'vhs')).toEqual(['restore', 'upscale']);
   });
 
   it('gives every step its own id', () => {
-    const steps = presetSteps('uhd', input(CATALOG)) ?? [];
+    const steps = presetSteps('vhs', input(CATALOG)) ?? [];
 
     expect(new Set(steps.map((step) => step.id)).size).toBe(steps.length);
   });
 });
 
-describe('smoothing to 60 fps', () => {
-  it('takes the smallest whole multiple that reaches it', () => {
-    expect(toSixty(30)).toBe(2);
-    expect(toSixty(23.976)).toBe(3);
-    expect(toSixty(15)).toBe(4);
-    expect(toSixty(null)).toBe(2);
+describe('the factor that makes motion smoothest', () => {
+  it('is the largest that brings a video near 60 frames a second without passing it', () => {
+    const at = (fps: number) => presetSteps('smooth', input(CATALOG, { ...SD, fps }))?.[0];
+
+    expect(at(30)).toMatchObject({ multiplier: 2 });
+    expect(at(20)).toMatchObject({ multiplier: 3 });
+    expect(at(15)).toMatchObject({ multiplier: 4 });
+  });
+
+  it('is doubled for film, which no whole factor takes to 60', () => {
+    expect(smoothest(23.976)).toBe(2);
   });
 });

@@ -1,7 +1,7 @@
 import type { JobStep, OutputSettings, PreviewState, VideoProbe } from '@contracts';
 import type { PictureZoom } from '@ui';
 import { framesOf } from '../../media/format';
-import { blockOf, type SubmitBlock } from './lib/steps';
+import { blockOfVideo, type SubmitBlock } from './lib/submit-block';
 import type { PresetId, ViewMode, WorkspaceSlice } from './workspace.slice';
 
 const NO_STEPS: readonly JobStep[] = [];
@@ -75,7 +75,7 @@ export function selectZoom(state: WorkspaceSlice): PictureZoom {
 
 /** What keeps the chain from being queued — to say it beside the buttons — and null when it is ready. */
 export function selectSubmitBlock(state: WorkspaceSlice): SubmitBlock | null {
-  return blockOf(state.steps, state.off, state.source !== null);
+  return blockOfVideo(state.probe, state.steps, state.off, state.source !== null);
 }
 
 export function selectStepFor(id: string): (state: WorkspaceSlice) => JobStep | undefined {

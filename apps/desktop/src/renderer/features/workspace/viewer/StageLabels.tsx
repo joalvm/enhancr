@@ -3,7 +3,7 @@ import { PictureLabel } from '@ui';
 import { useStore } from 'zustand';
 import { qualityLabel } from '../../../media/format';
 import { useStages } from '../hooks/use-stages';
-import { NO_FACTS } from '../lib/stages';
+import { NO_FACTS } from '../lib/facts';
 import { selectView } from '../workspace-selectors';
 import { workspaceStore } from '../workspace-store';
 

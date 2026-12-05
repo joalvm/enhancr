@@ -1,5 +1,6 @@
 import type { JobSpec } from '@contracts';
-import { blockOf, onSteps } from '../lib/steps';
+import { onSteps } from '../lib/steps';
+import { blockOfVideo } from '../lib/submit-block';
 import type { RunActions, WorkspaceDeps } from '../workspace.slice';
 import type { GetState, SetState } from './store-api';
 
@@ -52,10 +53,10 @@ export function runActions(set: SetState, get: GetState, deps: WorkspaceDeps): R
     },
 
     submit: async (start) => {
-      const { source, steps, off, output } = get();
+      const { source, probe, steps, off, output } = get();
 
       // The buttons already say what is missing; this keeps a chain that is not ready from ever leaving.
-      if (source === null || blockOf(steps, off, true) !== null) {
+      if (source === null || blockOfVideo(probe, steps, off, true) !== null) {
         return false;
       }
 
