@@ -12,12 +12,15 @@ export function OutputDetails() {
 
   return (
     <div data-part="output-details" className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-3.5">
+      {/* The figures do not bend, so the row breaks when they do not fit beside the link: at the
+          end of its own line the link stays to the right, and nothing is drawn over it. */}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
         <OutputEstimate />
-        <span className="flex-1" />
-        <LinkButton expanded={open} onClick={() => setOpen(!open)}>
-          {t('result.formatAndCodec')}
-        </LinkButton>
+        <span className="ml-auto">
+          <LinkButton expanded={open} onClick={() => setOpen(!open)}>
+            {t('result.formatAndCodec')}
+          </LinkButton>
+        </span>
       </div>
       {open ? <OutputFormat /> : null}
     </div>

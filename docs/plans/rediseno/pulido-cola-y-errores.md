@@ -469,12 +469,12 @@ contains packages/ui/src/styles/index.css "min(anchor(left)"
 contains apps/desktop/src/renderer/app/App.tsx "overflow-clip"
 ```
 
-### [ ] Fase 8: las deudas de conducta y de dibujo
+### [x] Fase 8: las deudas de conducta y de dibujo
 
 **Objetivo.** Pagadas las deudas que dejó la revisión con la app abierta: al reabrir con un trabajo
 a medias la tira ya no muestra el avance del intento interrumpido, el pie del inspector no se tapa a
-1280 px y los datos de «Entrada» no parten en dos líneas en densidad compacta. Las otras tres se
-explican aquí o se pagan en otro plan.
+1280 px y los datos de «Entrada» no parten en dos líneas en densidad compacta. Las demás se
+explican aquí, se pagan en otro plan o quedan apuntadas en «Deudas» con lo medido.
 
 **Cambios.**
 
@@ -496,6 +496,9 @@ explican aquí o se pagan en otro plan.
 - Deudas 2 y 5, sin código aquí: la causa medida es la misma en las dos — cada flujo cuesta diez
   veces lo que `engines/fit.py` supone, y Windows deja seguir por memoria compartida en vez de
   fallar —. Se pagan en `pasadas-en-disco-y-flujos.md`, fase 3.
+- Vistas al cerrar las fases 4 y 7, sin código aquí y apuntadas en «Deudas»: la etiqueta del
+  escenario en tema claro, el nombre de un paso recortado por su ficha, y «Reintentar por bloques»
+  cuando quien agota la memoria es un paso que no trocea (la resuelve la misma fase 3 del otro plan).
 
 **No hacer.** No rehacer la revisión de pantallas en claro, alto contraste y compacta: va en otro
 plan. No tocar el texto «Vacía» de la tira.
@@ -503,9 +506,16 @@ plan. No tocar el texto «Vacía» de la tira.
 **Cierre.** `pnpm verify` en verde. Con la app compilada a 1280 px, en oscuro, claro y compacta: en
 el pie ninguna cifra se monta sobre otra y la tarjeta «Entrada» pone sus datos en una línea.
 
+**Cerrada (2026-12-05).** Con la app compilada en una ventana real de 1280×800 y un trabajo ya
+corrido —el pie estima minutos y tamaño—, en oscuro y claro, en cómoda y en compacta: «≈ menos de 1
+min en esta GPU · ≈ 3,8 MB» no se monta sobre «Formato y códec ›», que pasa a su propia línea, a la
+derecha; y «720p · 24 fps · 0,1 MB» entra en una línea en las cuatro combinaciones (135 px en
+compacta).
+
 ```check
 contains apps/desktop/src/main/services/job-transitions.ts "interruptedPatch"
 contains apps/desktop/src/main/services/job-queue-disk.ts "interruptedPatch"
 contains apps/desktop/src/renderer/features/workspace/inspector/footer/OutputDetails.tsx "flex-wrap"
+contains apps/desktop/src/renderer/features/workspace/inspector/footer/OutputDetails.tsx "ml-auto"
 contains apps/desktop/src/renderer/features/workspace/inspector/body/SourceCard.tsx "whitespace-nowrap"
 ```
