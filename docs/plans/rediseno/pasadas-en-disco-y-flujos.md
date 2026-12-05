@@ -37,6 +37,17 @@ trabajo y la borra al terminar.
 - Calibrar el costo de cada modelo en cada máquina, en vez de por tipo (ampliación, denoising,
   interpolación).
 
+## Deudas
+
+- Si el backend muere con un trabajo a medias —la app se cierra a la fuerza, o el proceso cae—, la
+  carpeta temporal del trabajo se queda en `%TEMP%`: nada la barre al arrancar. En esta máquina
+  había 14 carpetas `enhancr-*` que suman 526 MB (dos de ellas, 155 y 371 MB). Con las pasadas en
+  disco pueden ocupar gigas. Visto al cerrar la fase 1. Lo resuelve una barrida al arrancar de las
+  carpetas `enhancr-*` que ningún backend vivo está usando.
+- Al cerrar la fase 1, con la app compilada: el denoising en 1080p con los 4 flujos por defecto
+  ya corre por memoria compartida (3,6 GB, a 0,2 fps), y el suavizado ×2 de un 4K llega a 8,8 GB
+  compartidos y deja unos 230 MiB de RAM libre, al borde de agotarla. Es lo que reparte la fase 3.
+
 ## Librerías antes que código
 
 | Pieza                               | Candidata                      | Decisión        | Motivo                                                                                                                                                                                                                                      |
@@ -52,8 +63,8 @@ trabajo y la borra al terminar.
   junto a `sizing.py`, que ya decide cuántas pasadas lleva una ampliación.
 - Leer una pasada solo lo hace VSPipe: `steps.resume` en `render/steps.py`; `chain.py` consume la
   entrada `entry` del plan.
-- Los tramos los corre `jobs/stream.py`; `jobs/execute.py` entrega la carpeta temporal del trabajo
-  en vez de un `plan.json` ya escrito.
+- Los tramos los corre `jobs/stream.py`, cada tubería `jobs/pipe_run.py`; `jobs/execute.py` entrega
+  la carpeta temporal del trabajo en vez de un `plan.json` ya escrito.
 - El avance de todo el trabajo es del backend y no cruza ninguna frontera nueva: `jobs/tally.py`
   produce los mismos eventos de progreso de hoy.
 - `disk-space` cruza backend → main → renderer: va en `backendErrorCodeSchema`
@@ -67,7 +78,7 @@ trabajo y la borra al terminar.
 
 ## Fases
 
-### [ ] Fase 1: la cadena se corta donde están los modelos y cada pasada se guarda en disco
+### [x] Fase 1: la cadena se corta donde están los modelos y cada pasada se guarda en disco
 
 **Objetivo.** En una cadena con más de un modelo, cada uno corre solo: lo que produce se guarda sin
 pérdida y el siguiente lo lee del disco. Un 720p ampliado a 4K en dos pasadas termina en una tarjeta
@@ -83,14 +94,16 @@ de 8 GB.
   lleva el paso con `passes: 1`; el segundo lo repite tal cual, que desde la pasada guardada es una
   sola pasada. Las medidas del vídeo salen de `system.probe.read`.
 - `render/upscale.py`: `passes` en el paso limita cuántas pasadas corre ese tramo.
-- `render/chain.py` y `render/steps.py`: `steps.resume(saved, tags)` abre la pasada anterior
+- `render/chain.py` y `render/steps.py`: `steps.resume(saved, first)` abre la pasada anterior
   (`LWLibavSource`, `cache=0`), le devuelve la cadencia y el número de fotogramas que el tramo
   anterior anunció — si no coinciden, el guion falla diciendo los dos números — y las etiquetas de
-  color del vídeo original. `chain.py` arranca el clip desde ella cuando el plan trae `entry`; el
-  color, el formato de salida y el anuncio siguen saliendo del vídeo original.
-- `jobs/stream.py`: `render_stream` recorre los tramos. Cada uno es el mismo `VSPipe → ffmpeg` de
-  hoy. Los que no son el último escriben `pass-<n>.mkv` en la carpeta temporal con `ffv1` (todo
-  fotogramas clave, sin pérdida, Matroska) y dejan en el registro del trabajo una línea:
+  color del vídeo original, que trae `first`, un fotograma suyo. `chain.py` arranca el clip desde
+  ella cuando el plan trae `entry`; el color, el formato de salida y el anuncio siguen saliendo del
+  vídeo original.
+- `jobs/stream.py`: `render_stream` recorre los tramos. Cada uno corre por `jobs/pipe_run.py`
+  (nuevo), el mismo `VSPipe → ffmpeg` de hoy. Los que no son el último escriben `pass-<n>.mkv` en
+  la carpeta temporal con `ffv1` (todo fotogramas clave, sin pérdida, Matroska) y dejan en el
+  registro del trabajo una línea:
   `Pass 1 of 3 saved: 1920×1080, 48 frames, 412 MB`. El último elige codificador como hasta ahora.
 - `jobs/execute.py`: entrega la carpeta temporal en `RenderContext.workspace` y deja de escribir
   `plan.json`; cada tramo escribe el suyo.
@@ -98,8 +111,9 @@ de 8 GB.
   escribe; `frame` y `totalFrames` siguen siendo los del archivo final, así el porcentaje no
   retrocede entre tramos y el tramo único cuenta igual que hoy.
 - Tests: `tests/render/test_legs.py` (nuevo), `tests/jobs/test_tally.py` (nuevo) y
-  `tests/test_job.py` (la cadena de tres pasos deja una pasada guardada; una ampliación de 160×96 a
-  720p en dos pasadas termina en 1200×720 y la carpeta temporal desaparece).
+  `tests/test_job_chain.py` (nuevo: la cadena de tres pasos deja una pasada guardada y su avance no
+  retrocede entre tramos; una ampliación de 160×96 a 720p en dos pasadas termina en 1200×720 y la
+  carpeta temporal desaparece).
 - Docs: `AGENTS.md` (el mandato del disco), `skills/performance/SKILL.md` (pipeline de video),
   `docs/ARCHITECTURE.md` (módulo `jobs.execute` e invariantes).
 
@@ -114,12 +128,41 @@ compilada: un 720p ampliado a 4K termina en 3840×2160, su registro dice `×2 tw
 antiguo» (ampliar y suavizar) termina igual; `%TEMP%` no conserva ninguna carpeta `enhancr-*` de
 esos trabajos.
 
+**Cerrada (2026-12-05).** `pnpm verify` en verde y, aparte, la suite GPU entera (42 pruebas, que
+`verify` no corre). Con la app compilada en una RTX 3060 Ti de 8 GB:
+
+- Un 720p de 288 fotogramas ampliado a 4K termina en 3840×2160 en unos 180 s. Su registro dice
+  `Pass 1 of 2 saved: 1920×1080, 288 frames, 6 MB` y luego `Upscale to 3840×2160 · ×2 once`, y la
+  memoria compartida no pasa de 955 MiB (3 GB y sin pasar del 6 % en 150 s antes de la fase). La
+  línea de la ruta, `Upscale to 3840×2160 · ×2 twice, via 1920×1080`, se vio en la primera medición
+  de la fase y la afirma el test real de las dos pasadas.
+- «Restaurar video antiguo» sobre un 1080p (denoising, ampliación a 4K y suavizado ×2) termina en
+  3840×2160 a 48 fps en unos 475 s, con `Pass 1 of 3 saved: 1920×1080, 48 frames, 25 MB` y
+  `Pass 2 of 3 saved: 3840×2160, 48 frames, 54 MB`. El avance pasa por 25 %, 50 % y 100 %.
+- `%TEMP%` no ganó ninguna carpeta `enhancr-*` con esos dos trabajos. Las 14 que había ya estaban
+  (deuda de arriba).
+
+Verlo en la app destapó un fallo de la propia fase: al acabar cada tramo el avance anunciaba
+100 % y luego volvía a 60 %, porque el final de un tramo se contaba como el final del archivo.
+Ahora el final de un tramo dice lo que queda por delante y solo el del último dice que no queda
+nada. Lo afirma `test_a_chain_of_models_runs_one_at_a_time_and_saves_what_the_one_before_made`.
+
+Dos cosas de más trajo el cierre. `stream.py` pasó de las 200 líneas de código que permiten los
+guardas, y el trabajo de una sola tubería se fue a `jobs/pipe_run.py` (nuevo): `stream.py` se
+quedó con los tramos, las pasadas guardadas y el codificador. Y las pruebas de las cadenas de
+varios tramos están en `tests/test_job_chain.py`, por el tope de 250 de `tests/test_job.py`.
+
+Los clips de prueba son sintéticos y pesan poco: sus pasadas ocupan 6, 25 y 54 MB. Con vídeo real
+ocupan mucho más (sin medir aquí).
+
 ```check
 file backend/src/pipeline/render/legs.py
 tested backend/src/pipeline/render/legs.py
 file backend/tests/render/test_legs.py
 file backend/src/pipeline/jobs/tally.py
 tested backend/src/pipeline/jobs/tally.py
+file backend/src/pipeline/jobs/pipe_run.py
+tested backend/src/pipeline/jobs/pipe_run.py
 contains backend/src/pipeline/render/steps.py "def resume"
 contains backend/src/pipeline/render/steps.py "SetFrameProps"
 contains backend/src/pipeline/render/upscale.py "passes"

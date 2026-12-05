@@ -38,8 +38,10 @@ crea `npm run skills:link`. Tabla completa de cuándo cargar cada una: `skills/R
   `electron.vite.config.ts`). Añadir uno nuevo por carpeta solo si el bundler lo necesita.
 - Electron siempre con `contextIsolation`, `sandbox`, sin `nodeIntegration`; el renderer
   no importa nada de node.
-- El pipeline de video nunca extrae fotogramas a disco: streaming
-  `vspipe → ffmpeg` + muxing final (ver `skills/performance`).
+- El pipeline de video nunca extrae fotogramas a disco: ni PNG ni caché. La cadena corre por
+  tramos, un modelo en la tarjeta a la vez; cada tramo es un streaming `vspipe → ffmpeg` y lo que
+  un modelo le pasa al siguiente se guarda sin pérdida con `ffv1` en la carpeta temporal del
+  trabajo, que se borra al terminar (ver `skills/performance`).
 
 ## Comandos
 

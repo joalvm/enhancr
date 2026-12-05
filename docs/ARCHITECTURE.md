@@ -36,7 +36,7 @@ renderer ──(IpcCommand/IpcEvent, zod)──► main ──(BackendRequest/Ba
 | `JobStore`        | `create/cancel/remove/retry/list/pump`     | transiciones, persistencia atómica, dispatch serial, `powerSaveBlocker`  |
 | `SettingsStore`   | `get/set`                                  | defaults zod, escritura atómica tmp+rename                               |
 | `engines.builder` | `engine_path`, `build_engine`, `fit`       | `tensorrt_rtx`/`trtexec`, dynamic shapes (múltiplos de 64), escalera VRAM |
-| `jobs.execute`    | `run(plan, channel, cancel)`               | preparación de engines, streaming `VSPipe → ffmpeg`, muxing final        |
+| `jobs.execute`    | `run(plan, channel, cancel)`               | preparación de engines, la cadena por tramos con un streaming `VSPipe → ffmpeg` cada uno (las pasadas entre modelos, en `ffv1` dentro de la carpeta temporal), muxing final |
 
 ## Renderer por dominios
 
@@ -62,11 +62,16 @@ React, probada en Node por `apps/desktop/tests/unit-node/`.
 
 ## Pipeline de vídeo (invariantes)
 
-1. `LWLibavSource` lee el vídeo directo — **cero fotogramas a disco**.
+1. `LWLibavSource` lee el vídeo directo, sin caché (`cache=0`) — **ningún fotograma se extrae a
+   disco**. Lo único que va a disco es lo que un modelo le pasa al siguiente (punto 4).
 2. `vstrt_rtx.dll` (vs-mlrt TensorRT, o `vsov.dll` OpenVINO como respaldo) infiere con relleno a
    múltiplo de 64 px, `num_streams` y tiling automático según techo de VRAM.
 3. `SCDetect` marca cortes de escena para que RIFE no mezcle dos tomas distintas.
-4. `VSPipe -c y4m … - | ffmpeg -i pipe:0` — inferencia y codificación superpuestas.
+4. La cadena se corta donde está cada modelo (`render/legs.py`) y cada tramo corre en su propio
+   `VSPipe -c y4m … - | ffmpeg -i pipe:0` — inferencia y codificación superpuestas, un solo modelo
+   en la tarjeta a la vez. Los tramos que no son el último se guardan sin pérdida (`ffv1`, todo
+   fotogramas clave, Matroska) en la carpeta temporal del trabajo; el siguiente lo lee con
+   `LWLibavSource` (`steps.resume`) y la carpeta se borra al terminar.
 5. `ffmpeg` muxea audio, subtítulos y capítulos del original sin recodificarlos.
 
 Reglas completas y presupuestos: `skills/performance/`.
@@ -74,8 +79,9 @@ Reglas completas y presupuestos: `skills/performance/`.
 ## Backend Python
 
 - `src` layout (`backend/src/pipeline`), stdlib pura, Python ≥ 3.11. Solo los módulos que corre el
-  Python embebido de VSPipe (`render/chain.py`, `render/steps.py`, `render/inference.py`,
-  `render/restore.py`, `render/faces.py`, `render/color.py`) importan `vapoursynth` o `numpy`.
+  Python embebido de VSPipe (`render/chain.py`, `render/steps.py`, `render/upscale.py`,
+  `render/inference.py`, `render/restore.py`, `render/faces.py`, `render/color.py`) importan
+  `vapoursynth` o `numpy`.
 - Loop JSONL en `__main__.py` y despacho de comandos en `app.py`.
 - `render/plan.py` convierte un spec en un plan resuelto antes de pedir un solo fotograma;
   `render/chain.py` es la entrada de VSPipe que compone cada paso en orden.

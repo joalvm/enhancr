@@ -23,15 +23,18 @@ def upscale(
     del source
     inference = step["inference"]
     scale = int(inference.get("scale") or 1)
-    stages = asked(clip.width, clip.height, scale, step.get("target"))
+    route = asked(clip.width, clip.height, scale, step.get("target"))
+    # The leg that is the first of two passes runs one; the next reads what it saved and runs the
+    # other — from there the step is a single pass, so the route is said once, for both.
+    passes = int(step.get("passes") or len(route))
 
-    if stages:
-        sys.stderr.write(said(clip.width, clip.height, scale, stages) + "\n")
+    if route:
+        sys.stderr.write(said(clip.width, clip.height, scale, route) + "\n")
         sys.stderr.flush()
 
     out = to_rgb(clip, color)
 
-    for size in stages or [None]:
+    for size in route[:passes] or [None]:
         out = _pass(step, inference, scale, out)
         if size is not None:
             out = _fit(out, size)

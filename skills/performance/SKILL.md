@@ -55,8 +55,14 @@ y reglas propias; una violación se revisa como un bug.
 
 - El objetivo es saturar la GPU: streams concurrentes y prefetch del frame server antes que
   micro-optimizar kernels.
-- Ninguna fase escribe fotogramas a disco: decodificación, inferencia y encode van en un pipe
-  de streaming. Extraer frames a PNG es una regresión arquitectónica, no una opción.
+- Ninguna fase extrae fotogramas a disco — ni PNG ni caché de índices. Extraer frames a PNG es
+  una regresión arquitectónica, no una opción.
+- Lo único que va a disco es **lo que un modelo le pasa al siguiente**. La cadena se corta donde
+  está cada modelo (`render/legs.py`) y cada tramo corre en su propio pipe de streaming, así un
+  modelo tiene la tarjeta para sí solo. Los tramos que no son el último se guardan sin pérdida con
+  `ffv1` (todo fotogramas clave, Matroska) en la carpeta temporal del trabajo, el siguiente los
+  lee con `LWLibavSource` y la carpeta se borra al terminar. Una cadena de un solo modelo —la
+  mayoría— no escribe nada.
 - El encode sigue a la inferencia en el mismo proceso de tubería; el muxing (audio, subtítulos)
   es la única segunda pasada, y se hace sin re-encode.
 

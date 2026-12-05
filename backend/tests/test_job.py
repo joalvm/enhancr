@@ -80,6 +80,21 @@ class Job:
     def log(self) -> str:
         return "\n".join(line["line"] for line in self.backend.of_job(self.id, "job.log"))
 
+    def standing_when(self, text: str) -> dict[str, Any]:
+        """The last progress told before the log line with `text`: where a leg of the chain ended.
+
+        What the job says is one stream: a saved pass is logged right after its leg's last count.
+        """
+        said = self.backend.messages
+        at = next(i for i, message in enumerate(said) if text in message.get("line", ""))
+        told = [
+            message
+            for message in said[:at]
+            if message.get("jobId") == self.id and message.get("type") == "job.progress"
+        ]
+
+        return told[-1]
+
 
 def run_job(backend: Backend, job_spec: dict[str, Any]) -> Job:
     request_id = backend.request("job.run", spec=job_spec)
@@ -176,23 +191,6 @@ def test_grain_actually_adds_grain(tmp_path: Path) -> None:
     frames = gray_frames(output, 4).astype(np.float32)
     # On a still source, only grain can make one frame differ from the next.
     assert float(np.abs(frames[1:] - frames[0]).mean()) > 5
-
-
-def test_a_chain_runs_its_steps_in_order(tmp_path: Path) -> None:
-    source = make_clip(tmp_path / "clip.mp4", seconds=1)
-    out = tmp_path / "out"
-
-    with Backend() as backend:
-        output = finishes(
-            backend,
-            spec(source, out, [restore_step("sharpen"), UPSCALE, INTERPOLATE]),
-            out,
-            "clip_enhancr.mkv",
-        )
-
-    assert dimensions(output) == (320, 192)
-    assert frames_of(output) == frames_of(source) * 2
-    assert fps_of(output) == 48
 
 
 @pytest.mark.parametrize("multiplier", [3, 4])

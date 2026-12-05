@@ -22,7 +22,7 @@ Step = Callable[[dict[str, Any], vs.VideoNode, Color, vs.VideoNode], vs.VideoNod
 
 
 def load(plan: dict[str, Any]) -> vs.VideoNode:
-    """The source video as VapourSynth sees it — no frame ever touches the disk."""
+    """The source video as VapourSynth sees it: read straight from the file, nothing cached."""
     core.std.LoadPlugin(path=plan["plugins"]["lsmas"])
     source = core.lsmas.LWLibavSource(source=plan["source"], cache=0)
 
@@ -30,6 +30,31 @@ def load(plan: dict[str, Any]) -> vs.VideoNode:
         raise ValueError(f"{plan['source']} has no frames")
 
     return source
+
+
+# What a saved pass hands back with its frames: the tags VapourSynth converts color by.
+COLOR_TAGS = ("_ColorRange", "_Matrix", "_Transfer", "_Primaries")
+
+
+def resume(saved: dict[str, Any], first: vs.VideoFrame) -> vs.VideoNode:
+    """The pass the leg before saved, with the video's own frame count, rate and color tags.
+
+    A leg that is not the first starts here rather than at the video: what the model before it
+    made is on disk, so the two never hold the card together. `first` is a frame of the video,
+    which lends the color tags it was tagged with."""
+    clip = core.lsmas.LWLibavSource(source=saved["path"], cache=0)
+
+    if clip.num_frames != saved["frames"]:
+        raise ValueError(
+            f"the saved pass {saved['path']} has {clip.num_frames} frames, "
+            f"not the {saved['frames']} the leg before announced"
+        )
+
+    tags = first.props
+    carried = {name: value for name in COLOR_TAGS if (value := tags.get(name)) is not None}
+    clip = core.std.SetFrameProps(clip, **carried)
+
+    return core.std.AssumeFPS(clip, fpsnum=saved["fpsNum"], fpsden=saved["fpsDen"])
 
 
 def apply(
