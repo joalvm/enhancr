@@ -36,12 +36,15 @@ class Backend:
             encoding="utf-8",
             errors="replace",
         )
-        threading.Thread(
-            target=self._collect, args=(self._process.stdout, self._on_line), daemon=True
-        ).start()
-        threading.Thread(
-            target=self._collect, args=(self._process.stderr, self.stderr.append), daemon=True
-        ).start()
+        self._readers = [
+            threading.Thread(target=self._collect, args=(stream, sink), daemon=True)
+            for stream, sink in (
+                (self._process.stdout, self._on_line),
+                (self._process.stderr, self.stderr.append),
+            )
+        ]
+        for reader in self._readers:
+            reader.start()
 
     def request(self, cmd: str, **payload: Any) -> int:
         assert self._process.stdin is not None
@@ -83,11 +86,24 @@ class Backend:
                 self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
             except (OSError, subprocess.TimeoutExpired):
                 self._process.kill()
+                self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
+
+        self._shut()
 
     def kill(self) -> None:
         """What the app does when it is force-quit: the process dies without a word."""
         self._process.kill()
         self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
+        self._shut()
+
+    def _shut(self) -> None:
+        """Closes the pipes on purpose: left to the collector, they trip `filterwarnings`."""
+        for reader in self._readers:
+            reader.join(timeout=SHUTDOWN_GRACE_SECONDS)
+
+        for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
+            if stream is not None:
+                stream.close()
 
     def reply_to(self, request_id: int, timeout: float = 120) -> dict[str, Any]:
         return self.wait_for(lambda message: message.get("id") == request_id, timeout)
@@ -121,7 +137,7 @@ def upscale_spec(
     return spec(
         source,
         out_dir,
-        [{"kind": "upscale", "model": "realesrgan-animevideo-x2", "tiling": False, **step}],
+        [{"kind": "upscale", "model": "2x-LiveActionV1", "tiling": False, **step}],
         job_id,
     )
 
