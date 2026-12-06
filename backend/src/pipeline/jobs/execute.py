@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -24,6 +23,7 @@ from ..render.legs import Leg, split
 from ..system import probe
 from .prepare import prepare_engines, raise_if_cancelled
 from .stream import RenderContext, render_stream
+from .workspaces import open_workspace
 
 if TYPE_CHECKING:
     import threading
@@ -36,7 +36,7 @@ DISCARD_WAIT_SECONDS = 0.1
 
 def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> Path:
     job_id = plan["jobId"]
-    workspace = Path(tempfile.mkdtemp(prefix="enhancr-"))
+    workspace = open_workspace()
     target = _preview_target(plan) if _is_preview(plan) else _target(plan)
     part = target.with_name(f"{target.stem}.part.mkv")
 

@@ -71,7 +71,9 @@ React, probada en Node por `apps/desktop/tests/unit-node/`.
    `VSPipe -c y4m … - | ffmpeg -i pipe:0` — inferencia y codificación superpuestas, un solo modelo
    en la tarjeta a la vez. Los tramos que no son el último se guardan sin pérdida (`ffv1`, todo
    fotogramas clave, Matroska) en la carpeta temporal del trabajo; el siguiente lo lee con
-   `LWLibavSource` (`steps.resume`) y la carpeta se borra al terminar.
+   `LWLibavSource` (`steps.resume`) y la carpeta se borra al terminar. Su nombre lleva el id del
+   proceso que la abrió (`jobs/workspaces.py`): si un backend muere y la deja, el que arranca
+   después toma las carpetas de los procesos que ya no existen y respeta las de los vivos.
 5. `ffmpeg` muxea audio, subtítulos y capítulos del original sin recodificarlos.
 
 Reglas completas y presupuestos: `skills/performance/`.
