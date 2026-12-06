@@ -15,7 +15,8 @@ es una opinión.
    anota lo que ya falla. Sin baseline, cualquier rojo posterior es tuyo.
 2. Leer contexto, decisiones y criterios del plan, la fase entera y, de las siguientes, solo
    título y objetivo: explican por qué esta se corta donde se corta.
-3. En el índice del hito: todo prerequisito en `hecho` o `sustituido`.
+3. En el índice del hito: ningún prerrequisito pendiente. El terminado ya no está —se borró al
+   terminar (abajo)—; lo que sigue en la tabla es lo que falta.
 4. Tomar la **primera fase sin marcar**. Nada de fases posteriores, aunque parezca obvio.
 5. Su bloque `check` debe fallar entero; el gate no evalúa fases sin marcar, así que se
    comprueba a mano (un `ls` o una búsqueda por línea). Si falta, se escribe ahora: escrito
@@ -77,11 +78,21 @@ En orden:
 2. Auditoría del diff: secretos fuera del árbol, rutas con `join`, timers y listeners con
    cleanup, nada vivo tras cerrar la vista.
 3. Marcar `[x]` la fase y ajustar la fila del índice: la fila **siempre** refleja las marcas
-   (`pendiente` sin marcas, `en curso` con alguna, `hecho` con todas).
+   (`pendiente` sin marcas, `en curso` con alguna).
 4. **verify** entero, ya con la marca: es lo que hace correr el bloque `check` de la fase.
 5. Un commit por fase (`git-workflow`) cuando el usuario pida commitear.
 6. Reindexar la memoria de código si cambió mucho código.
 7. Reportar resultado y continuar si el usuario autorizó ejecutar el plan completo.
+
+## Plan terminado
+
+Un plan terminado no se queda en el proyecto: lo que importa ya está en el código, en los tests y
+en el historial. Con la última fase marcada, su `verify` en verde y su commit:
+
+1. Las deudas que sigan abiertas en su sección pasan al índice del hito
+   (`docs/plans/<hito>/README.md`), una línea cada una: no se arreglan ni se pierden.
+2. El plan se borra, con su fila del índice. Que un plan ya no esté es lo único que dice que se
+   hizo.
 
 ## Fallos típicos
 
@@ -95,3 +106,4 @@ En orden:
 | `verify` dentro del bucle o repetido verde   | Minutos gastados en la misma respuesta |
 | Cerrar una fase visible sin abrir la app     | Estados y holguras que nadie miró      |
 | Paquete o capa que el plan no pide           | Alcance que nadie pidió ni revisó      |
+| Un plan terminado que sigue en `docs/plans`  | Basura que hay que leer para saber que no aplica |

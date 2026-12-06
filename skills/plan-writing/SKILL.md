@@ -40,7 +40,9 @@ convenga, primero se pregunta al usuario.
    comprueba a mano: un `ls` o una búsqueda por línea. Una línea en verde el día que se escribe
    comprueba el pasado: se reescribe o se borra.
 8. **Indexar el plan** en la tabla de su hito (`docs/plans/<hito>/README.md`), con
-   prerequisitos y estado `pendiente`.
+   prerrequisitos y estado `pendiente`. Los estados son `pendiente` y `en curso`: un plan
+   terminado se borra con su fila (`plan-execution`), así que un prerrequisito ya hecho no se
+   cita como archivo.
 
 Hecho cuando: cada fase tiene objetivo, cambios, no hacer, cierre y un bloque `check` rojo
 entero; la sección de librerías tiene decisión para cada pieza; y la fila del índice existe.
