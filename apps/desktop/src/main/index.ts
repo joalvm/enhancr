@@ -5,7 +5,7 @@ import { app, type BrowserWindow, Menu, nativeTheme, powerSaveBlocker, shell } f
 import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
-import { PreviewService } from './services/preview';
+import { PreviewService, previewsPath } from './services/preview';
 import { resolveRuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, SettingsStore } from './services/settings';
 import { afterQueue } from './services/when-done';
@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
   previews = new PreviewService({
     pipeline,
     jobs,
-    dir: path.join(app.getPath('temp'), 'enhancr-previews'),
+    dir: previewsPath(app.getPath('userData')),
     onState: (state) => send({ type: 'preview:state', state }),
   });
 

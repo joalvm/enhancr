@@ -19,6 +19,15 @@ type Request = { spec: Omit<JobSpec, 'preview'>; range: FrameRange };
 type Outcome = { ok: true } | { ok: false; error: string | null; errorCode: JobErrorCode };
 
 /**
+ * Where one app's rendered previews live. Under its data folder, never in the temp dir everyone
+ * shares: the single-instance lock lives in the data folder, so a second app open at once — another
+ * data folder — clears its own and nothing of the first.
+ */
+export function previewsPath(userData: string): string {
+  return path.join(userData, 'previews');
+}
+
+/**
  * One preview at a time: a short stretch of the video through the chain,
  * rendered ahead of the queue. It waits for the job on the GPU to finish, and
  * keeps the queue from starting the next one until it is done.
@@ -34,7 +43,7 @@ export class PreviewService {
     options.pipeline.on('event', (event) => this.onEvent(event));
   }
 
-  /** Clears what an earlier run of the app left behind. */
+  /** Clears what an earlier run of this app left behind. */
   async prepare(): Promise<void> {
     await fs.rm(this.options.dir, { recursive: true, force: true });
     await fs.mkdir(this.options.dir, { recursive: true });
