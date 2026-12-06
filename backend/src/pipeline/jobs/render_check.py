@@ -6,15 +6,16 @@ exit code alone would call that success — as the first version of this app
 did. A render is done only when both processes succeeded, every frame the
 clip promised was written, and the file is not empty.
 
-A VSPipe that died has one cause its own log can name — the GPU ran out of
-memory — and `vspipe_failure` is what gives that cause its code.
+A process that died has one cause its own log can name: VSPipe the GPU running out of
+memory, ffmpeg the disk doing the same. `vspipe_failure` and `ffmpeg_failure` are what
+give those causes their codes.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..errors import GPU_MEMORY, PIPELINE_FAILED, BackendError
+from ..errors import DISK_SPACE, GPU_MEMORY, PIPELINE_FAILED, BackendError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -28,16 +29,14 @@ def check_render(  # noqa: PLR0913, PLR0917 — stable verification signature, t
     file: Path,
     *,
     out_of_memory: bool = False,
+    disk_full: bool = False,
 ) -> None:
     """Raises unless the render is whole."""
     if vspipe_code != 0:
         raise vspipe_failure(vspipe_code, out_of_memory)
 
     if ffmpeg_code != 0:
-        raise BackendError(
-            PIPELINE_FAILED,
-            f"ffmpeg exited with code {ffmpeg_code} — the cause is in the log",
-        )
+        raise ffmpeg_failure(ffmpeg_code, disk_full)
 
     if written is None or written != promised:
         raise BackendError(
@@ -58,4 +57,16 @@ def vspipe_failure(code: int, out_of_memory: bool) -> BackendError:
 
     return BackendError(
         PIPELINE_FAILED, f"VSPipe exited with code {code} — the cause is in the log"
+    )
+
+
+def ffmpeg_failure(code: int, disk_full: bool) -> BackendError:
+    """The error for an ffmpeg that exited badly: `disk-space` only if its log said so."""
+    if disk_full:
+        return BackendError(
+            DISK_SPACE, f"the disk ran out of space — ffmpeg exited with code {code}"
+        )
+
+    return BackendError(
+        PIPELINE_FAILED, f"ffmpeg exited with code {code} — the cause is in the log"
     )

@@ -71,7 +71,9 @@ un clic. Las cifras se ven igual que en los boards en cualquier equipo.
   en compacta va en otro plan.
 - En tema claro, la etiqueta del escenario («Original 1080p») es ilegible: `PictureLabel` escribe
   con el color de texto del tema sobre una píldora oscura que es la misma en los dos temas
-  (`--label`). De antes de este plan; visto al revisar la fase 7 en claro.
+  (`--label`). De antes de este plan; visto al revisar la fase 7 en claro. En claro se pierde igual
+  la etiqueta «Original» de la miniatura del detalle de la cola (visto al cerrar la fase 2 de
+  `pasadas-en-disco-y-flujos.md`).
 - El nombre de un paso se recorta cuando el paso lleva ficha de cifra y el inspector tiene barra
   de desplazamiento: en cómoda a 1280 px «Suavizar movimiento» tiene 128,8 px y pide 129,6 (sale
   «Suavizar movimie…»); en compacta tiene 96,8 px, y «Aumentar resolución» 103,4 de 129,2. De antes

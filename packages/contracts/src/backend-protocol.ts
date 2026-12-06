@@ -27,6 +27,8 @@ export const backendErrorCodeSchema = z.enum([
   'pipeline-failed',
   /** The graphics card ran out of memory while inferring — VSPipe said so in its log. */
   'gpu-memory',
+  /** The disk ran out of room while a pass of the video was being saved. */
+  'disk-space',
   'internal',
 ]);
 export type BackendErrorCode = z.infer<typeof backendErrorCodeSchema>;

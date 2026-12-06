@@ -3,6 +3,8 @@
 VSPipe builds the chain from a plan and announces the clip it is about to send — the facts
 ffmpeg is configured with. From then on the pipe carries the frames and this reads what the
 two processes say: the job's progress, its log lines and whether the card ran out of memory.
+A pass saved to disk is measured against the room the disk has, and the run stops as soon as
+the pass is bound not to fit.
 """
 
 from __future__ import annotations
@@ -15,8 +17,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
 from .. import runtime
-from ..errors import INTERNAL, BackendError
+from ..errors import DISK_SPACE, INTERNAL, BackendError
 from ..protocol import Channel, Log, Progress
+from .disk_room import CHECK_SECONDS, DiskWatch, shortfall
 from .memory_watch import MemoryWatch
 from .prepare import raise_if_cancelled
 from .progress import Finished, Info, Line, Measured, ProgressTracker
@@ -26,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..processes.tree import ProcessTree
+    from .disk_room import SavedPass
     from .tally import Tally
 
 POLL_SECONDS = 0.05
@@ -39,6 +43,8 @@ class PipeRun:
     VSPipe builds the chain from `plan_path`. Once the clip has announced itself, `encode`
     names ffmpeg's command and the codec family it writes into `target`. What the run says
     goes to `sink`, and its frames count on the job's `tally` as the work of leg `index`.
+    A leg that saves its pass for the next one is given it in `saved`; the last leg writes
+    where the person asked and is not watched.
     """
 
     plan_path: Path
@@ -48,11 +54,11 @@ class PipeRun:
     index: int
     sink: tuple[Channel, str]
     cancel: threading.Event
+    saved: SavedPass | None = None
 
 
 def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
     """One leg from VSPipe to its file: what it announced and the codec family it wrote."""
-    channel, job_id = run.sink
     vspipe = _start(
         tree,
         [
@@ -70,15 +76,16 @@ def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
     )
 
     tracker = ProgressTracker()
-    watch = MemoryWatch()
-    info = _await_clip(vspipe, tracker, watch, run.sink)
+    memory = MemoryWatch()
+    disk = DiskWatch()
+    info = _await_clip(vspipe, tracker, memory, run.sink)
     run.tally.opened(run.index, info.frames)
     command, codec = run.encode(info)
     encoder = _start(tree, command, stdin=vspipe.stdout, stderr=subprocess.PIPE)
     if vspipe.stdout is not None:
         vspipe.stdout.close()
 
-    args = _PumpArgs(vspipe, encoder, tree, tracker, run.tally, watch, channel, job_id, run.cancel)
+    args = _PumpArgs(run, vspipe, encoder, tree, tracker, memory, disk, info.frames)
     written = _pump(args)
     raise_if_cancelled(run.cancel.is_set)
     check_render(
@@ -87,7 +94,8 @@ def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
         written,
         info.frames,
         run.target,
-        out_of_memory=watch.exhausted,
+        out_of_memory=memory.exhausted,
+        disk_full=disk.full,
     )
 
     return info, codec
@@ -95,15 +103,14 @@ def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
 
 @dataclass(frozen=True, slots=True)
 class _PumpArgs:
+    run: PipeRun
     vspipe: subprocess.Popen[str]
     ffmpeg: subprocess.Popen[str]
     tree: ProcessTree
     tracker: ProgressTracker
-    tally: Tally
-    watch: MemoryWatch
-    channel: Channel
-    job_id: str
-    cancel: threading.Event
+    memory: MemoryWatch
+    disk: DiskWatch
+    total: int
 
 
 def _start(tree: ProcessTree, command: list[str], **pipes: Any) -> subprocess.Popen[str]:
@@ -130,14 +137,14 @@ def _start(tree: ProcessTree, command: list[str], **pipes: Any) -> subprocess.Po
 def _await_clip(
     vspipe: subprocess.Popen[str],
     tracker: ProgressTracker,
-    watch: MemoryWatch,
+    memory: MemoryWatch,
     sink: tuple[Channel, str],
 ) -> Info:
     """Waits for the script's announcement — the facts ffmpeg is configured with."""
     channel, job_id = sink
 
     for line in _pipe(vspipe, "stderr"):
-        watch.feed(line)
+        memory.feed(line)
         for outcome in tracker.feed(line, time.monotonic()):
             if isinstance(outcome, Info):
                 return outcome
@@ -146,59 +153,77 @@ def _await_clip(
                 channel.send(Log(job_id, outcome.text))
 
     code = vspipe.wait()
-    failure = vspipe_failure(code, watch.exhausted)
+    failure = vspipe_failure(code, memory.exhausted)
     raise BackendError(failure.code, f"the render could not start ({failure.message})")
 
 
 def _pump(args: _PumpArgs) -> int | None:
-    """Streams both processes' output until both exit. Returns the frames VSPipe wrote."""
+    """Streams both processes' output until both exit. Returns the frames VSPipe wrote.
+
+    Raises `disk-space` when it closed them because the pass being saved will not fit."""
     written: list[int] = []
     vspipe_errors = _pipe(args.vspipe, "stderr")
     ffmpeg_errors = _pipe(args.ffmpeg, "stderr")
 
     readers = [
-        threading.Thread(
-            target=_read_vspipe,
-            args=(vspipe_errors, args, written),
-            daemon=True,
-        ),
-        threading.Thread(
-            target=_read_ffmpeg,
-            args=(ffmpeg_errors, args.channel, args.job_id),
-            daemon=True,
-        ),
+        threading.Thread(target=_read_vspipe, args=(vspipe_errors, args, written), daemon=True),
+        threading.Thread(target=_read_ffmpeg, args=(ffmpeg_errors, args), daemon=True),
     ]
     for reader in readers:
         reader.start()
 
-    while args.vspipe.poll() is None or args.ffmpeg.poll() is None:
-        if args.cancel.wait(POLL_SECONDS):
-            args.channel.send(Log(args.job_id, "Rendering stopped"))
-            args.tree.close()
-            break
+    short = _hold(args)
 
     for reader in readers:
         reader.join()
 
+    if short is not None:
+        raise BackendError(DISK_SPACE, short)
+
     return written[-1] if written else None
 
 
+def _hold(args: _PumpArgs) -> str | None:
+    """Waits for both processes to exit, or closes them first: when the job is cancelled, or
+    when the pass being saved will not fit on the disk. Returns why the disk closed them."""
+    channel, job_id = args.run.sink
+    checked = float("-inf")
+
+    while args.vspipe.poll() is None or args.ffmpeg.poll() is None:
+        if args.run.cancel.wait(POLL_SECONDS):
+            channel.send(Log(job_id, "Rendering stopped"))
+            args.tree.close()
+            return None
+
+        now = time.monotonic()
+        saved = args.run.saved
+        if saved is not None and now - checked >= CHECK_SECONDS:
+            checked = now
+            short = shortfall(saved, args.total)
+            if short is not None:
+                channel.send(Log(job_id, short))
+                args.tree.close()
+                return short
+
+    return None
+
+
 def _read_vspipe(stream: TextIO, args: _PumpArgs, written: list[int]) -> None:
-    channel, job_id = args.channel, args.job_id
+    channel, job_id = args.run.sink
     last_fps: float | None = None
 
     for line in stream:
-        args.watch.feed(line)
+        args.memory.feed(line)
         for outcome in args.tracker.feed(line, time.monotonic()):
             if isinstance(outcome, Measured):
                 last_fps = outcome.fps or last_fps
-                place = args.tally.standing(outcome.frame, outcome.fps)
+                place = args.run.tally.standing(outcome.frame, outcome.fps)
                 channel.send(
                     Progress(job_id, place.frame, place.total, place.fps, place.eta_seconds)
                 )
             elif isinstance(outcome, Finished):
                 written.append(outcome.frames)
-                place = args.tally.standing(outcome.frames, last_fps)
+                place = args.run.tally.standing(outcome.frames, last_fps)
                 # The end of the last leg is the end of the file: nothing is left, even unmeasured.
                 left = 0.0 if place.frame == place.total else place.eta_seconds
                 channel.send(Progress(job_id, place.frame, place.total, place.fps, left))
@@ -206,8 +231,11 @@ def _read_vspipe(stream: TextIO, args: _PumpArgs, written: list[int]) -> None:
                 channel.send(Log(job_id, outcome.text))
 
 
-def _read_ffmpeg(stream: TextIO, channel: Channel, job_id: str) -> None:
+def _read_ffmpeg(stream: TextIO, args: _PumpArgs) -> None:
+    channel, job_id = args.run.sink
+
     for line in stream:
+        args.disk.feed(line)
         if line.strip():
             channel.send(Log(job_id, line.rstrip()))
 

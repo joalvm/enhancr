@@ -45,7 +45,16 @@ def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> Path
         prepare_engines(plan, channel, cancel)
 
         channel.send(Stage(job_id, "render", "Rendering"))
-        codec = render_stream(RenderContext(plan, _legs(plan), workspace, part, channel, cancel))
+        context = RenderContext(
+            plan,
+            _legs(plan),
+            workspace,
+            part,
+            channel,
+            cancel,
+            disk_free=shutil.disk_usage,
+        )
+        codec = render_stream(context)
 
         channel.send(Stage(job_id, "mux", "Muxing"))
         final = (

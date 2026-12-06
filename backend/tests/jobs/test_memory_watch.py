@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -140,6 +141,7 @@ def test_a_render_that_could_not_start_is_named_after_what_vspipe_said(
         part=tmp_path / "out.part.mkv",
         channel=Channel(io.StringIO()),
         cancel=threading.Event(),
+        disk_free=shutil.disk_usage,
     )
 
     with pytest.raises(BackendError) as failure:

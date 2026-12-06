@@ -112,4 +112,15 @@ describe('QueueDetailError', () => {
     expect(screen.getByText('El proceso se detuvo antes de terminar el video.')).toBeTruthy();
     expect(retryInTiles()).toBeNull();
   });
+
+  it('names a disk that ran out of room while saving a pass, and offers no tiles', () => {
+    show(aFailedJob([SMOOTH, ENLARGE], 'disk-space'));
+
+    expect(
+      screen.getByText(
+        'El disco se llenó al guardar una pasada del video. Libera espacio y vuelve a intentarlo.',
+      ),
+    ).toBeTruthy();
+    expect(retryInTiles()).toBeNull();
+  });
 });

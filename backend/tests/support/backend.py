@@ -18,17 +18,27 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SHUTDOWN_GRACE_SECONDS = 15
+START = "import runpy\nrunpy.run_module('pipeline', run_name='__main__')\n"
+
+
+def _command(before: str) -> list[str]:
+    if not before:
+        return [sys.executable, "-I", "-m", "pipeline"]
+
+    return [sys.executable, "-I", "-c", f"{before}\n{START}"]
 
 
 class Backend:
-    def __init__(self) -> None:
+    def __init__(self, before: str = "") -> None:
+        """`before` is Python run inside the backend before it starts: how a test fakes what only
+        that process can see, with everything else as the app spawns it."""
         self.messages: list[dict[str, Any]] = []
         self.stderr: list[str] = []
         self._next_id = 1
         self._lock = threading.Lock()
         self._changed = threading.Condition(self._lock)
         self._process = subprocess.Popen(
-            [sys.executable, "-I", "-m", "pipeline"],
+            _command(before),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

@@ -172,7 +172,7 @@ absent backend/src/pipeline/jobs/execute.py "plan.json"
 contains AGENTS.md "ffv1"
 ```
 
-### [ ] Fase 2: el disco lleno tiene nombre
+### [x] Fase 2: el disco lleno tiene nombre
 
 **Objetivo.** Un trabajo cuyas pasadas no caben en el disco se detiene en los primeros segundos y
 dice cuánto necesita y cuánto hay, en vez de morir a mitad con «ffmpeg exited with code 1».
@@ -185,18 +185,21 @@ dice cuánto necesita y cuánto hay, en vez de morir a mitad con «ffmpeg exited
 - `backend/src/pipeline/jobs/disk_room.py` (nuevo, stdlib): `DiskWatch`, que reconoce en el registro
   de ffmpeg `no space left on device` y `not enough space`; `projected(written, frame, total)`, los
   bytes que ocupará la pasada si el ritmo de sus primeros fotogramas sigue (`None` antes de
-  `MIN_FRAMES`); y `overflows(projected, written, free)`.
-- `jobs/stream.py`: mientras se escribe una pasada, una vez por segundo, `overflows` con el tamaño
-  del archivo y `shutil.disk_usage`: si la pasada no cabe, se detiene el tramo y el trabajo falla
-  con `disk-space`, nombrando las dos cifras. El espacio libre entra como parámetro
-  (`disk_free=shutil.disk_usage` escrito en la llamada) para que el test lo finja.
+  `MIN_FRAMES`); `overflows(projected, written, free)`; y `shortfall`, el juicio entero: lee la
+  cuenta que ffmpeg lleva de la pasada (`-progress`, a un archivo de la carpeta temporal: fotogramas
+  tomados y bytes escritos en el mismo instante) y pregunta a `shutil.disk_usage`.
+- `jobs/stream.py` y `jobs/pipe_run.py`: mientras se escribe una pasada, una vez por segundo,
+  `shortfall`: si la pasada no cabe, se detiene el tramo y el trabajo falla con `disk-space`,
+  nombrando las dos cifras. El espacio libre entra como parámetro (`disk_free=shutil.disk_usage`
+  escrito en la llamada) para que el test lo finja.
 - `jobs/render_check.py`: `disk_full=`, igual que `out_of_memory=`, para cuando ffmpeg llega a
   quejarse.
 - `packages/i18n/src/lang/en/errors.json` y `es/errors.json`: clave `disk-space`. Español: «El disco
   se llenó al guardar una pasada del video. Libera espacio y vuelve a intentarlo.»
-- Tests: `tests/jobs/test_disk_room.py` (nuevo: las marcas, la proyección, la decisión y el código
-  final) y `tests/test_job.py` (un trabajo real con el espacio libre fingido se detiene con
-  `disk-space` y deja la carpeta temporal limpia).
+- Tests: `tests/jobs/test_disk_room.py` (nuevo: las marcas, la cuenta de ffmpeg, la proyección, la
+  decisión, el código final y el corte con procesos fingidos) y `tests/test_job_chain.py` (un
+  trabajo real con el espacio libre fingido se detiene con `disk-space` y deja la carpeta temporal
+  limpia).
 
 **No hacer.** No estimar el espacio antes de empezar: el ritmo de la primera docena de fotogramas
 dice más que el tamaño en crudo, que es de cinco a diez veces el real. No ofrecer cambiar la carpeta
@@ -204,6 +207,34 @@ temporal.
 
 **Cierre.** `pnpm verify` en verde. El test real del corte temprano pasa: el trabajo se detiene
 antes del primer tramo entero y su error dice las dos cifras.
+
+**Cerrada (2026-12-05).** `pnpm verify` en verde y la suite GPU entera (43 pruebas). El test real
+del corte temprano finge el espacio libre desde dentro del backend —`Backend(before=…)` corre Python
+antes de arrancarlo y allí `shutil.disk_usage` dice que no queda un byte; todo lo demás es real—: un
+720p a 4K en dos pasadas, la primera por bloques de 64 para que no se le escape, se detiene con
+`disk-space` 15 s después de lanzarse (diez de ellas preparando el motor), unos 2 s después de
+empezar a escribir la pasada, con la primera docena de fotogramas escritos. Su error dice
+`the pass still needs about 10 MB and the disk has 0 MB left`; no se guarda ninguna pasada, la
+carpeta de salida queda vacía, la temporal desaparece y no queda ningún VSPipe ni ffmpeg vivo.
+
+El ritmo de la pasada se lee de la cuenta que lleva ffmpeg, no del tamaño del archivo y el contador
+de VSPipe como estaba escrito arriba. Medido en una pasada real de 144 fotogramas: VSPipe solo
+suelta su contador de tarde en tarde (`Frame: 1`, `Frame: 5`, `Frame: 115`, fin) y el tamaño que
+Windows informa de un archivo abierto va con retraso y a saltos (ya tenía 3,5 MB cuando el contador
+decía 5). Con esas dos cifras la proyección salía hasta diez veces de más y habría detenido pasadas
+que caben. La cuenta de ffmpeg da los fotogramas tomados y los bytes escritos en el mismo instante.
+
+Límite sabido: la proyección es el promedio de lo escrito hasta entonces. Una primera docena más
+pesada que el resto del video puede detener una pasada que sí cabría; una más ligera se detecta
+cuando el promedio sube, y si el disco se llena antes, ffmpeg se queja y el trabajo falla con el
+mismo `disk-space`. El archivo final no se proyecta: empieza con un fotograma clave mucho más
+pesado que el promedio.
+
+En la app compilada, en una ventana real de 1280×800, con un trabajo ya fallado con `disk-space`
+en la cola: el detalle dice «El disco se llenó al guardar una pasada del video. Libera espacio y
+vuelve a intentarlo.» en dos líneas dentro de su caja (377 px, sin recorte), la cifra cruda aparece
+al pasar el ratón (`the pass still needs about 10 MB and the disk has 0 MB left`) y no ofrece
+«Reintentar por bloques». Igual en oscuro y en claro.
 
 ```check
 contains packages/contracts/src/backend-protocol.ts "'disk-space'"

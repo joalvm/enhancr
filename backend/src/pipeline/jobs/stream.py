@@ -16,19 +16,20 @@ from .. import runtime
 from ..encode.plan import color_args, encode_args
 from ..protocol import Channel, Log
 from .control import held_tree
+from .disk_room import MEBIBYTE, SavedPass
 from .encoder_select import codec_family, pick_encoder
 from .pipe_run import PipeRun, run_pipe
 from .tally import Tally
 
 if TYPE_CHECKING:
     import threading
+    from collections.abc import Callable
     from pathlib import Path
 
     from ..processes.tree import ProcessTree
     from ..render.legs import Leg
+    from .disk_room import Usage
     from .progress import Info
-
-MEBIBYTE = 1024 * 1024
 
 # How a saved pass is written: FFV1, every frame a key frame, in Matroska — the pipe's own format,
 # nothing lost, and any frame there the moment the next leg asks for it.
@@ -43,6 +44,7 @@ class RenderContext:
     part: Path
     channel: Channel
     cancel: threading.Event
+    disk_free: Callable[[Path], Usage]  # shutil.disk_usage, written where execute.py builds this
 
 
 def render_stream(ctx: RenderContext) -> str:
@@ -65,18 +67,22 @@ def _render(ctx: RenderContext, tree: ProcessTree) -> str:
             json.dumps({**ctx.plan, "steps": leg.steps, "entry": entry}), encoding="utf-8"
         )
         target = ctx.part if not leg.saved else ctx.workspace / f"pass-{index}.mkv"
+        saved = (
+            SavedPass(ctx.workspace / f"leg-{index}.progress", ctx.disk_free) if leg.saved else None
+        )
         run = PipeRun(
             plan_path,
             target,
-            partial(_encoder_command, ctx, target, leg.saved),
+            partial(_encoder_command, ctx, target, saved),
             tally,
             index,
             (ctx.channel, job_id),
             ctx.cancel,
+            saved,
         )
         info, written = run_pipe(run, tree)
 
-        if leg.saved:
+        if saved is not None:
             entry = _entry(target, info)
             size = target.stat().st_size // MEBIBYTE
             ctx.channel.send(
@@ -93,10 +99,10 @@ def _render(ctx: RenderContext, tree: ProcessTree) -> str:
 
 
 def _encoder_command(
-    ctx: RenderContext, target: Path, saved: bool, info: Info
+    ctx: RenderContext, target: Path, saved: SavedPass | None, info: Info
 ) -> tuple[list[str], str]:
     """ffmpeg's command for the leg, and the codec family it writes — nothing for a saved pass."""
-    if saved:
+    if saved is not None:
         video, codec = SAVED_PASS, ""
     else:
         output = ctx.plan["output"]
@@ -105,12 +111,16 @@ def _encoder_command(
         )
         video, codec = encode_args(encoder, output["quality"], pixel_format), codec_family(encoder)
 
+    # A saved pass keeps an account of itself while it is written: it is what the disk is judged by.
+    account = ["-progress", str(saved.account)] if saved is not None else []
+
     return (
         [
             str(runtime.ffmpeg_path()),
             "-y",
             "-loglevel",
             "error",
+            *account,
             "-i",
             "pipe:0",
             *video,
