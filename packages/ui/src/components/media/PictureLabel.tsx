@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react';
 import { cn } from '../../lib/cn';
 
 const labelVariants = cva(
-  'pointer-events-none absolute top-3 rounded-sm bg-label px-2 py-0.75 text-2xs font-emphasis text-primary',
+  'pointer-events-none absolute top-3 rounded-sm bg-label px-2 py-0.75 text-2xs font-emphasis text-label-foreground',
   {
     variants: {
       side: {

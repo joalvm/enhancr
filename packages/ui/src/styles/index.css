@@ -24,6 +24,8 @@
   --color-overlay: var(--overlay);
   --color-well: var(--well);
   --color-label: var(--label);
+  --color-label-foreground: var(--label-foreground);
+  --color-label-muted: var(--label-muted);
   --color-handle: var(--handle);
   --color-handle-foreground: var(--handle-foreground);
   --color-hairline: var(--border);

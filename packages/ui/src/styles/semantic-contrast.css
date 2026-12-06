@@ -19,6 +19,8 @@
   --text-faint: var(--primitive-neutral-light-15);
   --text-disabled: var(--primitive-neutral-light-13);
 
+  --label-muted: var(--primitive-neutral-dark-18);
+
   --accent: var(--primitive-blue-light-12);
   --accent-hover: var(--primitive-blue-light-12);
   --accent-strong: var(--primitive-blue-light-12);
@@ -45,6 +47,8 @@
   --text-muted: var(--primitive-neutral-dark-17);
   --text-faint: var(--primitive-neutral-dark-17);
   --text-disabled: var(--primitive-neutral-dark-15);
+
+  --label-muted: var(--primitive-neutral-dark-18);
 
   --accent: var(--primitive-blue-dark-12);
   --accent-hover: var(--primitive-white);

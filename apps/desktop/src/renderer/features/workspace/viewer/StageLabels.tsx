@@ -24,13 +24,13 @@ export function StageLabels() {
       {view === 'result' ? null : (
         <PictureLabel side="start">
           {t('viewer.originalLabel')}{' '}
-          <span className="text-secondary">{qualityLabel(source.height)}</span>
+          <span className="text-label-muted">{qualityLabel(source.height)}</span>
         </PictureLabel>
       )}
       {view === 'original' ? null : (
         <PictureLabel side="end">
           {t('viewer.resultLabel')}{' '}
-          <span className="text-secondary">{resultFacts.join(' · ')}</span>
+          <span className="text-label-muted">{resultFacts.join(' · ')}</span>
         </PictureLabel>
       )}
     </>

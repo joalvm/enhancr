@@ -23,6 +23,9 @@
   --overlay: var(--primitive-neutral-light-1);
   --well: var(--primitive-neutral-light-4);
   --label: var(--primitive-label-dark);
+  /* Text on the label pill takes nothing from the theme: the pill is dark in every one. */
+  --label-foreground: var(--primitive-neutral-dark-18);
+  --label-muted: var(--primitive-neutral-dark-17);
   --handle: var(--primitive-white);
   --handle-foreground: var(--primitive-neutral-light-16);
 
