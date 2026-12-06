@@ -11,6 +11,7 @@ import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
 from faces import restore_faces
 from inference import infer, load_plugin, pad, unpad
+from stream_fit import MB_PER_MEGAPIXEL
 from vapoursynth import core
 
 # AMD FidelityFX CAS per plane: soft min/max over cross + diagonals.
@@ -84,7 +85,12 @@ def _temporal(config: dict[str, Any], work: vs.VideoNode, color: Color) -> vs.Vi
 def _denoise(config: dict[str, Any], work: vs.VideoNode) -> vs.VideoNode:
     padded, right, bottom = pad(work)
     sigma = padded.std.BlankClip(format=vs.GRAYS, color=float(config["sigma"]) / 255.0)
-    restored = infer([padded, sigma], config["inference"], config["streams"])
+    restored = infer(
+        [padded, sigma],
+        config["inference"],
+        config["streams"],
+        cost=MB_PER_MEGAPIXEL["denoise"],
+    )
     return unpad(restored, right, bottom, (padded.width, padded.height))
 
 

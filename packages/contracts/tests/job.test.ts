@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobSpecSchema } from '../src/job.js';
+import { jobSpecSchema, MAX_FRAME_RATE, OUTPUT_SIZES } from '../src/job.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -65,5 +65,20 @@ describe('job spec', () => {
 
     expect(broken.success).toBe(false);
     expect(whole.success).toBe(true);
+  });
+
+  it('takes an output size from the standard list, and keeps a step saved without one', () => {
+    const four = jobSpecSchema.parse(specWith({ ...upscale, size: 2160 }));
+    const legacy = jobSpecSchema.parse(specWith(upscale));
+    const odd = jobSpecSchema.safeParse(specWith({ ...upscale, size: 2000 }));
+
+    expect(four.steps[0]).toMatchObject({ size: 2160 });
+    expect(legacy.steps[0]).not.toHaveProperty('size');
+    expect(odd.success).toBe(false);
+  });
+
+  it('ends the standard sizes at 4K and the frame rate at 60', () => {
+    expect(OUTPUT_SIZES).toEqual([720, 1080, 1440, 2160]);
+    expect(MAX_FRAME_RATE).toBe(60);
   });
 });

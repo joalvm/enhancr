@@ -1,4 +1,4 @@
-import type { ModelCategory, ModelInfo, ModelUse } from '@contracts';
+import type { ModelCategory, ModelInfo } from '@contracts';
 import { createI18n, type I18nInstance } from '@i18n';
 import type { SelectEntry, SelectOption } from '@ui';
 import { modelName, modelTag } from '../../../shell/model-label';
@@ -50,28 +50,4 @@ export function modelOptions(
   return rest.length === 0
     ? [...inUse, ...picks]
     : [...inUse, ...picks, { heading: i18n.t('models:others') }, ...rest];
-}
-
-/** How much bigger a resolution step can make the picture, as the Scale choice offers it. */
-export const SCALES = [2, 4] as const;
-
-/**
- * The model that makes the picture the given times bigger for the same kind of
- * video: a recommended installed one first, then any installed, then any listed.
- */
-export function scaledModel(
-  catalog: readonly ModelInfo[] | null,
-  use: ModelUse | null,
-  scale: number,
-): ModelInfo | undefined {
-  const like = (catalog ?? []).filter(
-    (model) =>
-      model.category === 'upscale' && model.scale === scale && (use === null || model.use === use),
-  );
-
-  return (
-    like.find((model) => model.recommended && model.installed) ??
-    like.find((model) => model.installed) ??
-    like[0]
-  );
 }

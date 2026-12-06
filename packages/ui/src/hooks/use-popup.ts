@@ -1,6 +1,6 @@
 import type { KeyboardEvent, KeyboardEventHandler, RefObject } from 'react';
 import { useEffect, useRef } from 'react';
-import { matched, walked } from '../lib/popup-nav';
+import { CHOOSABLE, matched, walked } from '../lib/popup-nav';
 
 type PopupHost = {
   /** Whether the list is showing. */
@@ -26,7 +26,7 @@ type Typed = {
 const TYPING_MS = 500;
 
 function entriesOf(list: HTMLDivElement): HTMLElement[] {
-  return [...list.querySelectorAll<HTMLElement>('[data-option]')];
+  return [...list.querySelectorAll<HTMLElement>(CHOOSABLE)];
 }
 
 function focusedIn(entries: readonly HTMLElement[]): number {

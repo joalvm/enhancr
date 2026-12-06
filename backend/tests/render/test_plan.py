@@ -80,6 +80,7 @@ def fake_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     (tmp_path / "clip.mp4").write_bytes(b"")
     monkeypatch.setenv("ENHANCR_HOME", str(home))
+    monkeypatch.setattr("pipeline.render.plan.gpu_memory_mb", lambda: None)  # no card to ask
 
     return home
 
@@ -223,6 +224,22 @@ def test_defaults_fill_in_for_a_spec_an_older_version_wrote(fake_runtime: Path) 
 
     assert plan["steps"][0]["streams"] == 4
     assert plan["steps"][0]["tile"] is None
+    assert plan["steps"][0]["target"] is None
+
+
+def test_an_upscale_carries_the_size_asked_as_its_target(fake_runtime: Path) -> None:
+    plan = build_plan(job({**UPSCALE, "size": 2160}, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["steps"][0]["target"] == 2160
+
+
+@pytest.mark.parametrize("size", [2000, 0, -2160, "2160", 2160.0, True])
+def test_a_size_outside_the_standard_list_is_a_malformed_job(fake_runtime: Path, size: Any) -> None:
+    with pytest.raises(BackendError) as failure:
+        build_plan(job({**UPSCALE, "size": size}, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert failure.value.code == "bad-request"
+    assert repr(size) in failure.value.message
 
 
 def test_a_number_out_of_range_is_a_malformed_job(fake_runtime: Path) -> None:
@@ -243,3 +260,24 @@ def test_a_half_precision_model_is_marked_in_the_plan(fake_runtime: Path) -> Non
 
     assert full["steps"][0]["inference"]["half"] is False
     assert half["steps"][0]["inference"]["half"] is True
+
+
+def test_the_plan_tells_the_card_it_runs_on(
+    fake_runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pipeline.render.plan.gpu_memory_mb", lambda: 8192)
+    denoise = {"kind": "restore", "model": "drunet_color", "denoiseML": {"enabled": True}}
+
+    plan = build_plan(job(UPSCALE, denoise, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["gpu"] == {"memoryMb": 8192}
+    # Every model is told too: each takes the streams that fit on that card.
+    assert plan["steps"][0]["inference"]["memoryMb"] == 8192
+    assert plan["steps"][1]["denoise"]["inference"]["memoryMb"] == 8192
+
+
+def test_a_card_that_does_not_say_its_memory_is_not_made_up(fake_runtime: Path) -> None:
+    plan = build_plan(job(UPSCALE, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["gpu"] == {"memoryMb": None}
+    assert plan["steps"][0]["inference"]["memoryMb"] is None

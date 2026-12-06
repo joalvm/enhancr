@@ -15,6 +15,15 @@ const stepIdSchema = z
 
 const numStreamsSchema = z.number().int().min(1).max(16).default(4);
 
+/** The standard sizes a picture can be asked in, by its short side: 720p, 1080p, 2K and 4K. */
+export const OUTPUT_SIZES = [720, 1080, 1440, 2160] as const;
+export type OutputSize = (typeof OUTPUT_SIZES)[number];
+
+/** The most frames a second a result may have. */
+export const MAX_FRAME_RATE = 60;
+
+const outputSizeSchema = z.literal(OUTPUT_SIZES);
+
 export const jobStepKindSchema = z.enum(['interpolate', 'upscale', 'restore']);
 export type JobStepKind = z.infer<typeof jobStepKindSchema>;
 
@@ -36,6 +45,11 @@ export const upscaleStepSchema = z.object({
   kind: z.literal('upscale'),
   /** Open: any model id from the catalog — curated or user-added. */
   model: z.string().min(1),
+  /**
+   * Short side the picture must end with, whatever the model's factor. Absent only in
+   * chains saved before sizes existed — then the model's own factor stands.
+   */
+  size: outputSizeSchema.optional(),
   /** Tile the frame before inference — for low VRAM. Larger frames tile on their own. */
   tiling: z.boolean().default(false),
   /** Tile size as `<width>x<height>`; the model's natural tile when omitted. */

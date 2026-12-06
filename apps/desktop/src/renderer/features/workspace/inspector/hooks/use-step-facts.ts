@@ -1,5 +1,5 @@
 import { useStages } from '../../hooks/use-stages';
-import { type Facts, NO_FACTS } from '../../lib/stages';
+import { type Facts, NO_FACTS } from '../../lib/facts';
 import { useStep } from './use-step';
 
 /** The clip as it comes into this step and as it leaves it. */

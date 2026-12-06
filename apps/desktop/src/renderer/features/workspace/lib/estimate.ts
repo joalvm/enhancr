@@ -1,5 +1,5 @@
 import type { OutputSettings } from '@contracts';
-import type { Facts } from './stages';
+import type { Facts } from './facts';
 
 /** Bits each pixel of each frame costs at quality 18, by codec — rough, as estimates are. */
 const BITS_PER_PIXEL: Record<OutputSettings['videoCodec'], number> = {

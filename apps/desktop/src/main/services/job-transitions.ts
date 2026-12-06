@@ -63,9 +63,17 @@ const BACK_IN_LINE: Partial<JobState> = {
   outputBytes: null,
 };
 
+/**
+ * A job found running by an app that was not the one running it: back in line as if it had never
+ * started. What the cut-off attempt measured is not what the next one will.
+ */
+export function interruptedPatch(): Partial<JobState> {
+  return { ...BACK_IN_LINE };
+}
+
 /** What a retry asks for: the job back in line, and with `tiled` every upscale in tiles. */
 export function retryPatch(spec: JobSpec, tiled: boolean): Partial<JobState> {
-  return { ...BACK_IN_LINE, spec: tiled ? tiledSpec(spec) : spec };
+  return { ...interruptedPatch(), spec: tiled ? tiledSpec(spec) : spec };
 }
 
 /** The same recipe with every upscale in tiles: what fits a card that ran out of memory. */

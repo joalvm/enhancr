@@ -1,6 +1,8 @@
 import type { ModelInfo, UpscaleStep } from '@contracts';
 import { createI18n, type I18nInstance } from '@i18n';
-import { after, dimensionsOf, type Facts } from './stages';
+import { dimensionsOf, type Facts } from './facts';
+import { passes } from './output-size';
+import { after } from './stages';
 
 const DEFAULT_I18N = createI18n('en');
 
@@ -10,7 +12,18 @@ export function upscaleEffect(
   before: Facts,
   model: ModelInfo,
   i18n: I18nInstance = DEFAULT_I18N,
-): string {
+): string | undefined {
+  if (step.size !== undefined) {
+    const times = passes(before.width, before.height, model.scale, step.size);
+
+    // Every model reaches the size asked; what sets them apart is how many passes it takes.
+    if (times === null) {
+      return undefined;
+    }
+
+    return i18n.t(times === 1 ? 'workspace:step.onePass' : 'workspace:step.twoPasses');
+  }
+
   if (model.scale === null) {
     return i18n.t('workspace:step.sizeByModel');
   }

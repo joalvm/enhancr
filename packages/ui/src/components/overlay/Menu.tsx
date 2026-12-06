@@ -27,7 +27,7 @@ const triggerVariants = cva(
 );
 
 const ITEM =
-  'flex min-h-control w-full min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-primary transition-colors duration-100 hover:bg-surface-active focus-visible:bg-surface-active';
+  'flex min-h-control w-full min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-primary transition-colors duration-100 enabled:hover:bg-surface-active enabled:focus-visible:bg-surface-active disabled:cursor-not-allowed disabled:text-disabled';
 
 type MenuProps = VariantProps<typeof triggerVariants> & {
   /** What the choices are about, as the button and the list are named. */
@@ -88,6 +88,7 @@ export function Menu({ label, options, look, onSelect, disabled, onGrab }: MenuP
               role="menuitem"
               data-option
               data-label={option.label}
+              disabled={option.disabled}
               onClick={() => take(option.value)}
               className={ITEM}
             >

@@ -23,7 +23,7 @@
   "folder": "Guardar videos terminados en",
   "defaults": "Nuevas mejoras",
   "streams": "Flujos paralelos de proceso",
-  "streamsHint": "Más flujos aceleran el proceso hasta agotar la memoria de la gráfica. 4 funciona bien en la mayoría de equipos.",
+  "streamsHint": "Más flujos aceleran el proceso. Cada modelo usa a lo sumo los que caben en la memoria de la gráfica.",
   "tiling": "Procesar por bloques por defecto",
   "tilingHint": "Las nuevas mejoras de resolución empiezan con bloques activados",
   "sceneDetection": "Detectar cortes de escena por defecto",

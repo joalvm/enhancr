@@ -1,5 +1,6 @@
 import { formatFrameRate, useMessages } from '@i18n';
 import { Button, Thumbnail } from '@ui';
+import { Fragment } from 'react';
 import { useStore } from 'zustand';
 import { basename, formatSize, mediaUrl, qualityLabel } from '../../../../media/format';
 import { useOpenVideo } from '../../hooks/use-open-video';
@@ -35,7 +36,23 @@ export function SourceCard() {
           {basename(source)}
         </div>
         {facts.length === 0 ? null : (
-          <div className="font-mono text-2xs text-muted tabular-nums">{facts.join(' · ')}</div>
+          // Each figure whole and the air between them narrow: what does not fit breaks between
+          // figures, never inside one.
+          <div
+            data-part="source-card-facts"
+            className="flex flex-wrap gap-x-1 gap-y-0 font-mono text-2xs text-muted tabular-nums"
+          >
+            {facts.map((fact, index) => (
+              <Fragment key={fact}>
+                {index === 0 ? null : (
+                  <span aria-hidden="true" className="text-faint">
+                    ·
+                  </span>
+                )}
+                <span className="whitespace-nowrap">{fact}</span>
+              </Fragment>
+            ))}
+          </div>
         )}
       </div>
       <Button variant="ghost" onClick={() => void openVideo()}>

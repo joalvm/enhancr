@@ -10,10 +10,13 @@ from __future__ import annotations
 import io
 import signal
 import sys
+import tempfile
+from pathlib import Path
 
 from .app import Backend, serve
 from .jobs import execute
 from .jobs.service import JobService
+from .jobs.workspaces import sweep_orphans
 from .protocol import Channel
 from .render.plan import build_plan
 
@@ -25,9 +28,25 @@ def main() -> int:
 
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # lifetime owned by the main process
     channel = Channel(sys.stdout)
+    _sweep(Path(tempfile.gettempdir()))
     jobs = JobService(channel, run=execute.run, plan=build_plan)
 
     return serve(sys.stdin, channel, Backend(channel, jobs))
+
+
+def _sweep(root: Path) -> None:
+    """Before the first job nothing here owns a folder; the outcome goes to stderr with the rest."""
+    swept = sweep_orphans(root)
+
+    if swept.removed > 0:
+        print(
+            f"Removed {swept.removed} temp folders left behind by interrupted jobs", file=sys.stderr
+        )
+
+    if swept.stuck > 0:
+        print(
+            f"{swept.stuck} temp folders of interrupted jobs could not be removed", file=sys.stderr
+        )
 
 
 if __name__ == "__main__":

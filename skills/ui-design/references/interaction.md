@@ -15,7 +15,9 @@ Superficie sólida, borde hairline, `shadow-float` o `shadow-modal`:
 | Detener la ventana              | `Dialog`    | solo con motivo explícito        | Escape, sus botones        |
 
 - `popover="manual"` en la top layer, anclado con CSS anchor positioning; se voltea cerca del
-  borde. Las listas que cuelgan de *Salida* abren hacia arriba para no tapar el botón principal.
+  borde y nunca sale de la ventana. Las listas que cuelgan de *Salida* abren hacia arriba para no
+  tapar el botón principal.
+- El disparador nunca es más ancho que su sitio: lo que no cabe se corta dentro, con `…`.
 - Opciones con título y frase de ayuda; la elegida con check. Más de 10 → búsqueda.
 - Una capa ligera a la vez; ningún diálogo sobre otro. Escape devuelve el foco al disparador.
 - Un diálogo entra solo por `system-dialog`, `irreversible-confirmation`, `security-decision` o

@@ -11,10 +11,12 @@ from typing import Any
 
 from .. import runtime
 from ..errors import BAD_REQUEST, BackendError
+from ..system.info import gpu_memory_mb
 from .plan_inputs import (
     parse_model_id,
     parse_number,
     parse_output,
+    parse_size,
     parse_streams,
     parse_tile,
     preload_libraries,
@@ -50,13 +52,15 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
         raise BackendError(BAD_REQUEST, "The job has no steps")
 
     require_binaries()
+    memory = gpu_memory_mb()
 
     return {
         "jobId": job_id,
         "source": str(source),
         "range": _range(spec.get("preview")),
         "output": parse_output(spec.get("output"), source),
-        "steps": [_step(step, index) for index, step in enumerate(steps)],
+        "steps": [_step(step, index, memory) for index, step in enumerate(steps)],
+        "gpu": {"memoryMb": memory},
         "plugins": {
             "lsmas": require_plugin("LSMASHSource.dll", "the runtime has no source reader:")
         },
@@ -78,7 +82,7 @@ def _range(preview: Any) -> list[int] | None:
     return [start, end]
 
 
-def _step(step: Any, index: int) -> dict[str, Any]:
+def _step(step: Any, index: int, memory: int | None) -> dict[str, Any]:
     label = f"Step {index + 1}"
 
     if not isinstance(step, dict):
@@ -87,31 +91,37 @@ def _step(step: Any, index: int) -> dict[str, Any]:
     kind = step.get("kind")
 
     if kind == "upscale":
-        return _upscale(step, label)
+        return _upscale(step, label, memory)
 
     if kind == "interpolate":
-        return _interpolate(step, label)
+        return _interpolate(step, label, memory)
 
     if kind == "restore":
-        return _restore(step, label)
+        return _restore(step, label, memory)
 
     raise BackendError(BAD_REQUEST, f"{label} has an unknown kind: {kind!r}")
 
 
-def _upscale(step: dict[str, Any], label: str) -> dict[str, Any]:
+def _resolved(model_id: str, label: str, memory: int | None) -> dict[str, Any]:
+    """The model's inference, told the card it will run on: it takes the streams that fit on it."""
+    return {**resolve_inference(model_id, label), "memoryMb": memory}
+
+
+def _upscale(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
     tile = parse_tile(step.get("tileSize"), label) if step.get("tiling") else None
     model_id = parse_model_id(step, label)
 
     return {
         "kind": "upscale",
         "model": model_id,
-        "inference": resolve_inference(model_id, label),
+        "inference": _resolved(model_id, label, memory),
+        "target": parse_size(step.get("size"), label),
         "tile": list(tile) if tile is not None else None,
         "streams": parse_streams(step, label),
     }
 
 
-def _interpolate(step: dict[str, Any], label: str) -> dict[str, Any]:
+def _interpolate(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
     multiplier = step.get("multiplier", 2)
     if multiplier not in MULTIPLIERS:
         raise BackendError(BAD_REQUEST, f"{label}: the multiplier must be 2, 3 or 4")
@@ -126,7 +136,7 @@ def _interpolate(step: dict[str, Any], label: str) -> dict[str, Any]:
     return {
         "kind": "interpolate",
         "model": model_id,
-        "inference": resolve_inference(model_id, label),
+        "inference": _resolved(model_id, label, memory),
         "multiplier": multiplier,
         "sceneDetection": scene,
         "sceneThreshold": parse_number(
@@ -137,7 +147,7 @@ def _interpolate(step: dict[str, Any], label: str) -> dict[str, Any]:
     }
 
 
-def _restore(step: dict[str, Any], label: str) -> dict[str, Any]:
+def _restore(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
     enabled = [mode for mode in RESTORE_MODES if _enabled(step, mode)]
 
     if not enabled:
@@ -155,7 +165,7 @@ def _restore(step: dict[str, Any], label: str) -> dict[str, Any]:
         "kind": "restore",
         "deband": _mode(step, "deband", {"range": 15, "y": 64, "cb": 64, "cr": 64}, label),
         "temporal": _mode(step, "temporal", {"thsad": 400, "blockSize": 16}, label),
-        "denoise": _denoise(step, label),
+        "denoise": _denoise(step, label, memory),
         "spatial": _mode(step, "spatial", {"sigma": 2, "blockSize": 16}, label),
         "sharpen": _mode(step, "sharpen", {"strength": 0.4}, label),
         "grain": _mode(step, "grain", {"strength": 4, "seed": 1}, label),
@@ -164,7 +174,7 @@ def _restore(step: dict[str, Any], label: str) -> dict[str, Any]:
     }
 
 
-def _denoise(step: dict[str, Any], label: str) -> dict[str, Any]:
+def _denoise(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
     if not _enabled(step, "denoiseML"):
         return {"enabled": False}
 
@@ -176,7 +186,7 @@ def _denoise(step: dict[str, Any], label: str) -> dict[str, Any]:
         "sigma": parse_number(
             step["denoiseML"].get("sigma", 15), "denoiseML.sigma", label, (1, 100)
         ),
-        "inference": resolve_inference(step["model"], label),
+        "inference": _resolved(step["model"], label, memory),
         "streams": parse_streams(step, label),
     }
 

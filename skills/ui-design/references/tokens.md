@@ -23,12 +23,13 @@ Capas, nombres reales, escalas, densidad y temas. Archivos en `packages/ui/src/s
 | Familia     | Utilidades                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------- |
 | Superficie  | `bg-stage`, `bg-canvas`, `bg-backdrop`, `bg-toolbar`, `bg-surface`, `bg-modal`, `bg-surface-raised`, `bg-field`, `bg-well`, `bg-overlay`, `bg-surface-hover`, `bg-surface-active`, `bg-surface-selected`, `bg-scrim` |
-| Texto       | `text-primary`, `text-secondary`, `text-muted`, `text-faint`, `text-disabled`, `text-label`  |
+| Texto       | `text-primary`, `text-secondary`, `text-muted`, `text-faint`, `text-disabled`                      |
 | Borde       | `border-hairline`, `border-divider`, `border-hairline-strong`, `border-hairline-selected`, `border-control`; `hairline-l` y compañía para un solo lado |
 | Acento      | `accent`, `accent-hover`, `accent-strong`, `accent-solid`, `accent-solid-hover`, `accent-foreground`, `accent-subtle`, `accent-soft` |
 | Estado      | `success`, `success-soft`, `warning`, `warning-soft`, `danger`, `danger-solid`, `danger-soft` |
 | Progreso    | `track`, `track-strong`                                                                     |
 | Asa         | `handle`, `handle-foreground`                                                               |
+| Etiqueta    | `label` (fondo de la píldora sobre la imagen), `label-foreground`, `label-muted`               |
 | Sombra      | `shadow-float`, `shadow-modal`, `shadow-thumb`                                              |
 | Radio       | `rounded-xs`, `rounded-sm`, `rounded-btn`, `rounded-md`, `rounded-lg`, `rounded-xl`         |
 | Texto       | `text-3xs` 10 · `text-2xs` 11 · `text-xs` 12 · `text-sm` 13 · `text-md` 14 · `text-lg` 16 · `text-xl` 22 · `text-2xl` 28 |
@@ -37,7 +38,8 @@ Capas, nombres reales, escalas, densidad y temas. Archivos en `packages/ui/src/s
 
 Un token nuevo: nombre por propósito (nunca con `enhancr` delante), valor en los cuatro temas o en
 las dos densidades, mapeo en `@theme inline` y, si es texto o borde, su par en el test de
-contraste.
+contraste. Lo que se escribe sobre un fondo que no cambia con el tema —la píldora de la etiqueta
+sobre la imagen— lleva su propio texto: el del tema no se puede leer encima en claro.
 
 ## Temas y densidad
 

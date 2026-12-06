@@ -1,6 +1,7 @@
 import { framesOf } from '../../../media/format';
 import { previewRange } from '../lib/preview';
-import { blockOf, onSteps } from '../lib/steps';
+import { onSteps } from '../lib/steps';
+import { blockOfVideo } from '../lib/submit-block';
 import type { ViewActions, WorkspaceDeps } from '../workspace.slice';
 import type { GetState, SetState } from './store-api';
 
@@ -40,7 +41,9 @@ export function viewActions(set: SetState, get: GetState, deps: WorkspaceDeps): 
       const total = probe === null ? null : framesOf(probe);
       const fps = probe?.fps ?? null;
 
-      if (source === null || total === null || fps === null || blockOf(steps, off, true) !== null) {
+      const blocked = blockOfVideo(probe, steps, off, true) !== null;
+
+      if (source === null || total === null || fps === null || blocked) {
         return;
       }
 

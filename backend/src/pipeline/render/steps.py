@@ -15,13 +15,15 @@ import restore
 import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
 from inference import infer, pad, unpad, writable_plane
+from stream_fit import MB_PER_MEGAPIXEL
+from upscale import upscale
 from vapoursynth import core
 
 Step = Callable[[dict[str, Any], vs.VideoNode, Color, vs.VideoNode], vs.VideoNode]
 
 
 def load(plan: dict[str, Any]) -> vs.VideoNode:
-    """The source video as VapourSynth sees it — no frame ever touches the disk."""
+    """The source video as VapourSynth sees it: read straight from the file, nothing cached."""
     core.std.LoadPlugin(path=plan["plugins"]["lsmas"])
     source = core.lsmas.LWLibavSource(source=plan["source"], cache=0)
 
@@ -29,6 +31,31 @@ def load(plan: dict[str, Any]) -> vs.VideoNode:
         raise ValueError(f"{plan['source']} has no frames")
 
     return source
+
+
+# What a saved pass hands back with its frames: the tags VapourSynth converts color by.
+COLOR_TAGS = ("_ColorRange", "_Matrix", "_Transfer", "_Primaries")
+
+
+def resume(saved: dict[str, Any], first: vs.VideoFrame) -> vs.VideoNode:
+    """The pass the leg before saved, with the video's own frame count, rate and color tags.
+
+    A leg that is not the first starts here rather than at the video: what the model before it
+    made is on disk, so the two never hold the card together. `first` is a frame of the video,
+    which lends the color tags it was tagged with."""
+    clip = core.lsmas.LWLibavSource(source=saved["path"], cache=0)
+
+    if clip.num_frames != saved["frames"]:
+        raise ValueError(
+            f"the saved pass {saved['path']} has {clip.num_frames} frames, "
+            f"not the {saved['frames']} the leg before announced"
+        )
+
+    tags = first.props
+    carried = {name: value for name in COLOR_TAGS if (value := tags.get(name)) is not None}
+    clip = core.std.SetFrameProps(clip, **carried)
+
+    return core.std.AssumeFPS(clip, fpsnum=saved["fpsNum"], fpsden=saved["fpsDen"])
 
 
 def apply(
@@ -84,30 +111,6 @@ def announce(clip: vs.VideoNode, source: vs.VideoNode, color: Color) -> None:
     sys.stderr.flush()
 
 
-def _upscale(
-    step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
-) -> vs.VideoNode:
-    inference = step["inference"]
-    padded, right, bottom = pad(to_rgb(clip, color))
-    fixed = inference.get("fixed")
-
-    if fixed and [padded.height, padded.width] != fixed:
-        raise ValueError(
-            f"Model '{step['model']}' only accepts {fixed[1]}×{fixed[0]} input, "
-            f"so it cannot process a {clip.width}×{clip.height} frame"
-        )
-
-    out = infer(
-        [padded],
-        inference,
-        step["streams"],
-        scale=inference.get("scale") or 1,
-        requested=step.get("tile"),
-    )
-
-    return unpad(out, right, bottom, (padded.width, padded.height))
-
-
 def _interpolate(
     step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
 ) -> vs.VideoNode:
@@ -120,7 +123,9 @@ def _interpolate(
 
     padded, right, bottom = pad(to_rgb(clip, color))
     inputs = _rife_inputs(padded, multi, bool(step["sceneDetection"]))
-    output = infer(inputs, step["inference"], step["streams"], auto=False)
+    output = infer(
+        inputs, step["inference"], step["streams"], auto=False, cost=MB_PER_MEGAPIXEL["interpolate"]
+    )
     out = _interleave_frames(padded, output, multi)
     return unpad(out, right, bottom, (padded.width, padded.height))
 
@@ -218,7 +223,7 @@ def _y4m_depth(bits: int) -> int:
 
 
 _STEPS: dict[str, Step] = {
-    "upscale": _upscale,
+    "upscale": upscale,
     "interpolate": _interpolate,
     "restore": restore.apply,
 }

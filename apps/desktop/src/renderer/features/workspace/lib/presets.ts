@@ -1,35 +1,23 @@
-import type {
-  AppSettings,
-  JobStep,
-  ModelCategory,
-  ModelInfo,
-  ModelUse,
-  RestoreStep,
-} from '@contracts';
+import type { AppSettings, JobStep, ModelCategory, ModelInfo, ModelUse } from '@contracts';
 import type { PresetId } from '../workspace.slice';
-import { MULTIPLIERS } from './options';
+import type { Facts } from './facts';
+import { type RateLimit, rateLimit, smoothest } from './frame-rate';
+import { defaultSize, type SizeLimit, sizeLimit, sizesOffered } from './output-size';
 import { newInterpolate, newRestore, newUpscale } from './steps';
 
-/** What a preset is made from: the models there are, the user's defaults, and the video's rate. */
+/** What a preset is made from: the models there are, the user's defaults, and the video as it is. */
 export type PresetInput = {
   catalog: readonly ModelInfo[] | null;
   settings: AppSettings;
-  /** The frame rate of the video on the stage; null before one is read. */
-  fps: number | null;
+  /** The video on the stage; nothing known until one is read. */
+  facts: Facts;
 };
 
-/** The facts a preset card shows, as keys under `preset.chip`. */
-export type PresetChip = 'clean' | 'x2' | 'x4' | 'fps60' | 'realVideo' | 'cuts' | 'anime';
+/** What keeps a preset from being loaded: no video to set it up for, a model it needs, or the video's own size or speed. */
+export type PresetBlock = 'needsVideo' | 'needsModel' | SizeLimit | RateLimit;
 
-/** The chips that are figures, set in mono; the rest are words. */
-export const FIGURE_CHIPS: ReadonlySet<PresetChip> = new Set(['x2', 'x4', 'fps60']);
-
-export const PRESET_CHIPS: Record<PresetId, readonly PresetChip[]> = {
-  vhs: ['clean', 'x2', 'fps60'],
-  uhd: ['x4', 'realVideo'],
-  smooth: ['fps60', 'cuts'],
-  anime: ['clean', 'x2', 'anime'],
-};
+/** One thing a preset does to the video; nothing at all when this video has no use for it. */
+type Part = (input: PresetInput) => JobStep[] | PresetBlock;
 
 type Wanted = { category: ModelCategory; use?: ModelUse; scale?: number };
 
@@ -48,78 +36,144 @@ function modelFor(catalog: readonly ModelInfo[] | null, wanted: Wanted): ModelIn
   return like.find((model) => model.installed) ?? like[0];
 }
 
-/** The smallest multiplier that reaches 60 frames a second from the video's rate; twice when it is not known. */
-export function toSixty(fps: number | null): (typeof MULTIPLIERS)[number] {
-  return fps === null ? 2 : (MULTIPLIERS.find((multiplier) => fps * multiplier >= 59.9) ?? 4);
-}
+/** Cleans up, with or without banding smoothed; refused while there is no clean-up model. */
+function cleaned(deband: boolean): Part {
+  return ({ catalog }) => {
+    const model =
+      modelFor(catalog, { category: 'restore', use: 'colorVideo' }) ??
+      modelFor(catalog, { category: 'restore' });
 
-function cleanup(
-  catalog: readonly ModelInfo[] | null,
-  change: Partial<RestoreStep>,
-): RestoreStep | null {
-  const model =
-    modelFor(catalog, { category: 'restore', use: 'colorVideo' }) ??
-    modelFor(catalog, { category: 'restore' });
+    if (model === undefined) {
+      return 'needsModel';
+    }
 
-  if (model === undefined) {
-    return null;
-  }
+    const base = newRestore(model.id);
 
-  const step = newRestore(model.id);
-
-  return { ...step, temporal: { ...step.temporal, enabled: true }, ...change };
-}
-
-function upscales(input: PresetInput, use: ModelUse, times: 1 | 2): JobStep[] | null {
-  const model = modelFor(input.catalog, { category: 'upscale', use, scale: 2 });
-
-  return model === undefined
-    ? null
-    : Array.from({ length: times }, () => newUpscale(model.id, input.settings));
-}
-
-function smoothing(input: PresetInput): JobStep | null {
-  const model = modelFor(input.catalog, { category: 'interpolate' });
-
-  if (model === undefined) {
-    return null;
-  }
-
-  return {
-    ...newInterpolate(model.id, input.settings),
-    multiplier: toSixty(input.fps),
-    sceneDetection: true,
+    return [
+      {
+        ...base,
+        temporal: { ...base.temporal, enabled: true },
+        deband: { ...base.deband, enabled: deband },
+      },
+    ];
   };
 }
 
-function all(parts: readonly (JobStep | readonly JobStep[] | null)[]): JobStep[] | null {
-  return parts.some((part) => part === null)
-    ? null
-    : parts.flatMap((part) => (part === null ? [] : part));
+/** Enlarges to the size a model of this kind makes of the video; nothing when the video has no size to offer. */
+function enlarged(use: ModelUse): Part {
+  return (input) => {
+    const model = modelFor(input.catalog, { category: 'upscale', use });
+    const { width, height } = input.facts;
+
+    if (model === undefined) {
+      return 'needsModel';
+    }
+
+    if (width === null || height === null) {
+      return 'needsVideo';
+    }
+
+    const offered = sizesOffered(width, height) ?? [];
+
+    return offered.length === 0
+      ? []
+      : [newUpscale(model.id, input.settings, defaultSize(input.facts, model.scale))];
+  };
 }
 
-const BUILD: Record<PresetId, (input: PresetInput) => JobStep[] | null> = {
-  vhs: (input) =>
-    all([cleanup(input.catalog, {}), upscales(input, 'liveAction', 1), smoothing(input)]),
-  uhd: (input) => {
-    const four = modelFor(input.catalog, { category: 'upscale', use: 'liveAction', scale: 4 });
+/** Enlarges to 4K, with the model that needs the fewest passes. */
+function fourK(input: PresetInput): JobStep[] | PresetBlock {
+  const live = { category: 'upscale', use: 'liveAction' } as const;
+  const model =
+    modelFor(input.catalog, { ...live, scale: 4 }) ??
+    modelFor(input.catalog, live) ??
+    modelFor(input.catalog, { category: 'upscale' });
+  const { width, height } = input.facts;
 
-    // Without a 4× model, two 2× passes make the same size.
-    return four === undefined
-      ? upscales(input, 'liveAction', 2)
-      : [newUpscale(four.id, input.settings)];
-  },
-  smooth: (input) => all([smoothing(input)]),
-  anime: (input) => {
-    const clean = cleanup(input.catalog, {});
-    const debanded =
-      clean === null ? null : { ...clean, deband: { ...clean.deband, enabled: true } };
+  if (model === undefined) {
+    return 'needsModel';
+  }
 
-    return all([debanded, upscales(input, 'animation', 1)]);
-  },
+  if (width === null || height === null) {
+    return 'needsVideo';
+  }
+
+  const limit = sizeLimit(input.facts);
+
+  return limit === null ? [newUpscale(model.id, input.settings, 2160)] : limit;
+}
+
+/** Brings motion as near 60 frames a second as a whole factor can; nothing when the video is there already. */
+function smoothed(input: PresetInput): JobStep[] | PresetBlock {
+  const model = modelFor(input.catalog, { category: 'interpolate' });
+  const fps = input.facts.fps;
+
+  if (model === undefined) {
+    return 'needsModel';
+  }
+
+  if (fps === null) {
+    return 'needsVideo';
+  }
+
+  const factor = smoothest(fps);
+
+  return factor === null
+    ? []
+    : [{ ...newInterpolate(model.id, input.settings), multiplier: factor, sceneDetection: true }];
+}
+
+/** Makes the motion smoother on its own; refused when no factor can make this video any smoother. */
+function smoother(input: PresetInput): JobStep[] | PresetBlock {
+  const made = smoothed(input);
+
+  if (typeof made === 'string') {
+    return made;
+  }
+
+  if (made.length === 0) {
+    return rateLimit(input.facts) ?? 'needsVideo';
+  }
+
+  return made;
+}
+
+/** A preset made of parts that each stand or fall for this video; refused as soon as one of them is. */
+function joined(parts: readonly Part[]): Part {
+  return (input) => {
+    const steps: JobStep[] = [];
+
+    for (const part of parts) {
+      const made = part(input);
+
+      if (typeof made === 'string') {
+        return made;
+      }
+
+      steps.push(...made);
+    }
+
+    return steps;
+  };
+}
+
+const BUILD: Record<PresetId, Part> = {
+  vhs: joined([cleaned(false), enlarged('liveAction'), smoothed]),
+  uhd: fourK,
+  smooth: smoother,
+  anime: joined([cleaned(true), enlarged('animation')]),
 };
 
-/** The chain a preset sets up, every parameter decided; null when a model it needs is missing. */
+/** Why a preset cannot be loaded; null when it can. */
+export function presetBlock(preset: PresetId, input: PresetInput): PresetBlock | null {
+  const made = BUILD[preset](input);
+
+  return typeof made === 'string' ? made : null;
+}
+
+/** The steps a preset loads into the chain, every parameter decided; null when it cannot be loaded. */
 export function presetSteps(preset: PresetId, input: PresetInput): JobStep[] | null {
-  return BUILD[preset](input);
+  const made = BUILD[preset](input);
+
+  return typeof made === 'string' ? null : made;
 }

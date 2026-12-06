@@ -15,6 +15,7 @@ ENGINE_FAILED = "engine-failed"
 CANCELLED = "cancelled"
 PIPELINE_FAILED = "pipeline-failed"
 GPU_MEMORY = "gpu-memory"
+DISK_SPACE = "disk-space"
 INTERNAL = "internal"
 
 

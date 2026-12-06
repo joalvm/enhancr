@@ -22,6 +22,8 @@
     --overlay: var(--primitive-neutral-dark-6);
     --well: var(--primitive-neutral-dark-4);
     --label: var(--primitive-label-dark);
+    --label-foreground: var(--primitive-neutral-dark-18);
+    --label-muted: var(--primitive-neutral-dark-17);
     --handle: var(--primitive-white);
     --handle-foreground: var(--primitive-neutral-dark-1);
 
@@ -83,6 +85,8 @@
   --overlay: var(--primitive-neutral-dark-6);
   --well: var(--primitive-neutral-dark-4);
   --label: var(--primitive-label-dark);
+  --label-foreground: var(--primitive-neutral-dark-18);
+  --label-muted: var(--primitive-neutral-dark-17);
   --handle: var(--primitive-white);
   --handle-foreground: var(--primitive-neutral-dark-1);
 

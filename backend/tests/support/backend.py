@@ -18,17 +18,27 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 SHUTDOWN_GRACE_SECONDS = 15
+START = "import runpy\nrunpy.run_module('pipeline', run_name='__main__')\n"
+
+
+def _command(before: str) -> list[str]:
+    if not before:
+        return [sys.executable, "-I", "-m", "pipeline"]
+
+    return [sys.executable, "-I", "-c", f"{before}\n{START}"]
 
 
 class Backend:
-    def __init__(self) -> None:
+    def __init__(self, before: str = "") -> None:
+        """`before` is Python run inside the backend before it starts: how a test fakes what only
+        that process can see, with everything else as the app spawns it."""
         self.messages: list[dict[str, Any]] = []
         self.stderr: list[str] = []
         self._next_id = 1
         self._lock = threading.Lock()
         self._changed = threading.Condition(self._lock)
         self._process = subprocess.Popen(
-            [sys.executable, "-I", "-m", "pipeline"],
+            _command(before),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -36,12 +46,15 @@ class Backend:
             encoding="utf-8",
             errors="replace",
         )
-        threading.Thread(
-            target=self._collect, args=(self._process.stdout, self._on_line), daemon=True
-        ).start()
-        threading.Thread(
-            target=self._collect, args=(self._process.stderr, self.stderr.append), daemon=True
-        ).start()
+        self._readers = [
+            threading.Thread(target=self._collect, args=(stream, sink), daemon=True)
+            for stream, sink in (
+                (self._process.stdout, self._on_line),
+                (self._process.stderr, self.stderr.append),
+            )
+        ]
+        for reader in self._readers:
+            reader.start()
 
     def request(self, cmd: str, **payload: Any) -> int:
         assert self._process.stdin is not None
@@ -83,11 +96,24 @@ class Backend:
                 self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
             except (OSError, subprocess.TimeoutExpired):
                 self._process.kill()
+                self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
+
+        self._shut()
 
     def kill(self) -> None:
         """What the app does when it is force-quit: the process dies without a word."""
         self._process.kill()
         self._process.wait(timeout=SHUTDOWN_GRACE_SECONDS)
+        self._shut()
+
+    def _shut(self) -> None:
+        """Closes the pipes on purpose: left to the collector, they trip `filterwarnings`."""
+        for reader in self._readers:
+            reader.join(timeout=SHUTDOWN_GRACE_SECONDS)
+
+        for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
+            if stream is not None:
+                stream.close()
 
     def reply_to(self, request_id: int, timeout: float = 120) -> dict[str, Any]:
         return self.wait_for(lambda message: message.get("id") == request_id, timeout)
@@ -121,7 +147,7 @@ def upscale_spec(
     return spec(
         source,
         out_dir,
-        [{"kind": "upscale", "model": "realesrgan-animevideo-x2", "tiling": False, **step}],
+        [{"kind": "upscale", "model": "2x-LiveActionV1", "tiling": False, **step}],
         job_id,
     )
 

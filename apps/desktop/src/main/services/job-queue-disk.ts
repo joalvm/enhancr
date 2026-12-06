@@ -1,6 +1,7 @@
 import fs, { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { type JobSpec, type JobState, jobStateSchema } from '@contracts';
+import { interruptedPatch } from './job-transitions';
 
 /** Creates a fresh queued JobState for a newly submitted JobSpec. */
 export function createQueuedJobState(spec: JobSpec): JobState {
@@ -54,11 +55,9 @@ export async function readQueueFile(file: string): Promise<JobState[]> {
     }
 
     const state = parsed.data;
-    jobs.push({
-      ...state,
-      status: state.status === 'running' ? 'queued' : state.status,
-      stage: null,
-    });
+    jobs.push(
+      state.status === 'running' ? { ...state, ...interruptedPatch() } : { ...state, stage: null },
+    );
   }
 
   return jobs;

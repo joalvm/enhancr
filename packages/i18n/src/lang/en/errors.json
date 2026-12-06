@@ -8,6 +8,7 @@
   "cancelled": "The job was cancelled.",
   "pipeline-failed": "Processing stopped before the video finished.",
   "gpu-memory": "The graphics card ran out of memory on this video. Try a lower output resolution or another model.",
+  "disk-space": "The disk filled up while saving a pass of the video. Free some space and try again.",
   "internal": "An unexpected error happened in the processing backend.",
   "disconnected": "The processing backend stopped unexpectedly.",
   "timeout": "The processing backend took too long to respond.",

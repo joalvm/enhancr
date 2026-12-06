@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { modelsStore, selectCatalog } from '../../../shell/models-store';
-import { type Facts, stages } from '../lib/stages';
+import type { Facts } from '../lib/facts';
+import { stages } from '../lib/stages';
 import { selectOff, selectProbe, selectSteps } from '../workspace-selectors';
 import { workspaceStore } from '../workspace-store';
 

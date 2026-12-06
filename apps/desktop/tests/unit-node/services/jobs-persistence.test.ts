@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueuedJobState, readQueueFile } from '../../../src/main/services/job-queue-disk';
@@ -72,6 +73,47 @@ describe('JobStore persistence and recovery', () => {
       [jobSpecOf('waiting', 3).id, 'queued'],
     ]);
     expect(statusHistory(h, running.spec.id)).toEqual(['running']);
+  });
+
+  it('puts a job found running back in line, without the progress of the attempt that was cut off', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'enhancr-queue-'));
+    const file = path.join(dir, 'queue.json');
+    const cutOff = {
+      ...createQueuedJobState(jobSpecOf('cut-off', 1)),
+      status: 'running',
+      stage: 'render',
+      progress: 0.28,
+      fps: 10.2,
+      etaSeconds: 94,
+      currentFrame: 403,
+      totalFrames: 1440,
+      startedAt: 1_700_000_000_000,
+    };
+
+    try {
+      await fs.writeFile(file, JSON.stringify([cutOff]));
+
+      expect(await readQueueFile(file)).toEqual([
+        {
+          spec: cutOff.spec,
+          status: 'queued',
+          stage: null,
+          progress: 0,
+          fps: null,
+          etaSeconds: null,
+          currentFrame: null,
+          totalFrames: null,
+          error: null,
+          errorCode: null,
+          startedAt: null,
+          finishedAt: null,
+          outputPath: null,
+          outputBytes: null,
+        },
+      ]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
   });
 
   it('waits for the backend to announce itself before resuming a saved queue', async () => {

@@ -88,16 +88,42 @@ function contrastRatio(fgHex: string, bgHex: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** A color that lets the backdrop through, as it reads over white: the lightest a label can sit on. */
+function overWhite(color: string): string {
+  const rgba = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(color);
+
+  if (!rgba) {
+    return color;
+  }
+
+  const alpha = Number(rgba[4]);
+  const mixed = [rgba[1], rgba[2], rgba[3]].map((channel) =>
+    Math.round((Number(channel) ?? 0) * alpha + 255 * (1 - alpha)),
+  );
+
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** `bg` is a token, or a color already resolved: the label pill as it reads over a white frame. */
 function expectContrast(tokens: TokenMap, fg: string, bg: string, min: number): void {
   const fgColor = tokens[fg];
-  const bgColor = tokens[bg];
+  const bgColor = tokens[bg] ?? bg;
   expect(fgColor, `missing token ${fg}`).toBeDefined();
   expect(bgColor, `missing token ${bg}`).toBeDefined();
-  const ratio = contrastRatio(fgColor ?? '#000000', bgColor ?? '#000000');
+  const ratio = contrastRatio(fgColor ?? '#000000', bgColor);
   expect(
     ratio,
     `${fg} (${fgColor}) on ${bg} (${bgColor}) = ${ratio.toFixed(2)}:1 < ${min}:1`,
   ).toBeGreaterThanOrEqual(min);
+}
+
+/** The label written on the picture keeps its own colors: the pill is one dark glass in every theme. */
+function expectLabelContrast(tokens: TokenMap, min: number): void {
+  expect(tokens['--label']).toBe('rgba(10, 11, 13, 0.78)');
+
+  const pill = overWhite(tokens['--label'] ?? '');
+  expectContrast(tokens, '--label-foreground', pill, min);
+  expectContrast(tokens, '--label-muted', pill, min);
 }
 
 describe('theme contrast guarantees (WCAG AA standard, AAA high-contrast)', () => {
@@ -132,6 +158,9 @@ describe('theme contrast guarantees (WCAG AA standard, AAA high-contrast)', () =
       expectContrast(t, '--border-control', '--surface', 3);
       expectContrast(t, '--focus-ring', '--surface', 3);
 
+      // The label on the picture over a white frame, the worst case for its text
+      expectLabelContrast(t, 4.5);
+
       // Video stage is pure black in every theme
       expect(t['--stage']).toBe('#000000');
     });
@@ -156,6 +185,7 @@ describe('theme contrast guarantees (WCAG AA standard, AAA high-contrast)', () =
 
       expectContrast(t, '--border-control', '--surface', 4.5);
       expectContrast(t, '--focus-ring', '--surface', 4.5);
+      expectLabelContrast(t, 7);
       expect(t['--focus-ring-width']).toBe('2px');
       expect(t['--stage']).toBe('#000000');
     });

@@ -44,7 +44,9 @@ export function App() {
 
   return (
     <PreferencesApplication appearance={appearance} onAppliedTheme={syncWindowAppearance}>
-      <div data-part="app" className="flex h-full flex-col">
+      {/* Clipped, not hidden: a hidden box still scrolls to whatever is focused inside it, and the
+          whole interface would move aside for what overflows; nothing here is meant to scroll. */}
+      <div data-part="app" className="flex h-full flex-col overflow-clip">
         {/* Inert while a dialog is up: keyboard and assistive technology stay in the dialog, as the pointer already does. */}
         <div inert={overlay !== null} className="flex h-full min-h-0 flex-col">
           <TitleBar>

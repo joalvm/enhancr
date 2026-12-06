@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import io
+import shutil
 import threading
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from pipeline.errors import GPU_MEMORY, PIPELINE_FAILED, BackendError
-from pipeline.jobs import stream
+from pipeline.jobs import pipe_run
 from pipeline.jobs.memory_watch import MemoryWatch
 from pipeline.jobs.render_check import check_render, vspipe_failure
 from pipeline.jobs.stream import RenderContext, render_stream
 from pipeline.protocol import Channel
+from pipeline.render.legs import Leg
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -130,14 +132,16 @@ def _vspipe_that_already_died_saying(stderr: str) -> type:
 def test_a_render_that_could_not_start_is_named_after_what_vspipe_said(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stderr: str, code: str
 ) -> None:
-    monkeypatch.setattr(stream.runtime, "vspipe_path", lambda: tmp_path / "VSPipe.exe")
-    monkeypatch.setattr(stream.subprocess, "Popen", _vspipe_that_already_died_saying(stderr))
+    monkeypatch.setattr(pipe_run.runtime, "vspipe_path", lambda: tmp_path / "VSPipe.exe")
+    monkeypatch.setattr(pipe_run.subprocess, "Popen", _vspipe_that_already_died_saying(stderr))
     ctx = RenderContext(
         plan={"jobId": "job"},
-        plan_path=tmp_path / "plan.json",
+        legs=[Leg([], saved=False)],
+        workspace=tmp_path,
         part=tmp_path / "out.part.mkv",
         channel=Channel(io.StringIO()),
         cancel=threading.Event(),
+        disk_free=shutil.disk_usage,
     )
 
     with pytest.raises(BackendError) as failure:

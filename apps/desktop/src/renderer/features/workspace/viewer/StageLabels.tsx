@@ -3,7 +3,7 @@ import { PictureLabel } from '@ui';
 import { useStore } from 'zustand';
 import { qualityLabel } from '../../../media/format';
 import { useStages } from '../hooks/use-stages';
-import { NO_FACTS } from '../lib/stages';
+import { NO_FACTS } from '../lib/facts';
 import { selectView } from '../workspace-selectors';
 import { workspaceStore } from '../workspace-store';
 
@@ -24,13 +24,13 @@ export function StageLabels() {
       {view === 'result' ? null : (
         <PictureLabel side="start">
           {t('viewer.originalLabel')}{' '}
-          <span className="text-secondary">{qualityLabel(source.height)}</span>
+          <span className="text-label-muted">{qualityLabel(source.height)}</span>
         </PictureLabel>
       )}
       {view === 'original' ? null : (
         <PictureLabel side="end">
           {t('viewer.resultLabel')}{' '}
-          <span className="text-secondary">{resultFacts.join(' · ')}</span>
+          <span className="text-label-muted">{resultFacts.join(' · ')}</span>
         </PictureLabel>
       )}
     </>

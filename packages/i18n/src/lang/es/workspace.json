@@ -61,10 +61,8 @@
     "title": "Mejoras",
     "count_one": "{{count}} paso",
     "count_other": "{{count}} pasos",
-    "start": "Empieza con un preajuste",
-    "or": "o",
+    "empty": "Aún no hay mejoras. Carga un preajuste o añade una.",
     "add": "Añadir mejora",
-    "addByHand": "Añadir mejora a mano",
     "stepMenu": "Mover o quitar este paso",
     "moveUp": "Mover antes",
     "moveDown": "Mover después",
@@ -80,11 +78,12 @@
   },
   "preset": {
     "label": "Preajuste",
+    "load": "Cargar un preajuste",
     "custom": "Personalizado",
     "name": {
       "vhs": "Restaurar video antiguo",
       "uhd": "Ampliar a 4K",
-      "smooth": "Suavizar a 60 fps",
+      "smooth": "Movimiento más fluido",
       "anime": "Anime y dibujo"
     },
     "about": {
@@ -92,15 +91,6 @@
       "uhd": "Grabaciones recientes con más detalle.",
       "smooth": "Movimiento fluido sin cambiar el tamaño.",
       "anime": "Líneas nítidas y colores planos."
-    },
-    "chip": {
-      "clean": "Limpiar",
-      "fps60": "60 fps",
-      "realVideo": "Video real",
-      "cuts": "Respeta cortes",
-      "anime": "Anime",
-      "x2": "2×",
-      "x4": "4×"
     }
   },
   "step": {
@@ -120,6 +110,8 @@
     "sizeByModel": "Tamaño fijado por el modelo",
     "tiled": "por bloques",
     "byModel": "{{use}} · {{scale}}×",
+    "onePass": "En una pasada",
+    "twoPasses": "En dos pasadas",
     "scenes": "Respeta cortes de escena",
     "noScenes": "Sin detectar cortes",
     "off": "Desactivado",
@@ -171,14 +163,22 @@
   },
   "upscale": {
     "model": "Modelo de IA",
-    "scale": "Escala",
-    "noScale": "No hay un modelo {{scale}}× de este tipo",
     "useHint": {
       "liveAction": "Para grabaciones de cámara. Si es animación, elige «Anime y dibujo».",
       "animation": "Para anime y dibujo. Si es una grabación de cámara, elige «Video real».",
       "other": "Cada modelo amplía la imagen según su propio factor."
     },
     "makesIt": "Lo deja en {{size}}",
+    "size": "Tamaño de salida",
+    "sizes": {
+      "720": "720p",
+      "1080": "1080p",
+      "1440": "2K",
+      "2160": "4K"
+    },
+    "sizeTooSmall": "El video ya tiene este tamaño o más",
+    "sizeTooClose": "Apenas es más grande que el video",
+    "sizeUnset": "Según el modelo",
     "tiling": "Procesar por bloques",
     "tilingHint": "Divide cada fotograma en partes para tarjetas con menos memoria. Más lento.",
     "tiledSummary": "Por bloques: {{state}}",
@@ -190,11 +190,20 @@
   "interpolate": {
     "smoothness": "Fotogramas por segundo",
     "framesNoFps": "×{{multiplier}}",
-    "framesWithFps": "×{{multiplier}} · {{rate}}",
     "model": "Modelo de IA",
     "sceneDetection": "Respetar cortes de escena",
     "sceneDetectionHint": "Evita mezclar fotogramas entre dos escenas distintas",
-    "sceneThreshold": "Sensibilidad de corte"
+    "sceneThreshold": "Sensibilidad de corte",
+    "rate": "{{rate}} fps",
+    "rateTooHigh": "Pasa de {{max}} fps"
+  },
+  "limit": {
+    "already4k": "Este video ya está en 4K o más",
+    "past4k": "Ampliarlo solo lo llevaría más allá de 4K",
+    "already60": "Este video ya va a 60 fps o más",
+    "past60": "Suavizarlo solo lo llevaría más allá de 60 fps",
+    "needsVideo": "Abre un video para cargar un preajuste",
+    "needsModel": "Falta un modelo que este preajuste necesita"
   },
   "result": {
     "title": "Salida",
@@ -242,6 +251,7 @@
     "needsStep": "Añade al menos una mejora",
     "needsFix": "Activa al menos un ajuste en cada paso",
     "needsOn": "Activa al menos un paso",
+    "needsSize": "Un paso pide un tamaño o una cadencia que este video no admite",
     "shortcut": "Ctrl ↵"
   }
 }

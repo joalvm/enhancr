@@ -1,30 +1,45 @@
 import { describe, expect, it } from 'vitest';
+import { MULTIPLIERS } from '../../../src/renderer/features/workspace/lib/frame-rate';
 import {
   containerOptions,
-  MULTIPLIERS,
   memberOf,
   smoothnessOptions,
 } from '../../../src/renderer/features/workspace/lib/options';
 
 describe('the smoothness choices', () => {
-  it('say how many frames per second each one gives for the video on the stage', () => {
+  it('are the frame rates each one gives, for the video on the stage', () => {
     expect(smoothnessOptions(24).map((option) => option.label)).toEqual([
-      '×2 · 48',
-      '×3 · 72',
-      '×4 · 96',
+      '48 fps',
+      '72 fps',
+      '96 fps',
     ]);
   });
 
   it('count whole frames, as a person says a rate', () => {
     expect(smoothnessOptions(23.976).map((option) => option.label)).toEqual([
-      '×2 · 48',
-      '×3 · 72',
-      '×4 · 96',
+      '48 fps',
+      '72 fps',
+      '96 fps',
     ]);
   });
 
-  it('count the frames only when the video says its frame rate', () => {
+  it('say the factor alone when the video does not say its frame rate', () => {
     expect(smoothnessOptions(null).map((option) => option.label)).toEqual(['×2', '×3', '×4']);
+  });
+
+  it('block the ones that would pass 60 frames a second, and say so', () => {
+    const options = smoothnessOptions(24);
+
+    expect(options.map((option) => option.disabled)).toEqual([false, true, true]);
+    expect(options[1]?.hint).toBe('Past 60 fps');
+  });
+
+  it('keep the setting a step already has choosable, even when the video no longer allows it', () => {
+    expect(smoothnessOptions(60, 2).map((option) => option.disabled)).toEqual([false, true, true]);
+  });
+
+  it('block nothing before the video has been read', () => {
+    expect(smoothnessOptions(null).every((option) => !option.disabled)).toBe(true);
   });
 
   it('keep the settings themselves as their values', () => {

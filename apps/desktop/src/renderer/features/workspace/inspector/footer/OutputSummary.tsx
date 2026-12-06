@@ -1,8 +1,8 @@
 import { useMessages } from '@i18n';
 import { useStore } from 'zustand';
 import { useStages } from '../../hooks/use-stages';
+import { NO_FACTS } from '../../lib/facts';
 import { outputFacts } from '../../lib/output';
-import { NO_FACTS } from '../../lib/stages';
 import { selectOutput } from '../../workspace-selectors';
 import { workspaceStore } from '../../workspace-store';
 

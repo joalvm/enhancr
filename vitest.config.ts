@@ -17,6 +17,7 @@ export default defineConfig({
         },
       },
       {
+        esbuild: { jsx: 'automatic' },
         test: {
           name: 'ui',
           include: ['packages/ui/tests/**/*.test.{ts,tsx}'],

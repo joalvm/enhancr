@@ -4,7 +4,7 @@ import { selectStepCount } from '../../workspace-selectors';
 import { workspaceStore } from '../../workspace-store';
 import { PresetSelect } from './PresetSelect';
 
-/** The panel's name, how many steps the chain has, and the preset it came from. */
+/** The panel's name, how many steps the chain has, and the list of presets to load into it. */
 export function InspectorHeader() {
   const { t } = useMessages('workspace');
   const count = useStore(workspaceStore, selectStepCount);
@@ -18,14 +18,12 @@ export function InspectorHeader() {
         {t('chain.title')}
       </h2>
       {count === 0 ? null : (
-        <>
-          <span className="shrink-0 text-xs whitespace-nowrap text-muted">
-            {t('chain.count', { count })}
-          </span>
-          <span className="flex-1" />
-          <PresetSelect />
-        </>
+        <span className="shrink-0 text-xs whitespace-nowrap text-muted">
+          {t('chain.count', { count })}
+        </span>
       )}
+      <span className="flex-1" />
+      <PresetSelect />
     </header>
   );
 }

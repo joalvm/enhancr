@@ -1,9 +1,9 @@
-import type { InterpolateStep, ModelInfo, RestoreStep, UpscaleStep } from '@contracts';
+import type { InterpolateStep, JobSpec, ModelInfo, RestoreStep, UpscaleStep } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { NO_FACTS } from '../../../src/renderer/features/workspace/lib/stages';
+import { NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
 import { newRestore } from '../../../src/renderer/features/workspace/lib/steps';
 import { upscaleEffect } from '../../../src/renderer/features/workspace/lib/summary';
-import { stepSummary } from '../../../src/renderer/shell/job-summary';
+import { recipeOf, stepSummary } from '../../../src/renderer/shell/job-summary';
 
 const SD = { width: 854, height: 480, fps: 24, frames: 1422 };
 
@@ -30,6 +30,9 @@ const upscale = {
   tiling: false,
   numStreams: 4,
 } satisfies UpscaleStep;
+
+/** The same step asking for 4K, as every upscale saved from now on does. */
+const FOUR = { ...upscale, size: 2160 } satisfies UpscaleStep;
 
 const interpolate = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -83,6 +86,11 @@ describe('what a step does, in one line', () => {
     expect(stepSummary(upscale, undefined)).toBe('Size set by the model');
   });
 
+  it('says the size the picture is asked for, whichever model does it', () => {
+    expect(stepSummary(FOUR, modelOf(2))).toBe('Makes it 4K');
+    expect(stepSummary({ ...FOUR, tiling: true }, modelOf(4))).toBe('Makes it 4K · in tiles');
+  });
+
   it('says whether a smooth-motion step keeps scene cuts apart', () => {
     expect(stepSummary(interpolate, undefined)).toBe('Scene cuts not detected');
     expect(stepSummary({ ...interpolate, sceneDetection: true }, undefined)).toBe(
@@ -92,7 +100,7 @@ describe('what a step does, in one line', () => {
 });
 
 describe('what a resolution model does to the video on the stage', () => {
-  it('says the size the picture becomes', () => {
+  it('says the size the picture becomes, for a step that goes by the model', () => {
     expect(upscaleEffect(upscale, SD, modelOf(2))).toBe('Makes it 1708×960');
   });
 
@@ -102,5 +110,41 @@ describe('what a resolution model does to the video on the stage', () => {
 
   it('leaves the size to a model nobody knows it for', () => {
     expect(upscaleEffect(upscale, SD, modelOf(null))).toBe('Size set by the model');
+  });
+
+  it('says how many passes a model needs to reach the size asked', () => {
+    const hd = { ...SD, width: 1920, height: 1080 };
+    const dvd = { ...SD, width: 720, height: 576 };
+
+    expect(upscaleEffect(FOUR, hd, modelOf(2))).toBe('In one pass');
+    expect(upscaleEffect(FOUR, SD, modelOf(2))).toBe('In two passes');
+    expect(upscaleEffect(FOUR, dvd, modelOf(4))).toBe('In one pass');
+    expect(upscaleEffect(FOUR, SD, modelOf(4))).toBe('In two passes');
+  });
+
+  it('says nothing about passes before the video has been read, or for a model of unknown factor', () => {
+    expect(upscaleEffect(FOUR, NO_FACTS, modelOf(2))).toBeUndefined();
+    expect(upscaleEffect(FOUR, SD, modelOf(null))).toBeUndefined();
+  });
+});
+
+describe('a whole job on one short line', () => {
+  const spec: JobSpec = {
+    id: '00000000-0000-4000-8000-00000000000a',
+    inputPath: 'C:/v/clip.mp4',
+    output: {
+      directory: null,
+      container: 'mkv',
+      videoCodec: 'auto',
+      quality: 18,
+      hardwareEncoder: true,
+    },
+    steps: [FOUR, interpolate],
+    createdAt: 1,
+  };
+
+  it('names an upscale by the size it asks for, and by its model when it goes by the model', () => {
+    expect(recipeOf(spec, [modelOf(2)])).toBe('4K · ×2 fps');
+    expect(recipeOf({ ...spec, steps: [upscale, interpolate] }, [modelOf(2)])).toBe('2× · ×2 fps');
   });
 });

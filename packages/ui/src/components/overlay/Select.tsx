@@ -9,7 +9,10 @@ import { Popup, type PopupEnter } from './Popup';
 
 const triggerVariants = cva(
   [
-    'popup-anchor flex min-w-0 items-center gap-1.5 text-left',
+    // Capped at the box it sits in: a button is as wide as its content however it is displayed, and
+    // text that does not wrap counts in full. Without the cap the trigger leaves a row that has no
+    // room for it; with it, the value is cut inside the trigger.
+    'popup-anchor flex max-w-full min-w-0 items-center gap-1.5 text-left',
     'transition-colors duration-100',
     'disabled:opacity-40',
   ],
@@ -37,12 +40,14 @@ type SelectProps = VariantProps<typeof triggerVariants> & {
   caption?: string;
   options: readonly SelectEntry[];
   value: string;
+  /** Said while no option is the value — a choice still to be made. */
+  placeholder?: string;
   onChange: (value: string) => void;
   disabled?: boolean;
 };
 
 const OPTION =
-  'flex min-h-control w-full min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-primary transition-colors duration-100 hover:bg-surface-active focus-visible:bg-surface-active aria-selected:font-emphasis';
+  'flex min-h-control w-full min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-primary transition-colors duration-100 enabled:hover:bg-surface-active enabled:focus-visible:bg-surface-active aria-selected:font-emphasis disabled:cursor-not-allowed disabled:text-disabled';
 
 const GROUP = 'flex flex-col gap-0.5';
 
@@ -55,7 +60,16 @@ function isOption(entry: SelectEntry): entry is SelectOption {
 }
 
 /** One choice out of a few, as a closed list that opens on demand over everything else. */
-export function Select({ label, caption, options, value, look, onChange, disabled }: SelectProps) {
+export function Select({
+  label,
+  caption,
+  options,
+  value,
+  placeholder,
+  look,
+  onChange,
+  disabled,
+}: SelectProps) {
   const [list, setList] = useState<ListState>('closed');
   const trigger = useRef<HTMLButtonElement>(null);
   const open = list !== 'closed';
@@ -96,7 +110,7 @@ export function Select({ label, caption, options, value, look, onChange, disable
       >
         <span className="flex min-w-0 items-baseline gap-1.5">
           {caption === undefined ? null : <span className="shrink-0 text-muted">{caption}</span>}
-          <span className="truncate">{chosen?.label ?? value}</span>
+          <span className="truncate">{chosen?.label ?? placeholder ?? value}</span>
           {chosen?.tag === undefined ? null : (
             <span className="truncate text-muted">· {chosen.tag}</span>
           )}
@@ -119,6 +133,7 @@ export function Select({ label, caption, options, value, look, onChange, disable
                 data-option
                 data-label={option.label}
                 aria-selected={option.value === value}
+                disabled={option.disabled}
                 onClick={() => pick(option.value)}
                 className={OPTION}
               >

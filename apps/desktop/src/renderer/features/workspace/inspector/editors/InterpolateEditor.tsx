@@ -28,7 +28,7 @@ export function InterpolateEditor() {
       <Segmented
         width="fill"
         label={t('interpolate.smoothness')}
-        options={smoothnessOptions(before.fps, i18n, locale)}
+        options={smoothnessOptions(before.fps, step.multiplier, i18n, locale)}
         value={String(step.multiplier)}
         onChange={(value) => set({ multiplier: multiplierOf(value) })}
       />
