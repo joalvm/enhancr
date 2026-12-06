@@ -80,8 +80,8 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
   previsualizado marcado en la línea de tiempo; tira de la cola de 48 px con el trabajo en curso y
   *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos* con el selector de
   preajustes, tarjeta de *Entrada*, una frase mientras no hay mejoras, una tarjeta por paso (asa,
-  icono, nombre y resumen, chip de cambio `1080p → 4K`, interruptor) que se despliega en su editor,
-  *Añadir mejora* y al pie *Salida*.
+  icono, nombre y debajo el resumen con el chip de cambio `1080p → 4K` al final, interruptor) que se
+  despliega en su editor, *Añadir mejora* y al pie *Salida*.
 - **Cola** — la cola abierta ocupa el cuerpo entero: cabecera con resumen, *Pausar cola*,
   *Quitar terminados* y *Al terminar*; tarjetas arrastrables con miniatura, receta, píldora de
   estado y barra; a la derecha el detalle del trabajo elegido —o del último que corrió— con cifra

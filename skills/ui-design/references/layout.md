@@ -47,8 +47,9 @@ cola, cabecera del inspector, cabecera de la cola, pie de diálogo.
 
 - Una tarjeta (`rounded-md bg-surface-raised`) se apoya sobre un panel `surface`, nunca sobre otra
   tarjeta. Lo que va dentro se separa con hueco o `border-hairline`, no con otro fondo de tarjeta.
-- Tarjeta de paso: fila de cabecera (asa, `IconTile`, nombre y resumen, `Chip` de cambio,
-  `Switch`) que es un `CardButton` `plain` y despliega debajo su editor.
+- Tarjeta de paso: fila de cabecera (asa, `IconTile`, nombre y debajo el resumen con la `Chip` de
+  cambio al final, `Switch`) que es un `CardButton` `plain` y despliega debajo su editor. La ficha
+  nunca va junto al nombre: con la barra del inspector, un nombre largo se recortaba.
 - Tarjeta de trabajo en la cola: `Thumbnail`, nombre, receta, `StatusPill` y `Meter` `bar`.
 - Preajuste: `CardButton` `tile` con `IconTile`, nombre y frase.
 

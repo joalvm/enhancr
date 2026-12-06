@@ -47,7 +47,8 @@ Reglas de las piezas del rediseño:
 
 - **Píldora de la cola en la titlebar** (`PillButton`): `Meter` dentro; con `aria-pressed` la pista
   baja un escalón (`--track: var(--surface-raised)`) para seguir viéndose.
-- **Chip de cambio**: solo en la cabecera de un paso encendido; dice entrada → salida del paso.
+- **Chip de cambio**: solo en la cabecera de un paso encendido; dice entrada → salida del paso. Va
+  al final de la línea del resumen, dentro del `CardButton`, nunca junto al nombre.
 - **`StatusPill` + `Meter`** del mismo tono en cada tarjeta de trabajo; `waiting` es gris.
 - **Una tarjeta elegida** sube a `surface-selected` y `border-hairline-selected`, nunca azul.
 

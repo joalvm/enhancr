@@ -52,12 +52,17 @@ export function StepCardHead({ onGrab }: StepCardHeadProps) {
           >
             {name}
           </span>
-          <span title={summary} className="truncate text-xs text-muted">
-            {summary}
+          {/* The figure goes under the name, not beside it: beside, a long name lost the pixel it
+              needed as soon as the inspector showed its scrollbar. The line is as tall as the
+              figure whether or not there is one, so a step that changes no figure is not shorter. */}
+          <span className="flex min-h-5 items-center gap-1.5">
+            <span title={summary} className="truncate text-xs text-muted">
+              {summary}
+            </span>
+            {change === null ? null : <Chip>{change}</Chip>}
           </span>
         </span>
       </CardButton>
-      {change === null ? null : <Chip>{change}</Chip>}
       <Switch
         label={t('chain.apply')}
         checked={on}
