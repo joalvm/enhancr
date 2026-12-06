@@ -23,7 +23,7 @@
   "folder": "Save finished videos in",
   "defaults": "New enhancements",
   "streams": "Parallel processing streams",
-  "streamsHint": "More is faster, until the graphics card runs out of memory. 4 suits most computers.",
+  "streamsHint": "More streams are faster. Each model uses at most as many as fit in the graphics card's memory.",
   "tiling": "Process in tiles by default",
   "tilingHint": "New resolution enhancements start with tiles on",
   "sceneDetection": "Detect scene cuts by default",

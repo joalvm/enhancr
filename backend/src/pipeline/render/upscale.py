@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from color import Color, to_rgb
 from inference import infer, pad, unpad
 from sizing import Size, asked, said
+from stream_fit import MB_PER_MEGAPIXEL
 
 if TYPE_CHECKING:
     import vapoursynth as vs
@@ -61,6 +62,7 @@ def _pass(
         step["streams"],
         scale=scale,
         requested=step.get("tile"),
+        cost=MB_PER_MEGAPIXEL["upscale"],
     )
 
     return unpad(out, right, bottom, (padded.width, padded.height))

@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import vapoursynth as vs
+from stream_fit import fit_streams, streams_line
 from tiling import OUTPUT_TILE, pad_for, tile_for, tile_line
 from vapoursynth import core
 
@@ -48,12 +49,17 @@ def infer(  # noqa: PLR0913 — keyword-only options keep call sites explicit
     auto: bool = True,
     scale: int = 1,
     requested: list[int] | None = None,
+    cost: int | None = None,
 ) -> vs.VideoNode:
-    """Runs a model over the input clips through the plugin the plan resolved."""
+    """Runs a model over the input clips through the plugin the plan resolved.
+
+    With `cost` — what one stream takes per megapixel the model is shown — the streams are cut to
+    the ones the card holds, and the cut is said where the job log reads it."""
     load_plugin(inference["plugin"])
 
     model = getattr(core, inference["namespace"]).Model
     keywords: dict[str, Any] = {}
+    shown = (inputs[0].width, inputs[0].height)  # all of the frame, or a tile of it
 
     if auto or requested is not None:
         raw_ceiling = inference.get("ceiling")
@@ -69,17 +75,37 @@ def infer(  # noqa: PLR0913 — keyword-only options keep call sites explicit
         )
         if size is not None:
             keywords["tilesize"], keywords["overlap"] = size
+            shown = (size[0][0], size[0][1])  # the tile, which is all the model sees of the frame
             _say_tiling(inputs[0], size[0], size[1])
 
     half = bool(inference.get("half", False))
     prepared = [_at_precision(clip, half) for clip in inputs]
 
     if inference["engine"] is not None:
-        result = model(prepared, engine_path=inference["engine"], num_streams=streams, **keywords)
+        result = model(
+            prepared,
+            engine_path=inference["engine"],
+            num_streams=_fitted(streams, shown, cost, inference.get("memoryMb")),
+            **keywords,
+        )
     else:
         result = model(prepared, network_path=inference["onnx"], **keywords)
 
     return _at_precision(result, False) if half else result
+
+
+def _fitted(asked: int, shown: tuple[int, int], cost: int | None, memory: int | None) -> int:
+    """The streams asked, cut to what the card holds — and the cut said, when there is one."""
+    if cost is None or memory is None:
+        return asked
+
+    streams, each = fit_streams(asked, shown, cost, memory)
+
+    if streams < asked:
+        sys.stderr.write(streams_line(streams, asked, each, memory) + "\n")
+        sys.stderr.flush()
+
+    return streams
 
 
 def _say_tiling(frame: vs.VideoNode, tile: list[int], overlap: list[int]) -> None:

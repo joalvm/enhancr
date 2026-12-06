@@ -246,7 +246,7 @@ contains backend/src/pipeline/jobs/render_check.py "disk_full"
 contains backend/src/pipeline/jobs/stream.py "disk_free"
 ```
 
-### [ ] Fase 3: cada modelo recibe los flujos que caben en la tarjeta
+### [x] Fase 3: cada modelo recibe los flujos que caben en la tarjeta
 
 **Objetivo.** Los flujos de Ajustes son un máximo: cada modelo usa los que caben según lo que cuesta
 uno. Denoising en 1080p e interpolación en 4K van en 8 GB sin memoria compartida. Saldan esto las
@@ -257,9 +257,13 @@ deudas 2 y 5 de `pulido-cola-y-errores.md`.
 - `backend/src/pipeline/render/stream_fit.py` (nuevo, stdlib): lo medido los días citados arriba, en
   MB por megapíxel de entrada y por flujo — ampliación 1536, denoising 1365, interpolación 634 — y
   `HEADROOM_MB = 2048` para todo lo demás (la app, VSPipe, el codificador).
-  `fit_streams(requested, width, height, cost, memory_mb)` devuelve los flujos y lo que gasta cada
-  uno: nunca más de los pedidos, nunca menos de uno, y los pedidos si la memoria no se conoce.
-- `render/plan.py`: el plan lleva `gpu: {"memoryMb": …}` con `system.info.gpu_memory_mb()`.
+  `fit_streams(requested, shown, cost, memory_mb)` recibe el tamaño que ve el modelo y devuelve los
+  flujos y lo que gasta cada uno: nunca más de los pedidos, nunca menos de uno, y los pedidos si la
+  memoria no se conoce.
+- `render/plan.py`: el plan lleva `gpu: {"memoryMb": …}` con `system.info.gpu_memory_mb()`, y cada
+  inferencia del plan lleva la misma cifra: es la inferencia quien recorta.
+- `system/info.py`: `gpu_memory_mb()` leía solo dígitos y el driver escribe «8192 MiB»; ahora pide
+  la cifra sin unidades y lee el número que venga primero.
 - `render/inference.py`: `infer` gana `cost=` (MB por megapíxel) y reparte: el modelo ve el bloque
   que `tile_for` decide o el fotograma entero. Recorta los flujos y lo dice en stderr:
   `Streams: 2 of 4 — about 2.8 GB each, 6.0 GB to share`.
@@ -268,9 +272,10 @@ deudas 2 y 5 de `pulido-cola-y-errores.md`.
 - `packages/i18n/src/lang/en/settings.json` y `es/settings.json`: `streamsHint` dice que es un
   máximo. Español: «Más flujos aceleran el proceso. Cada modelo usa a lo sumo los que caben en la
   memoria de la gráfica.»
-- Tests: `tests/render/test_stream_fit.py` (nuevo), `tests/render/test_plan.py` (`gpu`) y
-  `tests/test_job.py` (un denoising en 1080p con 16 flujos pedidos termina y su registro dice
-  `Streams: 2 of 16`).
+- Tests: `tests/render/test_stream_fit.py` (nuevo), `tests/render/test_plan.py` (`gpu`),
+  `tests/system/test_info.py` (nuevo: lo que la tarjeta dice de sí misma) y
+  `tests/test_job_streams.py` (nuevo: un denoising en 1080p con 16 flujos pedidos termina y su
+  registro dice los flujos que le quedan; una interpolación de un 4K, igual).
 
 **No hacer.** No tocar `engines/fit.py`: elige el techo del motor con la cifra de trtexec y no
 decide cuántos flujos corren. No calibrar por modelo. No subir flujos por encima de lo pedido.
@@ -278,6 +283,30 @@ decide cuántos flujos corren. No calibrar por modelo. No subir flujos por encim
 **Cierre.** `pnpm verify` en verde. Con la app compilada: denoising en 1080p con 16 flujos termina
 (antes moría con `gpu-memory`) y su registro dice los flujos recortados; interpolación ×2 de un 4K
 con los 4 de por defecto va a un flujo, sin memoria compartida, y arranca sin esperar dos minutos.
+
+**Cerrada (2026-12-06).** `pnpm verify` en verde y la suite GPU entera (45 pruebas). Con la app
+compilada, en la RTX 3060 Ti de 8 GB:
+
+- El denoising en 1080p con 16 flujos pedidos termina en 33 s y su registro dice
+  `Streams: 2 of 16 — about 2.8 GB each, 6.0 GB to share`. La tarjeta ocupa 6,4 GB y la memoria
+  compartida baja de 3,6 GB a 0,5 GB: antes corría a 0,2 fps por memoria compartida y ahora a 1,8.
+- La interpolación ×2 de un 4K con los 4 de por defecto va a un flujo
+  (`Streams: 1 of 4 — about 5.2 GB each, 6.0 GB to share`), arranca en 3 s y termina en 18 s. La
+  tarjeta ocupa 4,7 de 8 GB y la memoria compartida baja de 8,8 GB a 1,2 GB, de los que 0,35 ya
+  estaban antes de empezar. Lo que queda no es un derrame: la tarjeta no se llena.
+- La cadena que moría con un fallo real de memoria y volvía a morir con el reintento por bloques
+  —ampliación de 1080p a 4K a 4 flujos y suavizado ×2 en 4K a 16— termina en 42 s:
+  `Streams: 3 of 4` en la ampliación y `Streams: 1 of 16` en el suavizado.
+
+Antes hubo que arreglar `gpu_memory_mb()`: en esta máquina devolvía `None`, porque el driver
+(621.24) escribe «8192 MiB» y el código esperaba solo dígitos. Sin eso ninguna tarjeta habría
+dicho su memoria y ningún modelo habría recortado flujos. Con arreglo, la app muestra también los
+8 GB de la tarjeta en la barra y en Ajustes. Los motores de esta máquina ya estaban compilados en
+su techo máximo y se reutilizan: nada se recompila.
+
+Lo visible, en una ventana real: la ayuda nueva cabe en una línea (620 px) en oscuro y en claro,
+en cómoda y en compacta; la barra dice «NVIDIA GeForce RTX 3060 Ti · 8 GB · lista» sin recortarse
+a 1280 ni a 1024 de ancho.
 
 ```check
 file backend/src/pipeline/render/stream_fit.py

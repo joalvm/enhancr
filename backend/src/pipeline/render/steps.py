@@ -15,6 +15,7 @@ import restore
 import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
 from inference import infer, pad, unpad, writable_plane
+from stream_fit import MB_PER_MEGAPIXEL
 from upscale import upscale
 from vapoursynth import core
 
@@ -122,7 +123,9 @@ def _interpolate(
 
     padded, right, bottom = pad(to_rgb(clip, color))
     inputs = _rife_inputs(padded, multi, bool(step["sceneDetection"]))
-    output = infer(inputs, step["inference"], step["streams"], auto=False)
+    output = infer(
+        inputs, step["inference"], step["streams"], auto=False, cost=MB_PER_MEGAPIXEL["interpolate"]
+    )
     out = _interleave_frames(padded, output, multi)
     return unpad(out, right, bottom, (padded.width, padded.height))
 

@@ -80,6 +80,7 @@ def fake_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     (tmp_path / "clip.mp4").write_bytes(b"")
     monkeypatch.setenv("ENHANCR_HOME", str(home))
+    monkeypatch.setattr("pipeline.render.plan.gpu_memory_mb", lambda: None)  # no card to ask
 
     return home
 
@@ -259,3 +260,24 @@ def test_a_half_precision_model_is_marked_in_the_plan(fake_runtime: Path) -> Non
 
     assert full["steps"][0]["inference"]["half"] is False
     assert half["steps"][0]["inference"]["half"] is True
+
+
+def test_the_plan_tells_the_card_it_runs_on(
+    fake_runtime: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pipeline.render.plan.gpu_memory_mb", lambda: 8192)
+    denoise = {"kind": "restore", "model": "drunet_color", "denoiseML": {"enabled": True}}
+
+    plan = build_plan(job(UPSCALE, denoise, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["gpu"] == {"memoryMb": 8192}
+    # Every model is told too: each takes the streams that fit on that card.
+    assert plan["steps"][0]["inference"]["memoryMb"] == 8192
+    assert plan["steps"][1]["denoise"]["inference"]["memoryMb"] == 8192
+
+
+def test_a_card_that_does_not_say_its_memory_is_not_made_up(fake_runtime: Path) -> None:
+    plan = build_plan(job(UPSCALE, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert plan["gpu"] == {"memoryMb": None}
+    assert plan["steps"][0]["inference"]["memoryMb"] is None

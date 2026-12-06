@@ -33,7 +33,7 @@ class Gpu:
 def _detect_nvidia() -> Gpu | None:
     try:
         out = subprocess.run(
-            ["nvidia-smi", f"--query-gpu={_NVIDIA_QUERY}", "--format=csv,noheader"],
+            ["nvidia-smi", f"--query-gpu={_NVIDIA_QUERY}", "--format=csv,noheader,nounits"],
             capture_output=True,
             text=True,
             timeout=5,
@@ -50,7 +50,9 @@ def _detect_nvidia() -> Gpu | None:
     if len(parts) < 3:
         return None
 
-    vram = int(parts[1]) if parts[1].isdigit() else None
+    # The number comes first, whatever unit a driver adds after it («8192 MiB»).
+    memory = parts[1].split(" ")[0]
+    vram = int(memory) if memory.isdigit() else None
     return Gpu(
         vendor="nvidia",
         name=parts[0],
