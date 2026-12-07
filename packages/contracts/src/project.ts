@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { jobStepSchema, outputSettingsSchema } from './job.js';
+import { videoShapeSchema } from './media.js';
 
 /** The shapes a canvas can take, written as `width:height`. */
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1', '4:3', '3:4', '4:5', '21:9'] as const;
@@ -9,13 +10,8 @@ const idSchema = z
   .uuid()
   .default(() => crypto.randomUUID());
 
-/** The frame every clip is fitted into: its size in pixels and its exact frame rate. */
-export const canvasSchema = z.object({
-  width: z.number().int().min(1),
-  height: z.number().int().min(1),
-  fpsNum: z.number().int().min(1),
-  fpsDen: z.number().int().min(1),
-});
+/** The frame every clip is fitted into. */
+export const canvasSchema = videoShapeSchema;
 export type Canvas = z.infer<typeof canvasSchema>;
 
 /** What a project starts with, until its first video brings its own size and rate. */
@@ -28,10 +24,7 @@ export const mediaItemSchema = z.object({
   path: z.string().min(1),
   /** The file's name, as the library shows it. */
   name: z.string().min(1),
-  width: z.number().int().min(1),
-  height: z.number().int().min(1),
-  fpsNum: z.number().int().min(1),
-  fpsDen: z.number().int().min(1),
+  ...videoShapeSchema.shape,
   /** Frames the file holds: every clip is cut in frames of its source. */
   frameCount: z.number().int().min(1),
 });

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from .. import runtime
 from ..errors import DISK_SPACE, INTERNAL, BackendError
-from ..protocol import Channel, Log, Progress
+from ..protocol import Log, Outlet, Progress
 from .disk_room import CHECK_SECONDS, DiskWatch, shortfall
 from .memory_watch import MemoryWatch
 from .prepare import raise_if_cancelled
@@ -38,21 +38,18 @@ CHAIN_SCRIPT = Path(__file__).resolve().parents[1] / "render" / "chain.py"
 
 @dataclass(frozen=True, slots=True)
 class PipeRun:
-    """What one run of the pipe is given.
-
-    VSPipe builds the chain from `plan_path`. Once the clip has announced itself, `encode`
-    names ffmpeg's command and the codec family it writes into `target`. What the run says
-    goes to `sink`, and its frames count on the job's `tally` as the work of leg `index`.
-    A leg that saves its pass for the next one is given it in `saved`; the last leg writes
-    where the person asked and is not watched.
+    """What one run of the pipe is given: the plan VSPipe builds the chain from, the files it has
+    to leave written (`files`: the leg's own and, for the last leg of a block, its copy), what the
+    run says (`sink`) and how its frames count (`tally`, as the work of leg `index`). A leg that
+    saves its pass for the next one is given its account in `saved`; the last leg is not watched.
     """
 
     plan_path: Path
-    target: Path
+    files: tuple[Path, ...]
     encode: Callable[[Info], tuple[list[str], str]]
     tally: Tally
     index: int
-    sink: tuple[Channel, str]
+    sink: tuple[Outlet, str]
     cancel: threading.Event
     saved: SavedPass | None = None
 
@@ -93,7 +90,7 @@ def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
         encoder.wait(),
         written,
         info.frames,
-        run.target,
+        run.files,
         out_of_memory=memory.exhausted,
         disk_full=disk.full,
     )
@@ -138,7 +135,7 @@ def _await_clip(
     vspipe: subprocess.Popen[str],
     tracker: ProgressTracker,
     memory: MemoryWatch,
-    sink: tuple[Channel, str],
+    sink: tuple[Outlet, str],
 ) -> Info:
     """Waits for the script's announcement — the facts ffmpeg is configured with."""
     channel, job_id = sink

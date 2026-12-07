@@ -94,12 +94,12 @@ def test_a_failed_vspipe_with_no_mark_keeps_the_plain_failure() -> None:
 
 def test_a_whole_render_with_a_memory_warning_still_counts(tmp_path: Path, file: Path) -> None:
     # Engines can warn and recover: only a VSPipe that died is blamed on memory.
-    check_render(0, 0, 146, 146, file, out_of_memory=True)
+    check_render(0, 0, 146, 146, (file,), out_of_memory=True)
 
 
 def test_an_ffmpeg_failure_is_not_blamed_on_the_gpu(tmp_path: Path, file: Path) -> None:
     with pytest.raises(BackendError) as failure:
-        check_render(0, 3199971767, 146, 146, file, out_of_memory=True)
+        check_render(0, 3199971767, 146, 146, (file,), out_of_memory=True)
 
     assert failure.value.code == PIPELINE_FAILED
 

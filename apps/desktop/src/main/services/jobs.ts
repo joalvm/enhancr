@@ -8,6 +8,7 @@ import {
   donePatch,
   failedPatch,
   isFinishedJob,
+  isJobLifecycle,
   isOpenJob,
   isRetryableJob,
   type JobLifecycleEvent,
@@ -204,9 +205,11 @@ export class JobStore {
   private onEvent(event: BackendEvent): void {
     if (event.type === 'engine.progress') {
       this.events.onEngineProgress(event.buildId, event.phase);
-    } else if (event.type === 'job.log' && this.jobs.has(event.jobId)) {
-      this.events.onLog(event.jobId, event.line);
-    } else if (event.type !== 'ready' && event.type !== 'job.log') {
+    } else if (event.type === 'job.log') {
+      if (this.jobs.has(event.jobId)) {
+        this.events.onLog(event.jobId, event.line);
+      }
+    } else if (isJobLifecycle(event)) {
       this.onJobEvent(event);
     }
   }

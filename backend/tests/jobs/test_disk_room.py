@@ -181,7 +181,7 @@ def test_an_ffmpeg_that_died_on_a_full_disk_fails_as_disk_space(tmp_path: Path) 
     made.write_bytes(b"0" * 16)
 
     with pytest.raises(BackendError) as failure:
-        check_render(0, 1, None, 146, made, disk_full=True)
+        check_render(0, 1, None, 146, (made,), disk_full=True)
 
     assert failure.value.code == DISK_SPACE
 
@@ -191,7 +191,7 @@ def test_an_ffmpeg_that_died_of_something_else_keeps_the_plain_failure(tmp_path:
     made.write_bytes(b"0" * 16)
 
     with pytest.raises(BackendError) as failure:
-        check_render(0, 1, None, 146, made)
+        check_render(0, 1, None, 146, (made,))
 
     assert failure.value.code == PIPELINE_FAILED
 
@@ -229,7 +229,7 @@ class _Processes:
 def _run(account: Path, free: Callable[[Path], _Disk], cancel: threading.Event) -> PipeRun:
     return PipeRun(
         account.with_name("leg-0.json"),
-        account.with_name("pass-0.mkv"),
+        (account.with_name("pass-0.mkv"),),
         lambda info: (["ffmpeg"], "h264"),
         Tally([1, 1]),
         0,

@@ -157,7 +157,7 @@ contains packages/contracts/src/settings.ts "projectsDir"
 contains apps/desktop/src/main/ipc-deps.ts "projects"
 ```
 
-### [ ] Fase 3: un bloque procesado
+### [x] Fase 3: un bloque procesado
 
 **Objetivo.** `blocks.process` recibe un medio, un índice de bloque y la cadena; renderiza el tramo
 con contexto a través de los tramos actuales (`render/legs.py`), recorta el contexto y deja en la
@@ -322,3 +322,7 @@ Abiertas por este plan, se anotan en el índice del hito al terminarlo:
 
 - Mientras la cola vieja siga viva, ella y el planificador piden la misma GPU: el backend responde
   `busy` a uno y este reintenta. `exportar-y-proyectos` retira la cola y la trampa desaparece.
+- Rango de color al revés en lo que sale del pipeline (ya en `main`; alcanza a los trabajos y a los bloques): con un origen que trae marca de rango, `LWLibavSource` de este runtime entrega `_ColorRange` invertido (`tv` → 1, `pc` → 0, visto con tres clips) y `render/steps.py` lo copia a `-color_range`: un trabajo sobre un HEVC `tv` salió `pc` con las muestras expandidas (48 → 37). El máster `ffv1` de un bloque no es fiel muestra a muestra y un origen `pc` saldría `tv`. Arreglo probable: tomar rango, matriz, transferencia y primarias de `ffprobe`, que el backend ya consulta.
+- `codec_family` (`jobs/encoder_select.py`) nombra `libx264` y `libx265` como `vp9`: busca `h264` en `libx264`. Con codificador de software, el mux no aplica las reglas de HEVC.
+- El máster de un bloque no se vigila contra quedarse sin disco como las pasadas guardadas: solo el fallo propio de ffmpeg lo detiene.
+- Un bloque en marcha no se puede cancelar desde la app: no hay `blocks.cancel`; solo lo detiene el cierre del backend.

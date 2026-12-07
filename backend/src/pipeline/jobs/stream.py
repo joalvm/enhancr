@@ -13,8 +13,15 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from .. import runtime
-from ..encode.plan import color_args, encode_args
-from ..protocol import Channel, Log
+from ..encode.plan import (
+    COPY_ENCODERS,
+    COPY_PIXEL_FORMAT,
+    color_args,
+    encode_args,
+    encoder_candidates,
+)
+from ..errors import BAD_REQUEST, INTERNAL, BackendError
+from ..protocol import Log, Outlet
 from .control import held_tree
 from .disk_room import MEBIBYTE, SavedPass
 from .encoder_select import codec_family, pick_encoder
@@ -42,24 +49,34 @@ class RenderContext:
     legs: list[Leg]
     workspace: Path  # the legs' plans and saved passes, gone when the job ends
     part: Path
-    channel: Channel
+    channel: Outlet
     cancel: threading.Event
     disk_free: Callable[[Path], Usage]  # shutil.disk_usage, written where execute.py builds this
+    copy: Path | None = None  # a block: what the browser plays, written beside the master
+    trim: tuple[int, int] | None = None  # the pipe's frames the files keep, `[first, last)`
 
 
-def render_stream(ctx: RenderContext) -> str:
-    """Each leg of the chain through one pipe, all but the last saved to disk.
+@dataclass(frozen=True, slots=True)
+class Rendered:
+    """What the chain delivered: the codec family its file is written with, and the picture as
+    it announced it — frames, size and rate."""
 
-    Returns the codec family written."""
+    codec: str
+    info: Info
+
+
+def render_stream(ctx: RenderContext) -> Rendered:
+    """Each leg of the chain through one pipe, all but the last saved to disk."""
     with held_tree(ctx.cancel) as tree:
         return _render(ctx, tree)
 
 
-def _render(ctx: RenderContext, tree: ProcessTree) -> str:
+def _render(ctx: RenderContext, tree: ProcessTree) -> Rendered:
     job_id = ctx.plan["jobId"]
     tally = Tally([leg.multiplier for leg in ctx.legs])
     entry: dict[str, Any] | None = None
     codec = ""
+    last: Info | None = None
 
     for index, leg in enumerate(ctx.legs):
         plan_path = ctx.workspace / f"leg-{index}.json"
@@ -70,9 +87,10 @@ def _render(ctx: RenderContext, tree: ProcessTree) -> str:
         saved = (
             SavedPass(ctx.workspace / f"leg-{index}.progress", ctx.disk_free) if leg.saved else None
         )
+        files = (target, ctx.copy) if ctx.copy is not None and saved is None else (target,)
         run = PipeRun(
             plan_path,
-            target,
+            files,
             partial(_encoder_command, ctx, target, saved),
             tally,
             index,
@@ -93,23 +111,24 @@ def _render(ctx: RenderContext, tree: ProcessTree) -> str:
                 )
             )
         else:
-            codec = written
+            codec, last = written, info
 
-    return codec
+    if last is None:
+        raise BackendError(INTERNAL, "the chain has no leg that writes a file")
+
+    return Rendered(codec, last)
 
 
 def _encoder_command(
     ctx: RenderContext, target: Path, saved: SavedPass | None, info: Info
 ) -> tuple[list[str], str]:
     """ffmpeg's command for the leg, and the codec family it writes — nothing for a saved pass."""
-    if saved is not None:
-        video, codec = SAVED_PASS, ""
-    else:
-        output = ctx.plan["output"]
-        encoder, pixel_format = pick_encoder(
-            runtime.ffmpeg_path(), output, info, (ctx.channel, ctx.plan["jobId"])
-        )
-        video, codec = encode_args(encoder, output["quality"], pixel_format), codec_family(encoder)
+    copy = ctx.copy
+
+    if copy is not None and saved is None:
+        return _master_and_copy(ctx, copy, info)
+
+    video, codec = (SAVED_PASS, "") if saved is not None else _file(ctx, info)
 
     # A saved pass keeps an account of itself while it is written: it is what the disk is judged by.
     account = ["-progress", str(saved.account)] if saved is not None else []
@@ -130,6 +149,72 @@ def _encoder_command(
             str(target),
         ],
         codec,
+    )
+
+
+def _file(ctx: RenderContext, info: Info) -> tuple[list[str], str]:
+    """How the leg writes the file the person asked for."""
+    output = ctx.plan["output"]
+    encoder, pixel_format = pick_encoder(
+        runtime.ffmpeg_path(),
+        encoder_candidates(output["container"], output["videoCodec"], output["hardwareEncoder"]),
+        info,
+        (ctx.channel, ctx.plan["jobId"]),
+    )
+
+    return encode_args(encoder, output["quality"], pixel_format), codec_family(encoder)
+
+
+def _master_and_copy(ctx: RenderContext, copy: Path, info: Info) -> tuple[list[str], str]:
+    """A block's last leg: the master and its copy from the one pipe, keeping the block's frames
+    and cutting off the context its models needed."""
+    first, last = ctx.trim if ctx.trim is not None else (0, info.frames)
+
+    if last > info.frames:
+        raise BackendError(
+            BAD_REQUEST,
+            f"the source has fewer frames than the block was cut for: "
+            f"{info.frames} came where {last} were needed",
+        )
+
+    encoder, pixel_format = pick_encoder(
+        runtime.ffmpeg_path(),
+        COPY_ENCODERS,
+        info,
+        (ctx.channel, ctx.plan["jobId"]),
+        pixel_format=COPY_PIXEL_FORMAT,
+    )
+    color = color_args(info.matrix, info.transfer, info.primaries, info.range)
+    kept = (
+        f"[0:v]trim=start_frame={first}:end_frame={last},setpts=PTS-STARTPTS,split=2[master][copy]"
+    )
+
+    return (
+        [
+            str(runtime.ffmpeg_path()),
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            "pipe:0",
+            "-filter_complex",
+            kept,
+            "-map",
+            "[master]",
+            *SAVED_PASS,
+            *color,
+            "-f",
+            "matroska",
+            str(ctx.part),
+            "-map",
+            "[copy]",
+            *encode_args(encoder, ctx.plan["output"]["quality"], pixel_format),
+            *color,
+            "-f",
+            "matroska",
+            str(copy),
+        ],
+        codec_family(encoder),
     )
 
 

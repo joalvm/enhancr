@@ -11,30 +11,27 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .. import runtime
 from ..encode.mux import MUXER, mux_plan
 from ..errors import PIPELINE_FAILED, BackendError
-from ..protocol import Channel, Log, Stage
-from ..render.legs import Leg, split
+from ..protocol import Log, Outlet, Stage
 from ..system import probe
+from .legs import legs_of
 from .prepare import prepare_engines, raise_if_cancelled
 from .stream import RenderContext, render_stream
-from .workspaces import open_workspace
+from .workspaces import discard, open_workspace
 
 if TYPE_CHECKING:
     import threading
 
 NAME_SUFFIX = "_enhancr"
 MAX_NAME_TRIES = 1000
-DISCARD_TRIES = 10
-DISCARD_WAIT_SECONDS = 0.1
 
 
-def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> Path:
+def run(plan: dict[str, Any], channel: Outlet, cancel: threading.Event) -> Path:
     job_id = plan["jobId"]
     workspace = open_workspace()
     target = _preview_target(plan) if _is_preview(plan) else _target(plan)
@@ -47,20 +44,20 @@ def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> Path
         channel.send(Stage(job_id, "render", "Rendering"))
         context = RenderContext(
             plan,
-            _legs(plan),
+            legs_of(plan),
             workspace,
             part,
             channel,
             cancel,
             disk_free=shutil.disk_usage,
         )
-        codec = render_stream(context)
+        rendered = render_stream(context)
 
         channel.send(Stage(job_id, "mux", "Muxing"))
         final = (
             _remux(part, target)
             if _is_preview(plan)
-            else _mux(plan, (part, target), codec, channel)
+            else _mux(plan, (part, target), rendered.codec, channel)
         )
         channel.send(Log(job_id, f"Saved to {final}"))
     except BaseException:
@@ -68,32 +65,13 @@ def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> Path
             leftover.unlink(missing_ok=True)
         raise
     finally:
-        _discard(workspace, job_id, channel)
+        discard(workspace, job_id, channel)
 
     return final
 
 
-def _legs(plan: dict[str, Any]) -> list[Leg]:
-    """The chain cut where its models are, judged at the video's own size."""
-    video = probe.describe(probe.read(Path(plan["source"])))
-
-    return split(plan["steps"], video["width"], video["height"])
-
-
 def _is_preview(plan: dict[str, Any]) -> bool:
     return plan.get("range") is not None
-
-
-def _discard(workspace: Path, job_id: str, channel: Channel) -> None:
-    """Removes the job's temp folder, retrying briefly while Windows releases handles."""
-    for _ in range(DISCARD_TRIES):
-        try:
-            shutil.rmtree(workspace)
-            return
-        except OSError:
-            time.sleep(DISCARD_WAIT_SECONDS)
-
-    channel.send(Log(job_id, f"The temporary folder could not be removed: {workspace}"))
 
 
 def _target(plan: dict[str, Any]) -> Path:
@@ -154,7 +132,7 @@ def _ffmpeg(args: list[str], target: Path, failure: str) -> None:
         raise BackendError(PIPELINE_FAILED, f"{failure} — {reason}")
 
 
-def _mux(plan: dict[str, Any], paths: tuple[Path, Path], codec: str, channel: Channel) -> Path:
+def _mux(plan: dict[str, Any], paths: tuple[Path, Path], codec: str, channel: Outlet) -> Path:
     part, target = paths
     job_id = plan["jobId"]
     container = plan["output"]["container"]

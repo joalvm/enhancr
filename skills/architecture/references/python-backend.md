@@ -29,7 +29,9 @@ Dependencias estrictamente unidireccionales hacia abajo, sin ciclos:
   instantáneos y sin dependencia de GPU.
 - **Contrato espejo**: todo mensaje que cruza stdio refleja `packages/contracts/src/backend-protocol.ts`.
   Ningún comando o evento inventa campos ad-hoc fuera de `protocol.py`.
-- **Cero fotogramas a disco**: streaming `vspipe -c y4m - | ffmpeg -i pipe:` + muxing final.
+- **Sin fotogramas sueltos a disco**: streaming `vspipe -c y4m - | ffmpeg -i pipe:` + muxing final.
+  A disco van solo el paso entre modelos (`ffv1`, temporal) y el material procesado del proyecto
+  (`jobs/block.py`: máster `ffv1`, copia H.264 y su ficha, escrita la última).
 - **Cancelación limpia**: todo subproceso vivo se gestiona por `processes/tree.py` para terminar
   el árbol completo en Windows sin dejar procesos huérfanos.
 - **Clases solo por recurso**: funciones libres por defecto; clase solo si posee estado de

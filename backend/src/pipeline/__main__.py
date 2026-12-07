@@ -15,7 +15,9 @@ from pathlib import Path
 
 from .app import Backend, serve
 from .jobs import execute
-from .jobs.service import JobService
+from .jobs.block import build_block, run_block
+from .jobs.block_channel import BlockChannel
+from .jobs.service import GpuClaim, JobService
 from .jobs.workspaces import sweep_orphans
 from .protocol import Channel
 from .render.plan import build_plan
@@ -29,9 +31,12 @@ def main() -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # lifetime owned by the main process
     channel = Channel(sys.stdout)
     _sweep(Path(tempfile.gettempdir()))
-    jobs = JobService(channel, run=execute.run, plan=build_plan)
+    # One card: the queue's jobs and the projects' blocks never hold it together.
+    claim = GpuClaim()
+    jobs = JobService(channel, run=execute.run, plan=build_plan, claim=claim)
+    blocks = JobService(BlockChannel(channel), run=run_block, plan=build_block, claim=claim)
 
-    return serve(sys.stdin, channel, Backend(channel, jobs))
+    return serve(sys.stdin, channel, Backend(channel, jobs, blocks))
 
 
 def _sweep(root: Path) -> None:

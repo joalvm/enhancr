@@ -50,6 +50,8 @@ export const backendCommandSchema = z.enum([
   /** Freezes the running job's processes where they stand; `job.resume` lets them go on. */
   'job.pause',
   'job.resume',
+  /** A few seconds of a medium through the chain, kept on disk for a project. */
+  'blocks.process',
   'shutdown',
 ]);
 export type BackendCommand = z.infer<typeof backendCommandSchema>;
@@ -104,5 +106,26 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     buildId: z.string(),
     phase: z.enum(['parsing', 'building', 'refitting', 'done']),
   }),
+  /** How far a block is, told the way a job's progress is. */
+  z.object({
+    type: z.literal('block.progress'),
+    blockId: z.string(),
+    frame: z.number().int(),
+    totalFrames: z.number().int(),
+    fps: z.number().nullable(),
+    etaSeconds: z.number().nullable(),
+  }),
+  /** A block that ended says why when it failed: there is no log of a block to look in. */
+  z
+    .object({
+      type: z.literal('block.done'),
+      blockId: z.string(),
+      ok: z.boolean(),
+      error: backendErrorSchema.optional(),
+    })
+    .refine((event) => event.ok || event.error !== undefined, {
+      message: 'A block that failed names why',
+      path: ['error'],
+    }),
 ]);
 export type BackendEvent = z.infer<typeof backendEventSchema>;

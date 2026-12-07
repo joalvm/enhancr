@@ -130,6 +130,7 @@ source_modules = [
   "pipeline.engines",
   "pipeline.encode",
   "pipeline.jobs",
+  "pipeline.render.blocks",
   "pipeline.render.plan",
   "pipeline.render.plan_inputs",
 ]

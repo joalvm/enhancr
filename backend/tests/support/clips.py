@@ -28,12 +28,16 @@ ENCODE = {
     "rgb": ("-c:v", "libx264rgb", "-pix_fmt", "rgb24"),
     "vp9": ("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-pix_fmt", "yuv420p"),
     "mpeg4": ("-c:v", "mpeg4", "-pix_fmt", "yuv420p"),
+    # Every sample kept, and no range flag: a compressed file carries one even when nobody chose it.
+    "lossless": ("-c:v", "rawvideo", "-pix_fmt", "yuv420p"),
 }
 
 PATTERNS = {
     # A colourful moving test pattern, and a flat still one for measuring what a filter adds.
     "testsrc2": "testsrc2=size={size}:rate={rate}",
     "flat": "color=c=gray:s={size}:r={rate}",
+    # Each frame a flat grey as bright as its number: where a stretch of frames really begins.
+    "counter": "nullsrc=s={size}:r={rate},geq=lum=N:cb=128:cr=128",
 }
 
 
@@ -130,8 +134,27 @@ def fps_of(path: Path) -> float:
     return round(int(numerator) / int(denominator or 1), 2)
 
 
-def gray_frames(path: Path, count: int = 4) -> np.ndarray:
-    """The first `count` frames' luma planes, decoded, one row per frame."""
+def gray_frames(path: Path, count: int | None = None) -> np.ndarray:
+    """The frames' luma planes, decoded, one row per frame: the first `count`, or all of them."""
+    width, height = dimensions(path)
+    command = [str(runtime.ffmpeg_path()), "-v", "error", "-i", str(path)]
+
+    if count is not None:
+        command += ["-frames:v", str(count)]
+
+    raw = subprocess.run(
+        [*command, "-f", "rawvideo", "-pix_fmt", "gray", "-"], check=True, capture_output=True
+    ).stdout
+
+    return np.frombuffer(raw, dtype=np.uint8).reshape(-1, width * height)
+
+
+def frame_luma(path: Path) -> np.ndarray:
+    """Each frame's mean luma as the file stores it: on a counter clip, where a stretch really
+    begins and ends.
+
+    Decoding to grey alone lets ffmpeg stretch the luma to the range the file declares, so both
+    ends of the conversion are said to be full: every sample comes out as it was written."""
     width, height = dimensions(path)
     raw = subprocess.run(
         [
@@ -140,16 +163,16 @@ def gray_frames(path: Path, count: int = 4) -> np.ndarray:
             "error",
             "-i",
             str(path),
-            "-frames:v",
-            str(count),
-            "-f",
-            "rawvideo",
+            "-vf",
+            "scale=in_range=full:out_range=full",
             "-pix_fmt",
             "gray",
+            "-f",
+            "rawvideo",
             "-",
         ],
         check=True,
         capture_output=True,
     ).stdout
 
-    return np.frombuffer(raw, dtype=np.uint8).reshape(count, width * height)
+    return np.frombuffer(raw, dtype=np.uint8).reshape(-1, width * height).mean(axis=1).round(1)

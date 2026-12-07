@@ -82,10 +82,17 @@ def _reply_once(channel: Channel, request_id: int) -> Reply:
 
 
 class Backend:
-    """Owns what outlives a request: the running job and the engine builds."""
+    """Owns what outlives a request: the work on the GPU and the engine builds."""
 
-    def __init__(self, channel: Channel, jobs: JobService, build_engine: Build = build) -> None:
+    def __init__(
+        self,
+        channel: Channel,
+        jobs: JobService,
+        blocks: JobService,
+        build_engine: Build = build,
+    ) -> None:
         self.jobs = jobs
+        self.blocks = blocks
         self._channel = channel
         self._build = build_engine
 
@@ -94,6 +101,7 @@ class Backend:
 
     def close(self) -> None:
         self.jobs.shutdown()
+        self.blocks.shutdown()
 
     def _handlers(self) -> dict[str, Handler]:
         return {
@@ -104,11 +112,15 @@ class Backend:
             "job.cancel": lambda payload, reply: reply(self.jobs.cancel(payload["jobId"])),
             "job.pause": lambda payload, reply: reply(self.jobs.pause(payload["jobId"])),
             "job.resume": lambda payload, reply: reply(self.jobs.resume(payload["jobId"])),
+            "blocks.process": self._block_process,
             "engine.build": self._engine_build,
         }
 
     def _job_run(self, payload: dict[str, Any], reply: Reply) -> None:
         self.jobs.start(payload["spec"], reply)
+
+    def _block_process(self, payload: dict[str, Any], reply: Reply) -> None:
+        self.blocks.start(payload["block"], reply)
 
     def _engine_build(self, payload: dict[str, Any], reply: Reply) -> None:
         model_id = str(payload["modelId"])

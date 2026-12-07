@@ -9,7 +9,7 @@ from .. import runtime
 from ..engines.builder import engine_ceiling
 from ..engines.fit import Build, build_engine_resilient
 from ..errors import CANCELLED, UNAVAILABLE, BackendError
-from ..protocol import Channel, Log, Stage
+from ..protocol import Log, Outlet, Stage
 
 if TYPE_CHECKING:
     import threading
@@ -21,7 +21,7 @@ def raise_if_cancelled(cancelled: Callable[[], bool]) -> None:
         raise BackendError(CANCELLED, "Cancelled by the user")
 
 
-def prepare_engines(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> None:
+def prepare_engines(plan: dict[str, Any], channel: Outlet, cancel: threading.Event) -> None:
     """Compiles missing engines, then records the vs-mlrt runtime plugin on each inference."""
     job_id = plan["jobId"]
 
@@ -71,7 +71,7 @@ def _inferences(plan: dict[str, Any]) -> Iterator[tuple[dict[str, Any], str, int
 def _compile_or_fallback(  # noqa: PLR0913, PLR0917 — internal helper keeping job_id/channel explicit
     inference: dict[str, Any],
     label: str,
-    channel: Channel,
+    channel: Outlet,
     job_id: str,
     build: Build,
 ) -> None:

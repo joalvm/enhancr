@@ -18,6 +18,13 @@ NVENC = {"hevc": "hevc_nvenc", "h264": "h264_nvenc", "av1": "av1_nvenc"}
 SOFTWARE = {"hevc": "libx265", "h264": "libx264", "av1": "libsvtav1"}
 CODEC_ORDER = ("hevc", "h264", "av1")
 
+# What the copy of a block is written with. H.264 in 8-bit 4:2:0 is what every browser plays, so
+# no other codec stands in when the card's encoder cannot take the frame — only the software one.
+# Its quality is a preview's: the master beside it is what an export is cut from.
+COPY_ENCODERS = ("h264_nvenc", "libx264")
+COPY_PIXEL_FORMAT = "yuv420p"
+COPY_QUALITY = 20
+
 # VapourSynth format → the name ffmpeg gives the same layout.
 PIXEL_FORMATS = {
     f"YUV{layout}P{depth}": f"yuv{layout}p" + ("" if depth == 8 else f"{depth}le")
