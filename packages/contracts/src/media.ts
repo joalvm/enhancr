@@ -17,6 +17,9 @@ export const videoProbeSchema = z.object({
   width: z.number().int(),
   height: z.number().int(),
   fps: z.number().nullable(),
+  /** The frame rate as the container declares it (`24000/1001`); null when it declares none. */
+  fpsNum: z.number().int().nullable(),
+  fpsDen: z.number().int().nullable(),
   durationSeconds: z.number().nullable(),
   /** Frame count when the container declares it; null when it does not. */
   frameCount: z.number().int().nullable(),

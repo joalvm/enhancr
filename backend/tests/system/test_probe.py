@@ -33,6 +33,8 @@ def test_a_video_with_declared_facts() -> None:
         "width": 854,
         "height": 480,
         "fps": 23.976,
+        "fpsNum": 24000,
+        "fpsDen": 1001,
         "durationSeconds": 10.5,
         "frameCount": 1422,
         "pixFmt": "yuv420p",
@@ -56,9 +58,28 @@ def test_what_the_file_does_not_declare_is_null_never_a_guess() -> None:
     )
 
     assert facts["fps"] is None
+    assert facts["fpsNum"] is None
+    assert facts["fpsDen"] is None
     assert facts["durationSeconds"] is None
     assert facts["frameCount"] is None
     assert facts["sizeBytes"] is None
+
+
+def test_the_rate_is_given_as_the_container_declares_it() -> None:
+    """The editor cuts in frames, so it needs the exact fraction and not the rounded number."""
+    facts = describe(
+        raw({"index": 0, "codec_type": "video", "codec_name": "h264", "r_frame_rate": "24000/1001"})
+    )
+
+    assert (facts["fpsNum"], facts["fpsDen"], facts["fps"]) == (24000, 1001, 23.976)
+
+
+def test_a_rate_written_without_a_denominator_is_over_one() -> None:
+    facts = describe(
+        raw({"index": 0, "codec_type": "video", "codec_name": "h264", "r_frame_rate": "25"})
+    )
+
+    assert (facts["fpsNum"], facts["fpsDen"], facts["fps"]) == (25, 1, 25.0)
 
 
 def test_depth_comes_from_the_format_name_when_the_file_does_not_say_it() -> None:

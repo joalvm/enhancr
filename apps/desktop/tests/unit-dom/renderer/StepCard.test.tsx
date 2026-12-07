@@ -30,6 +30,8 @@ const FULL_HD: VideoProbe = {
   width: 1920,
   height: 1080,
   fps: 24,
+  fpsNum: 24,
+  fpsDen: 1,
   durationSeconds: 2,
   frameCount: 48,
   pixFmt: 'yuv420p',

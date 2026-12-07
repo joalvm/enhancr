@@ -85,12 +85,15 @@ def describe(raw: dict[str, Any], path: str = "") -> dict[str, Any]:
     container = raw.get("format") or {}
     frames = first.get("nb_frames")
     size = _first_number(container.get("size"))
+    rate = _rate(str(first.get("r_frame_rate") or ""))
 
     return {
         "path": path,
         "width": int(first.get("width") or 0),
         "height": int(first.get("height") or 0),
-        "fps": _rate(str(first.get("r_frame_rate") or "")),
+        "fps": round(rate[0] / rate[1], 3) if rate is not None else None,
+        "fpsNum": rate[0] if rate is not None else None,
+        "fpsDen": rate[1] if rate is not None else None,
         "durationSeconds": _rounded(
             _first_number(container.get("duration"), first.get("duration"))
         ),
@@ -113,16 +116,27 @@ def streams(raw: dict[str, Any]) -> list[Stream]:
     ]
 
 
-def _rate(fraction: str) -> float | None:
-    numerator, _, denominator = fraction.partition("/")
+def _rate(fraction: str) -> tuple[int, int] | None:
+    """The frame rate exactly as the container declares it: `(numerator, denominator)`.
 
-    try:
-        top = float(numerator)
-        bottom = float(denominator) if denominator else 1.0
-    except ValueError:
+    The editor cuts in frames and needs the fraction itself (`24000/1001`), so nothing is
+    rounded here; the callers that show a number round it their own way."""
+    numerator, _, denominator = fraction.partition("/")
+    top = _whole(numerator)
+
+    if top is None or top == 0:
         return None
 
-    return round(top / bottom, 3) if top > 0 and bottom > 0 else None
+    bottom = 1 if denominator == "" else _whole(denominator)
+
+    if bottom is None or bottom == 0:
+        return None
+
+    return top, bottom
+
+
+def _whole(text: str) -> int | None:
+    return int(text) if text.isdecimal() else None
 
 
 def _depth(video: dict[str, Any]) -> int | None:

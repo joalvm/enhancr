@@ -1,0 +1,170 @@
+{
+  "playhead": [
+    {
+      "name": "a clip that covers its whole media",
+      "clips": [{ "sourceStart": 0, "sourceEnd": 1440 }],
+      "starts": [0],
+      "seeks": [
+        { "frame": 0, "at": { "index": 0, "sourceFrame": 0 } },
+        { "frame": 411, "at": { "index": 0, "sourceFrame": 411 } },
+        { "frame": 1439, "at": { "index": 0, "sourceFrame": 1439 } },
+        { "frame": 1440, "at": null },
+        { "frame": -1, "at": null }
+      ]
+    },
+    {
+      "name": "three cuts of one media, each starting where the last one ends",
+      "clips": [
+        { "sourceStart": 100, "sourceEnd": 300 },
+        { "sourceStart": 0, "sourceEnd": 100 },
+        { "sourceStart": 600, "sourceEnd": 640 }
+      ],
+      "starts": [0, 200, 300],
+      "seeks": [
+        { "frame": 0, "at": { "index": 0, "sourceFrame": 100 } },
+        { "frame": 199, "at": { "index": 0, "sourceFrame": 299 } },
+        { "frame": 200, "at": { "index": 1, "sourceFrame": 0 } },
+        { "frame": 299, "at": { "index": 1, "sourceFrame": 99 } },
+        { "frame": 300, "at": { "index": 2, "sourceFrame": 600 } },
+        { "frame": 339, "at": { "index": 2, "sourceFrame": 639 } },
+        { "frame": 340, "at": null }
+      ]
+    },
+    {
+      "name": "an empty timeline",
+      "clips": [],
+      "starts": [],
+      "seeks": [{ "frame": 0, "at": null }]
+    }
+  ],
+  "blocks": [
+    {
+      "name": "ten seconds at 24 frames a second",
+      "frames": 240,
+      "fpsNum": 24,
+      "fpsDen": 1,
+      "bounds": [0, 48, 144, 240],
+      "ranges": [
+        { "start": 0, "end": 240, "blocks": [0, 1, 2] },
+        { "start": 0, "end": 48, "blocks": [0] },
+        { "start": 47, "end": 49, "blocks": [0, 1] },
+        { "start": 100, "end": 100, "blocks": [] },
+        { "start": 144, "end": 240, "blocks": [2] }
+      ]
+    },
+    {
+      "name": "a hundred seconds at 24 frames a second, in blocks of thirty after the fourth",
+      "frames": 2400,
+      "fpsNum": 24,
+      "fpsDen": 1,
+      "bounds": [0, 48, 144, 336, 720, 1440, 2160, 2400],
+      "ranges": [{ "start": 0, "end": 2400, "blocks": [0, 1, 2, 3, 4, 5, 6] }]
+    },
+    {
+      "name": "23.976 frames a second, each block a whole number of frames",
+      "frames": 1422,
+      "fpsNum": 24000,
+      "fpsDen": 1001,
+      "bounds": [0, 48, 144, 336, 720, 1422],
+      "ranges": [{ "start": 0, "end": 1422, "blocks": [0, 1, 2, 3, 4] }]
+    },
+    {
+      "name": "a media shorter than the first block",
+      "frames": 20,
+      "fpsNum": 30,
+      "fpsDen": 1,
+      "bounds": [0, 20],
+      "ranges": [{ "start": 0, "end": 20, "blocks": [0] }]
+    },
+    {
+      "name": "no frames",
+      "frames": 0,
+      "fpsNum": 24,
+      "fpsDen": 1,
+      "bounds": [0],
+      "ranges": [{ "start": 0, "end": 0, "blocks": [] }]
+    }
+  ],
+  "framing": [
+    {
+      "name": "a 16:9 clip fills a 16:9 canvas",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": 0, "y": 0 },
+      "rect": { "left": 0, "top": 0, "width": 1920, "height": 1080 },
+      "visible": { "left": 0, "top": 0, "width": 1920, "height": 1080 }
+    },
+    {
+      "name": "a 4:3 clip is fitted with pillars",
+      "clip": { "width": 1440, "height": 1080 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": 0, "y": 0 },
+      "rect": { "left": 240, "top": 0, "width": 1440, "height": 1080 },
+      "visible": { "left": 240, "top": 0, "width": 1440, "height": 1080 }
+    },
+    {
+      "name": "an upscaled clip frames exactly like its source",
+      "clip": { "width": 3840, "height": 2160 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": 0, "y": 0 },
+      "rect": { "left": 0, "top": 0, "width": 1920, "height": 1080 },
+      "visible": { "left": 0, "top": 0, "width": 1920, "height": 1080 }
+    },
+    {
+      "name": "a 16:9 clip on a square canvas, letterboxed on a quarter pixel",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1080, "height": 1080 },
+      "framing": { "zoom": 1, "x": 0, "y": 0 },
+      "rect": { "left": 0, "top": 236.25, "width": 1080, "height": 607.5 },
+      "visible": { "left": 0, "top": 236, "width": 1080, "height": 608 }
+    },
+    {
+      "name": "a vertical clip on a 16:9 canvas, pillarboxed on a quarter pixel",
+      "clip": { "width": 1080, "height": 1920 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": 0, "y": 0 },
+      "rect": { "left": 656.25, "top": 0, "width": 607.5, "height": 1080 },
+      "visible": { "left": 656, "top": 0, "width": 608, "height": 1080 }
+    },
+    {
+      "name": "zooming twice covers the canvas and crops the clip",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1080, "height": 1080 },
+      "framing": { "zoom": 2, "x": 0, "y": 0 },
+      "rect": { "left": -540, "top": -67.5, "width": 2160, "height": 1215 },
+      "visible": { "left": 0, "top": 0, "width": 1080, "height": 1080 }
+    },
+    {
+      "name": "the offset moves the clip by a share of the canvas",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1080, "height": 1080 },
+      "framing": { "zoom": 2, "x": 0.25, "y": -0.5 },
+      "rect": { "left": -270, "top": -607.5, "width": 2160, "height": 1215 },
+      "visible": { "left": 0, "top": 0, "width": 1080, "height": 608 }
+    },
+    {
+      "name": "zooming below one leaves the clip smaller than its canvas",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 0.5, "x": 0, "y": 0 },
+      "rect": { "left": 480, "top": 270, "width": 960, "height": 540 },
+      "visible": { "left": 480, "top": 270, "width": 960, "height": 540 }
+    },
+    {
+      "name": "a clip moved off the canvas to the left shows nothing",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": -1, "y": 0 },
+      "rect": { "left": -1920, "top": 0, "width": 1920, "height": 1080 },
+      "visible": { "left": 0, "top": 0, "width": 0, "height": 1080 }
+    },
+    {
+      "name": "a clip moved off the canvas to the right shows nothing either",
+      "clip": { "width": 1920, "height": 1080 },
+      "canvas": { "width": 1920, "height": 1080 },
+      "framing": { "zoom": 1, "x": 1, "y": 0 },
+      "rect": { "left": 1920, "top": 0, "width": 1920, "height": 1080 },
+      "visible": { "left": 1920, "top": 0, "width": 0, "height": 1080 }
+    }
+  ]
+}

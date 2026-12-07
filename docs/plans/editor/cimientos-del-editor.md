@@ -78,7 +78,7 @@ Sin tocar la interfaz, la app gana la espalda que el editor necesita:
 
 ## Fases
 
-### [ ] Fase 1: el contrato del proyecto
+### [x] Fase 1: el contrato del proyecto
 
 **Objetivo.** Existe `projectSchema`: medios, lienzo (tamaño y cadencia exacta), una pista de vídeo
 con clips y salida. Tres funciones puras dicen lo mismo en TypeScript y en Python: a qué clip y a
@@ -119,7 +119,7 @@ file packages/contracts/tests/blocks.test.ts
 file packages/contracts/src/framing.ts
 file packages/contracts/tests/framing.test.ts
 file packages/contracts/tests/fixtures/timeline-cases.json
-contains packages/contracts/src/index.ts "projectSchema"
+contains packages/contracts/src/index.ts "project.js"
 contains backend/src/pipeline/system/probe.py "fpsDen"
 ```
 

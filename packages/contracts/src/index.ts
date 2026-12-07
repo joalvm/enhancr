@@ -7,8 +7,12 @@
  */
 
 export * from './backend-protocol.js';
+export * from './blocks.js';
 export * from './engine.js';
+export * from './framing.js';
 export * from './ipc.js';
 export * from './job.js';
 export * from './media.js';
+export * from './playhead.js';
+export * from './project.js';
 export * from './settings.js';

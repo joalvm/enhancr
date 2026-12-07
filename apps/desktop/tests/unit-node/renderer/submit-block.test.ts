@@ -32,6 +32,8 @@ function probe(facts: Facts): VideoProbe {
     width: facts.width ?? 0,
     height: facts.height ?? 0,
     fps: facts.fps ?? 0,
+    fpsNum: facts.fps ?? 0,
+    fpsDen: 1,
     durationSeconds: 60,
     frameCount: facts.frames ?? 0,
     pixFmt: 'yuv420p',
