@@ -7,6 +7,7 @@ import {
   queueStateSchema,
   whenDoneSchema,
 } from './job.js';
+import { projectSchema } from './project.js';
 import { appSettingsSchema, themeIdSchema } from './settings.js';
 
 /** What is true of the app at one moment: pushed as it changes, and there for the asking. */
@@ -71,6 +72,12 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   /** Opens one of the app's own folders in the file manager. */
   z.object({ type: z.literal('shell:openFolder'), folder: z.enum(['outputs', 'models']) }),
   z.object({ type: z.literal('media:probe'), path: z.string() }),
+  /** Makes an empty project on disk and answers it. */
+  z.object({ type: z.literal('project:create') }),
+  z.object({ type: z.literal('project:open'), id: z.string().uuid() }),
+  z.object({ type: z.literal('project:save'), project: projectSchema }),
+  z.object({ type: z.literal('project:list') }),
+  z.object({ type: z.literal('project:delete'), id: z.string().uuid() }),
   z.object({ type: z.literal('window:minimize') }),
   z.object({ type: z.literal('window:maximizeToggle') }),
   z.object({ type: z.literal('window:close') }),

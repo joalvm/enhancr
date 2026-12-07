@@ -6,6 +6,8 @@ import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
 import { PreviewService, previewsPath } from './services/preview';
+import { ProjectStore } from './services/projects';
+import { projectsFolder } from './services/projects-folder';
 import { resolveRuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, SettingsStore } from './services/settings';
 import { afterQueue } from './services/when-done';
@@ -32,6 +34,7 @@ let settings: SettingsStore;
 let pipeline: PipelineClient;
 let jobs: JobStore;
 let previews: PreviewService;
+let projects: ProjectStore;
 let mainWindow: BrowserWindow | null = null;
 let blockerId: number | null = null;
 
@@ -68,10 +71,16 @@ app.whenReady().then(async () => {
   });
 
   registerMediaProtocol();
+  // The project is the user's: it lives in their Documents folder, never in the app's data.
+  projects = new ProjectStore({
+    folder: () => projectsFolder(settings.get().paths, app.getPath('documents')),
+    now: Date.now,
+  });
   registerIpc({
     settings,
     jobs,
     previews,
+    projects,
     pipeline,
     runtime,
     openPath: (folder) => shell.openPath(folder),

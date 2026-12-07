@@ -18,6 +18,16 @@ const spec = {
   createdAt: 1,
 };
 
+const ID = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
+const CANVAS = { width: 1920, height: 1080, fpsNum: 24, fpsDen: 1 };
+const OUTPUT = {
+  directory: null,
+  container: 'mkv',
+  videoCodec: 'auto',
+  quality: 18,
+  hardwareEncoder: true,
+};
+
 describe('IPC commands', () => {
   it('jobs:create refuses a spec that is not a job', () => {
     const parsed = ipcCommandSchema.safeParse({
@@ -59,6 +69,44 @@ describe('opening folders', () => {
     expect(
       ipcCommandSchema.safeParse({ type: 'shell:openFolder', folder: 'C:/Windows' }).success,
     ).toBe(false);
+  });
+});
+
+describe('project commands', () => {
+  it('open and delete take only the id of a project, never a path', () => {
+    expect(ipcCommandSchema.safeParse({ type: 'project:open', id: ID }).success).toBe(true);
+    expect(
+      ipcCommandSchema.safeParse({ type: 'project:open', id: '../../Documents' }).success,
+    ).toBe(false);
+    expect(ipcCommandSchema.safeParse({ type: 'project:delete', path: 'C:/Windows' }).success).toBe(
+      false,
+    );
+  });
+
+  it('save keeps only a whole project', () => {
+    const project = {
+      id: ID,
+      media: [],
+      canvas: CANVAS,
+      tracks: [],
+      steps: [],
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const parsed = ipcCommandSchema.safeParse({ type: 'project:save', project });
+
+    expect(parsed.success).toBe(false);
+    expect(
+      ipcCommandSchema.safeParse({
+        type: 'project:save',
+        project: { ...project, tracks: [{ kind: 'video', clips: [] }], output: OUTPUT },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("accept a projects folder of the user's choice, or none", () => {
+    expect(appSettingsSchema.safeParse({ paths: { projectsDir: 'D:/Video' } }).success).toBe(true);
+    expect(appSettingsSchema.parse({}).paths.projectsDir).toBeUndefined();
   });
 });
 

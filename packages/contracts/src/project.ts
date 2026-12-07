@@ -18,6 +18,9 @@ export const canvasSchema = z.object({
 });
 export type Canvas = z.infer<typeof canvasSchema>;
 
+/** What a project starts with, until its first video brings its own size and rate. */
+export const DEFAULT_CANVAS: Canvas = { width: 1920, height: 1080, fpsNum: 30, fpsDen: 1 };
+
 /** One source video the project cuts from; the file stays where it is. */
 export const mediaItemSchema = z.object({
   id: idSchema,

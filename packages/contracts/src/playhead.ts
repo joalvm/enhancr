@@ -15,6 +15,11 @@ export function clipStarts(clips: readonly Clip[]): number[] {
   });
 }
 
+/** How many frames the timeline holds: the frames of its clips counted together. */
+export function timelineFrames(clips: readonly Clip[]): number {
+  return clips.reduce((total, clip) => total + clip.sourceEnd - clip.sourceStart, 0);
+}
+
 /**
  * The clip a timeline frame falls on and the frame of its source it shows; null off the timeline.
  * Mirrored in Python (`render/timeline.py`) and checked against the same fixed cases.

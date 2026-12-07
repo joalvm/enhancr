@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IpcDeps } from '../../src/main/ipc-deps';
 import { runJobCommand } from '../../src/main/ipc-jobs';
 import { PreviewService } from '../../src/main/services/preview';
+import { ProjectStore } from '../../src/main/services/projects';
 import { SettingsStore } from '../../src/main/services/settings';
 import { createJobsHarness, flush, type JobsHarness, jobSpecOf } from './support/jobs-harness';
 
@@ -19,6 +20,7 @@ function depsFor(h: JobsHarness): IpcDeps {
       dir: path.join(h.dir, 'previews'),
       onState: () => undefined,
     }),
+    projects: new ProjectStore({ folder: () => path.join(h.dir, 'projects'), now: Date.now }),
     pipeline: h.client,
     runtime: { home: null, pythonEnv: null },
     openPath: async () => '',

@@ -3,6 +3,7 @@
     {
       "name": "a clip that covers its whole media",
       "clips": [{ "sourceStart": 0, "sourceEnd": 1440 }],
+      "frames": 1440,
       "starts": [0],
       "seeks": [
         { "frame": 0, "at": { "index": 0, "sourceFrame": 0 } },
@@ -19,6 +20,7 @@
         { "sourceStart": 0, "sourceEnd": 100 },
         { "sourceStart": 600, "sourceEnd": 640 }
       ],
+      "frames": 340,
       "starts": [0, 200, 300],
       "seeks": [
         { "frame": 0, "at": { "index": 0, "sourceFrame": 100 } },
@@ -33,6 +35,7 @@
     {
       "name": "an empty timeline",
       "clips": [],
+      "frames": 0,
       "starts": [],
       "seeks": [{ "frame": 0, "at": null }]
     }

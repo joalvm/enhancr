@@ -123,7 +123,7 @@ contains packages/contracts/src/index.ts "project.js"
 contains backend/src/pipeline/system/probe.py "fpsDen"
 ```
 
-### [ ] Fase 2: los proyectos viven en disco
+### [x] Fase 2: los proyectos viven en disco
 
 **Objetivo.** main crea, guarda, lista, abre y borra proyectos en `Documents/enhancr/projects`,
 con escritura atómica, por cinco comandos IPC.

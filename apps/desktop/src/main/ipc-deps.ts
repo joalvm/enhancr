@@ -1,6 +1,7 @@
 import type { JobStore } from './services/jobs';
 import type { PipelineClient } from './services/pipeline';
 import type { PreviewService } from './services/preview';
+import type { ProjectStore } from './services/projects';
 import type { RuntimePaths } from './services/runtime-paths';
 import { defaultOutputDir, type SettingsStore } from './services/settings';
 
@@ -8,6 +9,7 @@ export type IpcDeps = {
   settings: SettingsStore;
   jobs: JobStore;
   previews: PreviewService;
+  projects: ProjectStore;
   pipeline: PipelineClient;
   runtime: RuntimePaths;
   /** Opens a folder in the system's file manager. */
