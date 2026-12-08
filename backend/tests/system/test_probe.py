@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pipeline.errors import BackendError
-from pipeline.system.probe import describe, streams
+from pipeline.system.probe import Sound, describe, sound, streams
 
 
 def raw(*items: dict, duration: str = "10.5", size: str = "2048") -> dict:
@@ -131,6 +131,23 @@ def test_a_file_without_a_video_track_is_refused() -> None:
         assert failure.code == "bad-request"
     else:
         raise AssertionError("an audio-only file was accepted as a video")
+
+
+def test_the_sound_of_a_file_is_its_first_audio_track_or_nothing() -> None:
+    silent = raw({"index": 0, "codec_type": "video", "codec_name": "h264"})
+    spoken = raw(
+        {"index": 0, "codec_type": "video", "codec_name": "h264"},
+        {
+            "index": 1,
+            "codec_type": "audio",
+            "codec_name": "aac",
+            "sample_rate": "48000",
+            "channels": 2,
+        },
+    )
+
+    assert sound(spoken) == Sound(48000, 2)
+    assert sound(silent) is None
 
 
 def test_every_track_is_listed_for_the_mux() -> None:

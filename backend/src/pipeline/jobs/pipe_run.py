@@ -42,6 +42,7 @@ class PipeRun:
     to leave written (`files`: the leg's own and, for the last leg of a block, its copy), what the
     run says (`sink`) and how its frames count (`tally`, as the work of leg `index`). A leg that
     saves its pass for the next one is given its account in `saved`; the last leg is not watched.
+    `script` is what VSPipe builds the clip with: the chain's, or the canvas's for an export.
     """
 
     plan_path: Path
@@ -52,6 +53,7 @@ class PipeRun:
     sink: tuple[Outlet, str]
     cancel: threading.Event
     saved: SavedPass | None = None
+    script: Path = CHAIN_SCRIPT
 
 
 def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
@@ -65,7 +67,7 @@ def run_pipe(run: PipeRun, tree: ProcessTree) -> tuple[Info, str]:
             "-c",
             "y4m",
             "-p",
-            str(CHAIN_SCRIPT),
+            str(run.script),
             "-",
         ],
         stdout=subprocess.PIPE,

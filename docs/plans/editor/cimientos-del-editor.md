@@ -202,7 +202,7 @@ contains AGENTS.md "material procesado"
 absent skills/performance/SKILL.md "ni PNG ni caché"
 ```
 
-### [ ] Fase 4: componer la línea de tiempo y cortar el audio
+### [x] Fase 4: componer la línea de tiempo y cortar el audio
 
 **Objetivo.** `export.run` recibe una foto del proyecto y escribe el archivo: por cada clip toma su
 tramo del máster procesado —o del original si no hay mejoras—, lo encuadra en el lienzo, une los
@@ -237,13 +237,16 @@ la suma exacta de fotogramas y el sonido va en su sitio en el corte.
 
 ```check
 file backend/src/pipeline/render/timeline.py
-tested backend/src/pipeline/render/timeline.py
+file backend/tests/render/test_timeline.py
+contains backend/tests/support/cases.py "timeline-cases.json"
+contains backend/pyproject.toml "pipeline.render.timeline"
 file backend/src/pipeline/render/framing.py
+file backend/src/pipeline/render/canvas.py
 file backend/src/pipeline/jobs/compose.py
 file backend/src/pipeline/jobs/export.py
 file backend/src/pipeline/encode/cut.py
+file backend/tests/encode/test_cut.py
 file backend/tests/jobs/test_export.py
-matches backend/tests /timeline-cases\.json/
 contains packages/contracts/src/backend-protocol.ts "export.run"
 ```
 
@@ -325,3 +328,9 @@ Abiertas por este plan, se anotan en el índice del hito al terminarlo:
 - `codec_family` (`jobs/encoder_select.py`) nombra `libx264` y `libx265` como `vp9`: busca `h264` en `libx264`. Con codificador de software, el mux no aplica las reglas de HEVC.
 - El máster de un bloque no se vigila contra quedarse sin disco como las pasadas guardadas: solo el fallo propio de ffmpeg lo detiene.
 - Un bloque en marcha no se puede cancelar desde la app: no hay `blocks.cancel`; solo lo detiene el cierre del backend.
+- `pnpm check` pasa pyright estricto a los tests que toca y casi ninguno lo pasa (70 errores en 12 archivos, la mayoría anteriores a este plan): `pnpm verify` solo revisa `src`, así que el lazo rápido da rojo sin que el cierre lo vea. Pendiente una decisión de herramienta: tests bajo pyright `standard` en la configuración, o anotarlos.
+- El audio de cada clip se corta con `atrim` sobre el medio leído desde su principio, sin saltar: en un medio largo con muchos clips es trabajo repetido. Medir antes de cambiarlo.
+- `export.stage` reutiliza las etapas de un trabajo de la cola (`engine | render | mux`), aunque una exportación solo tiene `render`.
+- Una exportación no comprueba que los bloques del disco sean de la receta vigente: el pedido no la lleva. Es el planificador de la fase 5 quien lo garantiza.
+- El backend no valida que un clip acabe después de empezar (`sourceEnd > sourceStart`): lo impide el contrato en main; si llegara, VSPipe lo dice con un error poco claro.
+- El lienzo de un proyecto tiene que ser del tamaño y la cadencia de sus medios: el backend rechaza el resto. No hay bandas negras entre medios distintos, solo por un `zoom` menor que 1.

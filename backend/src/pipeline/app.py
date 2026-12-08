@@ -1,8 +1,8 @@
 """The JSONL request loop — the backend's only entry after `__main__`.
 
-One thread reads requests and answers them in order. A job or an engine build
-never blocks that thread: `job.run` is accepted and reported through events,
-`engine.build` answers from its own thread once the engine exists. Anything
+One thread reads requests and answers them in order. Work on the GPU or an engine build
+never blocks that thread: `job.run`, `blocks.process` and `export.run` are accepted and reported
+through events, `engine.build` answers from its own thread once the engine exists. Anything
 unknown or malformed answers with a coded error instead of killing the loop,
 because a dead backend means a dead queue.
 """
@@ -84,15 +84,17 @@ def _reply_once(channel: Channel, request_id: int) -> Reply:
 class Backend:
     """Owns what outlives a request: the work on the GPU and the engine builds."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917 — what the backend owns, each of a kind of its own
         self,
         channel: Channel,
         jobs: JobService,
         blocks: JobService,
+        exports: JobService,
         build_engine: Build = build,
     ) -> None:
         self.jobs = jobs
         self.blocks = blocks
+        self.exports = exports
         self._channel = channel
         self._build = build_engine
 
@@ -102,6 +104,7 @@ class Backend:
     def close(self) -> None:
         self.jobs.shutdown()
         self.blocks.shutdown()
+        self.exports.shutdown()
 
     def _handlers(self) -> dict[str, Handler]:
         return {
@@ -113,6 +116,8 @@ class Backend:
             "job.pause": lambda payload, reply: reply(self.jobs.pause(payload["jobId"])),
             "job.resume": lambda payload, reply: reply(self.jobs.resume(payload["jobId"])),
             "blocks.process": self._block_process,
+            "export.run": self._export_run,
+            "export.cancel": lambda payload, reply: reply(self.exports.cancel(payload["exportId"])),
             "engine.build": self._engine_build,
         }
 
@@ -121,6 +126,9 @@ class Backend:
 
     def _block_process(self, payload: dict[str, Any], reply: Reply) -> None:
         self.blocks.start(payload["block"], reply)
+
+    def _export_run(self, payload: dict[str, Any], reply: Reply) -> None:
+        self.exports.start(payload["export"], reply)
 
     def _engine_build(self, payload: dict[str, Any], reply: Reply) -> None:
         model_id = str(payload["modelId"])

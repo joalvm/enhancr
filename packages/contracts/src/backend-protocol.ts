@@ -52,6 +52,9 @@ export const backendCommandSchema = z.enum([
   'job.resume',
   /** A few seconds of a medium through the chain, kept on disk for a project. */
   'blocks.process',
+  /** A project as one file: its clips composed on the canvas and encoded once. */
+  'export.run',
+  'export.cancel',
   'shutdown',
 ]);
 export type BackendCommand = z.infer<typeof backendCommandSchema>;
@@ -75,6 +78,17 @@ export type BackendResponse = z.infer<typeof backendResponseSchema>;
 export const jobStageSchema = z.enum(['engine', 'render', 'mux']);
 export type JobStage = z.infer<typeof jobStageSchema>;
 
+/** A file a finished piece of work wrote, and how big it came out. */
+const writtenFileSchema = z.object({ path: z.string(), bytes: z.number().int().nonnegative() });
+
+/** How far a piece of work is, in numbers: a job's, a block's or an export's. */
+const measuredSchema = z.object({
+  frame: z.number().int(),
+  totalFrames: z.number().int(),
+  fps: z.number().nullable(),
+  etaSeconds: z.number().nullable(),
+});
+
 export const backendEventSchema = z.discriminatedUnion('type', [
   /** First line the backend writes: the process is up and speaks `protocol`. */
   z.object({ type: z.literal('ready'), protocol: z.number().int() }),
@@ -84,14 +98,7 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     stage: jobStageSchema,
     label: z.string(),
   }),
-  z.object({
-    type: z.literal('job.progress'),
-    jobId: z.string(),
-    frame: z.number().int(),
-    totalFrames: z.number().int(),
-    fps: z.number().nullable(),
-    etaSeconds: z.number().nullable(),
-  }),
+  measuredSchema.extend({ type: z.literal('job.progress'), jobId: z.string() }),
   z.object({ type: z.literal('job.log'), jobId: z.string(), line: z.string() }),
   z.object({
     type: z.literal('job.done'),
@@ -99,7 +106,7 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     ok: z.boolean(),
     error: backendErrorSchema.optional(),
     /** The file a finished job wrote and how big it came out. */
-    output: z.object({ path: z.string(), bytes: z.number().int().nonnegative() }).optional(),
+    output: writtenFileSchema.optional(),
   }),
   z.object({
     type: z.literal('engine.progress'),
@@ -107,14 +114,7 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     phase: z.enum(['parsing', 'building', 'refitting', 'done']),
   }),
   /** How far a block is, told the way a job's progress is. */
-  z.object({
-    type: z.literal('block.progress'),
-    blockId: z.string(),
-    frame: z.number().int(),
-    totalFrames: z.number().int(),
-    fps: z.number().nullable(),
-    etaSeconds: z.number().nullable(),
-  }),
+  measuredSchema.extend({ type: z.literal('block.progress'), blockId: z.string() }),
   /** A block that ended says why when it failed: there is no log of a block to look in. */
   z
     .object({
@@ -125,6 +125,27 @@ export const backendEventSchema = z.discriminatedUnion('type', [
     })
     .refine((event) => event.ok || event.error !== undefined, {
       message: 'A block that failed names why',
+      path: ['error'],
+    }),
+  /** How an export goes, told the way a job's does — about the export, never about a job. */
+  z.object({
+    type: z.literal('export.stage'),
+    exportId: z.string(),
+    stage: jobStageSchema,
+    label: z.string(),
+  }),
+  measuredSchema.extend({ type: z.literal('export.progress'), exportId: z.string() }),
+  z.object({ type: z.literal('export.log'), exportId: z.string(), line: z.string() }),
+  z
+    .object({
+      type: z.literal('export.done'),
+      exportId: z.string(),
+      ok: z.boolean(),
+      error: backendErrorSchema.optional(),
+      output: writtenFileSchema.optional(),
+    })
+    .refine((event) => event.ok || event.error !== undefined, {
+      message: 'An export that failed names why',
       path: ['error'],
     }),
 ]);

@@ -133,6 +133,7 @@ source_modules = [
   "pipeline.render.blocks",
   "pipeline.render.plan",
   "pipeline.render.plan_inputs",
+  "pipeline.render.timeline",
 ]
 forbidden_modules = [
   "vapoursynth",

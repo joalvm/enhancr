@@ -12,7 +12,7 @@ import pytest
 
 from pipeline import runtime
 from pipeline.errors import BAD_REQUEST, BackendError
-from pipeline.jobs import stream
+from pipeline.jobs import encoder_select, stream
 from pipeline.jobs.legs import Leg
 from pipeline.jobs.progress import Info
 from pipeline.jobs.stream import SAVED_PASS, RenderContext
@@ -67,7 +67,10 @@ def context(tmp_path: Path, **extra: Any) -> RenderContext:
 
 def no_probe(monkeypatch: pytest.MonkeyPatch, encoder: str, pixel_format: str) -> None:
     """ffmpeg is not asked what it can do: this machine is said to write exactly this."""
-    monkeypatch.setattr(stream, "pick_encoder", lambda *_args, **_options: (encoder, pixel_format))
+    for module in (encoder_select, stream):
+        monkeypatch.setattr(
+            module, "pick_encoder", lambda *_args, **_options: (encoder, pixel_format)
+        )
 
 
 def test_the_last_leg_of_a_block_writes_master_and_copy_from_the_one_pipe_keeping_the_block(

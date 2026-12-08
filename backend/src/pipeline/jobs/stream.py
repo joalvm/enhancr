@@ -19,13 +19,12 @@ from ..encode.plan import (
     RANGE_IN,
     color_args,
     encode_args,
-    encoder_candidates,
 )
 from ..errors import BAD_REQUEST, INTERNAL, BackendError
 from ..protocol import Log, Outlet
 from .control import held_tree
 from .disk_room import MEBIBYTE, SavedPass
-from .encoder_select import codec_family, pick_encoder
+from .encoder_select import codec_family, pick_encoder, write_file
 from .pipe_run import PipeRun, run_pipe
 from .tally import Tally
 
@@ -157,15 +156,12 @@ def _encoder_command(
 
 def _file(ctx: RenderContext, info: Info) -> tuple[list[str], str]:
     """How the leg writes the file the person asked for."""
-    output = ctx.plan["output"]
-    encoder, pixel_format = pick_encoder(
+    return write_file(
         runtime.ffmpeg_path(),
-        encoder_candidates(output["container"], output["videoCodec"], output["hardwareEncoder"]),
+        ctx.plan["output"],
         info,
         (ctx.channel, ctx.plan["jobId"]),
     )
-
-    return encode_args(encoder, output["quality"], pixel_format), codec_family(encoder)
 
 
 def _master_and_copy(ctx: RenderContext, copy: Path, info: Info) -> tuple[list[str], str]:

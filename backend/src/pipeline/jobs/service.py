@@ -139,16 +139,20 @@ class JobService:
         output: Path | None = None
 
         try:
-            output = self._run(plan, self._channel, active.cancel)
-        except BackendError as failure:
-            error = failure
-        except Exception as failure:  # the seam turns anything into the work's own last event
-            traceback.print_exc(file=sys.stderr)
-            error = BackendError(INTERNAL, str(failure))
+            try:
+                output = self._run(plan, self._channel, active.cancel)
+            except BackendError as failure:
+                error = failure
+            except Exception as failure:  # the seam turns anything into the work's own last event
+                traceback.print_exc(file=sys.stderr)
+                error = BackendError(INTERNAL, str(failure))
+
+            # Said while the work still holds the card, so that it really is its last word:
+            # nothing that starts after it gets to speak first, and whoever waits for the work
+            # to end has heard it.
+            self._channel.send(
+                Done(active.job_id, error is None, error, output if error is None else None)
+            )
         finally:
             self._claim.release()
             active.finished.set()
-
-        self._channel.send(
-            Done(active.job_id, error is None, error, output if error is None else None)
-        )

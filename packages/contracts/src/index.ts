@@ -9,6 +9,7 @@
 export * from './backend-protocol.js';
 export * from './blocks.js';
 export * from './engine.js';
+export * from './export.js';
 export * from './framing.js';
 export * from './ipc.js';
 export * from './job.js';

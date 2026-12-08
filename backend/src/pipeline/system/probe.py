@@ -21,7 +21,7 @@ PROBE_TIMEOUT_SECONDS = 60
 
 _ENTRIES = (
     "stream=index,codec_type,codec_name,width,height,r_frame_rate,nb_frames,"
-    "pix_fmt,bits_per_raw_sample:format=duration,size"
+    "pix_fmt,bits_per_raw_sample,sample_rate,channels:format=duration,size"
 )
 _DEPTH_AFTER_P = re.compile(r"p(\d{2})")
 
@@ -31,6 +31,26 @@ class Stream:
     index: int
     type: str  # video | audio | subtitle | attachment | data
     codec: str
+
+
+@dataclass(frozen=True)
+class Sound:
+    """What a medium's sound is: the sample rate of its first audio track and how many channels."""
+
+    sample_rate: int
+    channels: int
+
+
+def sound(raw: dict[str, Any]) -> Sound | None:
+    """The sound of a file ffprobe read: None when it has no audio track."""
+    first = next(
+        (item for item in raw.get("streams") or [] if item.get("codec_type") == "audio"), None
+    )
+
+    if first is None:
+        return None
+
+    return Sound(int(first["sample_rate"]), int(first["channels"]))
 
 
 def probe_video(path: str) -> dict[str, Any]:

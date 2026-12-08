@@ -43,6 +43,13 @@ PATTERNS = {
     # The same, ten levels apart and away from black: what a change of range moves.
     "mid": "nullsrc=s={size}:r={rate},geq=lum=48+10*N:cb=128:cr=128",
 }
+# What a clip with sound carries: a tone that never stops, and a beep from its first second to
+# its second half — where a stretch of sound really is once its clip is cut.
+SOUNDS = {
+    "sine": "sine=frequency=440:sample_rate=48000",
+    "beep": "aevalsrc=0.5*sin(2*PI*1000*t)*between(t\\,1\\,1.5):s=48000",
+}
+SAMPLE_RATE = 48000
 
 
 def make_clip(
@@ -54,9 +61,10 @@ def make_clip(
     seconds: float = 1,
     video: str = "h264",
     audio: str | None = None,
+    sound: str = "sine",
     options: Sequence[str] = (),
 ) -> Path:
-    """A clip encoded as asked. `audio` is a codec name or None."""
+    """A clip encoded as asked. `audio` is a codec name or None; `sound`, what it carries."""
     path.parent.mkdir(parents=True, exist_ok=True)
     command = [
         str(runtime.ffmpeg_path()),
@@ -70,7 +78,7 @@ def make_clip(
     ]
 
     if audio:
-        command += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]
+        command += ["-f", "lavfi", "-i", SOUNDS[sound]]
 
     # Output options come after every input — earlier, they would apply to the inputs too.
     command += ["-t", str(seconds), *options, *ENCODE[video]]
@@ -143,10 +151,17 @@ def fps_of(path: Path) -> float:
     return round(int(numerator) / int(denominator or 1), 2)
 
 
-def gray_frames(path: Path, count: int | None = None) -> np.ndarray:
-    """The frames' luma planes, decoded, one row per frame: the first `count`, or all of them."""
+def gray_frames(path: Path, count: int | None = None, *, as_stored: bool = False) -> np.ndarray:
+    """The frames' luma planes, decoded, one row per frame: the first `count`, or all of them.
+
+    Left alone, decoding to grey lets ffmpeg stretch the luma to the range the file declares.
+    `as_stored` says both ends of the conversion are full, so every sample comes out as it was
+    written — as `frame_luma` reads it."""
     width, height = dimensions(path)
     command = [str(runtime.ffmpeg_path()), "-v", "error", "-i", str(path)]
+
+    if as_stored:
+        command += ["-vf", "scale=in_range=full:out_range=full"]
 
     if count is not None:
         command += ["-frames:v", str(count)]
@@ -185,3 +200,37 @@ def frame_luma(path: Path) -> np.ndarray:
     ).stdout
 
     return np.frombuffer(raw, dtype=np.uint8).reshape(-1, width * height).mean(axis=1).round(1)
+
+
+def loudness(path: Path) -> list[float]:
+    """Each video frame's share of the sound: the root mean square of what is heard while the frame
+    shows — about 0.35 on the beep, about 0 elsewhere. On a file with no sound, nothing."""
+    video = video_of(path)
+    numerator, _, denominator = video["r_frame_rate"].partition("/")
+    per_frame = SAMPLE_RATE * int(denominator or 1) / int(numerator)
+    raw = subprocess.run(
+        [
+            str(runtime.ffmpeg_path()),
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-vn",
+            "-f",
+            "f32le",
+            "-ac",
+            "1",
+            "-ar",
+            str(SAMPLE_RATE),
+            "-",
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+    heard = np.frombuffer(raw, dtype="<f4")
+    frames = int(video["nb_read_frames"])
+
+    return [
+        float(np.sqrt(np.mean(heard[round(at * per_frame) : round((at + 1) * per_frame)] ** 2)))
+        for at in range(frames)
+    ]

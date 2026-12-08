@@ -10,15 +10,14 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .. import runtime
 from ..encode.mux import MUXER, mux_plan
-from ..errors import PIPELINE_FAILED, BackendError
+from ..errors import BackendError
 from ..protocol import Log, Outlet, Stage
 from ..system import probe
+from .final_file import target, write
 from .legs import legs_of
 from .prepare import prepare_engines, raise_if_cancelled
 from .stream import RenderContext, render_stream
@@ -26,9 +25,6 @@ from .workspaces import discard, open_workspace
 
 if TYPE_CHECKING:
     import threading
-
-NAME_SUFFIX = "_enhancr"
-MAX_NAME_TRIES = 1000
 
 
 def run(plan: dict[str, Any], channel: Outlet, cancel: threading.Event) -> Path:
@@ -75,26 +71,10 @@ def _is_preview(plan: dict[str, Any]) -> bool:
 
 
 def _target(plan: dict[str, Any]) -> Path:
-    """Where the file lands: next to the source's name, never overwriting an older render."""
+    """Where the file lands: next to the source's name, never over an older render."""
     output = plan["output"]
-    directory = Path(output["directory"])
 
-    try:
-        directory.mkdir(parents=True, exist_ok=True)
-    except OSError as error:
-        raise BackendError(
-            PIPELINE_FAILED, f"cannot write to the output folder {directory}: {error}"
-        ) from error
-
-    stem = Path(plan["source"]).stem + NAME_SUFFIX
-    for attempt in range(MAX_NAME_TRIES):
-        candidate = (
-            directory / f"{stem}{'' if attempt == 0 else f'-{attempt + 1}'}.{output['container']}"
-        )
-        if not candidate.exists():
-            return candidate
-
-    raise BackendError(PIPELINE_FAILED, f"too many files already named {stem} in {directory}")
+    return target(Path(output["directory"]), Path(plan["source"]).stem, output["container"])
 
 
 def _preview_target(plan: dict[str, Any]) -> Path:
@@ -106,30 +86,13 @@ def _preview_target(plan: dict[str, Any]) -> Path:
 
 def _remux(part: Path, target: Path) -> Path:
     """The rendered stretch in a file the app's player opens at once: MP4, video alone."""
-    _ffmpeg(
+    write(
         ["-i", str(part), "-map", "0:v:0", "-c", "copy", "-movflags", "+faststart", "-f", "mp4"],
         target,
         "the preview could not be written",
     )
     part.unlink(missing_ok=True)
     return target
-
-
-def _ffmpeg(args: list[str], target: Path, failure: str) -> None:
-    """Runs ffmpeg into `target`; a failure names its last complaint."""
-    result = subprocess.run(
-        [str(runtime.ffmpeg_path()), "-y", "-loglevel", "error", *args, str(target)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=runtime.engine_env(),
-        check=False,
-    )
-
-    if result.returncode != 0 or not target.exists():
-        reason = result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "no output"
-        raise BackendError(PIPELINE_FAILED, f"{failure} — {reason}")
 
 
 def _mux(plan: dict[str, Any], paths: tuple[Path, Path], codec: str, channel: Outlet) -> Path:
@@ -154,7 +117,7 @@ def _mux(plan: dict[str, Any], paths: tuple[Path, Path], codec: str, channel: Ou
         os.replace(part, target)
         return target
 
-    _ffmpeg(
+    write(
         ["-i", str(part), "-i", plan["source"], *mux.args, "-f", MUXER[container]],
         target,
         "muxing failed",

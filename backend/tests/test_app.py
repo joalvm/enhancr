@@ -13,12 +13,13 @@ from typing import Any
 from pipeline import errors
 from pipeline.app import Backend, serve
 from pipeline.errors import BackendError
-from pipeline.jobs.block_channel import BlockChannel
+from pipeline.jobs.render_channel import RenderChannel
 from pipeline.jobs.service import GpuClaim, JobPlanner, JobRunner, JobService
 from pipeline.protocol import PROTOCOL_VERSION, Channel, Progress
 
 JOB = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
 BLOCK = "11111111-2222-4333-8444-555555555555"
+EXPORT = "22222222-2222-4333-8444-555555555555"
 BUSY = "The GPU is busy with other work — it finishes first"
 
 
@@ -33,12 +34,23 @@ def accept_block(request: dict[str, Any]) -> dict[str, Any]:
     return {"jobId": request["id"]}
 
 
+def accept_export(asked: dict[str, Any]) -> dict[str, Any]:
+    if not asked["project"].get("tracks"):
+        raise BackendError(errors.BAD_REQUEST, "The project has no clips to export")
+
+    return {"jobId": asked["id"]}
+
+
 def refuse_build(*_: Any) -> None:
     raise AssertionError("no test here builds an engine")
 
 
 def nothing(*_: Any) -> None:
     """Work on the GPU that takes no time and leaves no file."""
+
+
+def exports_of(channel: Channel, run: JobRunner, plan: JobPlanner, claim: GpuClaim) -> JobService:
+    return JobService(RenderChannel(channel, "export"), run, plan, claim=claim)
 
 
 def wired(channel: Channel, run: JobRunner, plan: JobPlanner = accept) -> Backend:
@@ -48,7 +60,8 @@ def wired(channel: Channel, run: JobRunner, plan: JobPlanner = accept) -> Backen
     return Backend(
         channel,
         JobService(channel, run, plan, claim=claim),
-        JobService(BlockChannel(channel), nothing, accept_block, claim=claim),
+        JobService(RenderChannel(channel, "block"), nothing, accept_block, claim=claim),
+        exports_of(channel, nothing, accept_export, claim),
         build_engine=refuse_build,
     )
 
@@ -60,6 +73,8 @@ def drive(
     *,
     block_run: JobRunner = nothing,
     block_plan: JobPlanner = accept_block,
+    export_run: JobRunner = nothing,
+    export_plan: JobPlanner = accept_export,
 ) -> list[dict[str, Any]]:
     out = io.StringIO()
     stdin = io.StringIO("".join(json.dumps(line) + "\n" for line in lines))
@@ -68,7 +83,8 @@ def drive(
     backend = Backend(
         channel,
         JobService(channel, run, plan, claim=claim),
-        JobService(BlockChannel(channel), block_run, block_plan, claim=claim),
+        JobService(RenderChannel(channel, "block"), block_run, block_plan, claim=claim),
+        exports_of(channel, export_run, export_plan, claim),
         build_engine=refuse_build,
     )
 
@@ -88,6 +104,10 @@ def job(**overrides: Any) -> dict[str, Any]:
 
 def block(**overrides: Any) -> dict[str, Any]:
     return {"id": BLOCK, **overrides}
+
+
+def an_export(**overrides: Any) -> dict[str, Any]:
+    return {"id": EXPORT, "project": {"tracks": [{"kind": "video", "clips": [{}]}]}, **overrides}
 
 
 def finished(messages: list[dict[str, Any]], kind: str) -> dict[str, Any]:

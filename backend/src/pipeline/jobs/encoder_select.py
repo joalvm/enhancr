@@ -1,11 +1,11 @@
-"""Encoder selection for streaming renders: picks the first encoder and pixel format that works."""
+"""Choosing how a file is written: the first encoder and pixel format that work, and its options."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..encode import encoders
-from ..encode.plan import choose_pix_fmt, pix_fmt
+from ..encode.plan import choose_pix_fmt, encode_args, encoder_candidates, pix_fmt
 from ..errors import UNAVAILABLE, BackendError
 from ..protocol import Log, Outlet
 
@@ -45,6 +45,21 @@ def pick_encoder(  # noqa: PLR0913 — what is written, with what, for which cli
         UNAVAILABLE,
         f"no encoder on this machine can write {info.width}×{info.height}: tried {tried}",
     )
+
+
+def write_file(
+    ffmpeg: Path, output: dict[str, Any], info: Info, sink: tuple[Outlet, str]
+) -> tuple[list[str], str]:
+    """How the file a person asked for is written: the options of the encoder this machine has
+    for it, and the codec family that encoder writes."""
+    encoder, pixel_format = pick_encoder(
+        ffmpeg,
+        encoder_candidates(output["container"], output["videoCodec"], output["hardwareEncoder"]),
+        info,
+        sink,
+    )
+
+    return encode_args(encoder, output["quality"], pixel_format), codec_family(encoder)
 
 
 def codec_family(encoder: str) -> str:

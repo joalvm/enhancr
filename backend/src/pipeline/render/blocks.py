@@ -44,6 +44,18 @@ def layout(frames: int, fps_num: int, fps_den: int) -> list[int]:
     return bounds
 
 
+def blocks_between(bounds: Sequence[int], start: int, end: int) -> list[int]:
+    """Indices of the blocks a stretch `[start, end)` of the medium touches, in order."""
+    if end <= start:
+        return []
+
+    return [
+        index - 1
+        for index in range(1, len(bounds))
+        if bounds[index - 1] < end and bounds[index] > start
+    ]
+
+
 def range_of(bounds: Sequence[int], index: int) -> BlockRange:
     """What the block `index` of a medium takes: its own frames, and up to `HANDLE_FRAMES` on
     each side of them — fewer where the medium begins or ends."""

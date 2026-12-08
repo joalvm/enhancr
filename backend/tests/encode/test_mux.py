@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pipeline.encode.mux import mux_plan
+from pipeline.encode.mux import container_args, mux_plan
 from pipeline.system.probe import Stream
 
 VIDEO = Stream(index=0, type="video", codec="h264")
@@ -87,3 +87,12 @@ def test_webm_keeps_opus_as_it_is() -> None:
 
     assert plan is not None
     assert plan.args[plan.args.index("-c:a") : plan.args.index("-c:a") + 2] == ("-c:a", "copy")
+
+
+def test_what_a_finished_file_asks_of_its_container_is_the_same_from_whichever_way_it_comes() -> (
+    None
+):
+    assert container_args("mkv", "hevc") == []
+    assert container_args("webm", "av1") == []
+    assert container_args("mp4", "h264") == ["-movflags", "+faststart"]
+    assert container_args("mp4", "hevc") == ["-movflags", "+faststart", "-tag:v", "hvc1"]

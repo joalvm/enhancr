@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from pipeline.errors import UNAVAILABLE, BackendError
 from pipeline.jobs import encoder_select
-from pipeline.jobs.encoder_select import pick_encoder
+from pipeline.jobs.encoder_select import pick_encoder, write_file
 from pipeline.jobs.progress import Info
 from pipeline.protocol import Channel
 
@@ -113,3 +114,20 @@ def test_when_nothing_named_works_it_is_a_refusal_that_says_what_was_tried(
 
     assert failure.value.code == UNAVAILABLE
     assert "tried h264_nvenc, libx264" in failure.value.message
+
+
+def test_the_file_asked_for_is_written_with_the_first_encoder_the_machine_has(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(encoder_select, "encoders", _Ffmpeg({"hevc_nvenc": {"yuv420p"}}))
+    output: dict[str, Any] = {
+        "container": "mkv",
+        "videoCodec": "auto",
+        "quality": 20,
+        "hardwareEncoder": True,
+    }
+
+    args, family = write_file(Path("ffmpeg"), output, clip("YUV420P8"), _sink())
+
+    assert args == ["-c:v", "hevc_nvenc", "-rc", "vbr", "-cq", "20", "-pix_fmt", "yuv420p"]
+    assert family == "hevc"

@@ -14,7 +14,7 @@ import json
 import sys
 import threading
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Protocol, TextIO
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TextIO
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,6 +22,11 @@ if TYPE_CHECKING:
     from .errors import BackendError
 
 PROTOCOL_VERSION = 1
+
+# What a message is about. A block has no stage or log of its own: its render's go to
+# the backend's log, since blocks come in the hundreds.
+Family = Literal["job", "block", "export"]
+Told = Literal["job", "export"]
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,7 @@ class Stage:
     job_id: str
     stage: str
     label: str
+    of: Told = "job"
 
 
 @dataclass(frozen=True)
@@ -58,12 +64,14 @@ class Progress:
     total_frames: int
     fps: float | None
     eta_seconds: float | None
+    of: Family = "job"
 
 
 @dataclass(frozen=True)
 class Log:
     job_id: str
     line: str
+    of: Told = "job"
 
 
 @dataclass(frozen=True)
@@ -72,6 +80,7 @@ class Done:
     ok: bool
     error: BackendError | None = None
     output: Path | None = None
+    of: Family = "job"
 
 
 @dataclass(frozen=True)
@@ -80,27 +89,7 @@ class EngineProgress:
     phase: str
 
 
-@dataclass(frozen=True)
-class BlockProgress:
-    """How far a block is — a job's progress, told about a block."""
-
-    block_id: str
-    frame: int
-    total_frames: int
-    fps: float | None
-    eta_seconds: float | None
-
-
-@dataclass(frozen=True)
-class BlockDone:
-    """A block that ended: well, or saying why it did not."""
-
-    block_id: str
-    ok: bool
-    error: BackendError | None = None
-
-
-Event = Ready | Stage | Progress | Log | Done | EngineProgress | BlockProgress | BlockDone
+Event = Ready | Stage | Progress | Log | Done | EngineProgress
 
 
 def parse_request(line: str) -> Request | None:
@@ -138,31 +127,30 @@ def _event(message: Event) -> dict[str, Any]:
         case Ready():
             body = {"type": "ready", "protocol": message.protocol}
         case Stage():
-            body = {
-                "type": "job.stage",
-                "jobId": message.job_id,
-                "stage": message.stage,
-                "label": message.label,
-            }
+            body = _about(message, "stage", {"stage": message.stage, "label": message.label})
         case Progress():
-            body = {"type": "job.progress", "jobId": message.job_id, **_measured(message)}
+            body = _about(message, "progress", _measured(message))
         case Log():
-            body = {"type": "job.log", "jobId": message.job_id, "line": message.line}
+            body = _about(message, "log", {"line": message.line})
         case Done():
-            body = _job_done(message)
-        case BlockProgress():
-            # Never `id`: main reads any line that has one as the answer to a request.
-            body = {"type": "block.progress", "blockId": message.block_id, **_measured(message)}
-        case BlockDone():
-            body = _block_done(message)
+            body = _about(message, "done", _ended(message))
         case EngineProgress():
             body = {"type": "engine.progress", "buildId": message.build_id, "phase": message.phase}
 
     return body
 
 
-def _measured(told: Progress | BlockProgress) -> dict[str, Any]:
-    """How far something is, in numbers — a job's or a block's; each names itself beside them."""
+def _about(
+    message: Stage | Progress | Log | Done, kind: str, told: dict[str, Any]
+) -> dict[str, Any]:
+    """What is said of one piece of work, named by the id of what it is about.
+
+    Never `id`: main reads any line that has one as the answer to a request."""
+    return {"type": f"{message.of}.{kind}", f"{message.of}Id": message.job_id, **told}
+
+
+def _measured(told: Progress) -> dict[str, Any]:
+    """How far something is, in numbers."""
     return {
         "frame": told.frame,
         "totalFrames": told.total_frames,
@@ -171,31 +159,22 @@ def _measured(told: Progress | BlockProgress) -> dict[str, Any]:
     }
 
 
-def _job_done(message: Done) -> dict[str, Any]:
-    body: dict[str, Any] = {"type": "job.done", "jobId": message.job_id, "ok": message.ok}
+def _ended(message: Done) -> dict[str, Any]:
+    told: dict[str, Any] = {"ok": message.ok}
     output = message.output
 
     if message.error is not None:
-        body["error"] = message.error.as_json()
+        told["error"] = message.error.as_json()
 
     if output is not None and output.exists():
-        body["output"] = {"path": str(output), "bytes": output.stat().st_size}
+        told["output"] = {"path": str(output), "bytes": output.stat().st_size}
 
-    return body
-
-
-def _block_done(message: BlockDone) -> dict[str, Any]:
-    body: dict[str, Any] = {"type": "block.done", "blockId": message.block_id, "ok": message.ok}
-
-    if message.error is not None:
-        body["error"] = message.error.as_json()
-
-    return body
+    return told
 
 
 class Outlet(Protocol):
     """What the backend says something through: the channel to the app, or one that retells it
-    in its own words, as the one a block's render is given does."""
+    in its own words, as the one a block's or an export's render is given does."""
 
     def send(self, message: Response | Event) -> None: ...
 
