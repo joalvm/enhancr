@@ -16,6 +16,7 @@ from .. import runtime
 from ..encode.plan import (
     COPY_ENCODERS,
     COPY_PIXEL_FORMAT,
+    RANGE_IN,
     color_args,
     encode_args,
     encoder_candidates,
@@ -142,8 +143,10 @@ def _encoder_command(
             *account,
             "-i",
             "pipe:0",
+            "-vf",
+            RANGE_IN,
             *video,
-            *color_args(info.matrix, info.transfer, info.primaries, info.range),
+            *color_args(info.matrix, info.transfer, info.primaries),
             "-f",
             "matroska",
             str(target),
@@ -184,9 +187,10 @@ def _master_and_copy(ctx: RenderContext, copy: Path, info: Info) -> tuple[list[s
         (ctx.channel, ctx.plan["jobId"]),
         pixel_format=COPY_PIXEL_FORMAT,
     )
-    color = color_args(info.matrix, info.transfer, info.primaries, info.range)
+    color = color_args(info.matrix, info.transfer, info.primaries)
     kept = (
-        f"[0:v]trim=start_frame={first}:end_frame={last},setpts=PTS-STARTPTS,split=2[master][copy]"
+        f"[0:v]{RANGE_IN},"
+        f"trim=start_frame={first}:end_frame={last},setpts=PTS-STARTPTS,split=2[master][copy]"
     )
 
     return (

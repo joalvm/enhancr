@@ -28,6 +28,8 @@ ENCODE = {
     "rgb": ("-c:v", "libx264rgb", "-pix_fmt", "rgb24"),
     "vp9": ("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-pix_fmt", "yuv420p"),
     "mpeg4": ("-c:v", "mpeg4", "-pix_fmt", "yuv420p"),
+    # Lossless like the one below, and carrying the flag every compressed file gets: limited.
+    "ffv1": ("-c:v", "ffv1", "-pix_fmt", "yuv420p"),
     # Every sample kept, and no range flag: a compressed file carries one even when nobody chose it.
     "lossless": ("-c:v", "rawvideo", "-pix_fmt", "yuv420p"),
 }
@@ -38,6 +40,8 @@ PATTERNS = {
     "flat": "color=c=gray:s={size}:r={rate}",
     # Each frame a flat grey as bright as its number: where a stretch of frames really begins.
     "counter": "nullsrc=s={size}:r={rate},geq=lum=N:cb=128:cr=128",
+    # The same, ten levels apart and away from black: what a change of range moves.
+    "mid": "nullsrc=s={size}:r={rate},geq=lum=48+10*N:cb=128:cr=128",
 }
 
 
@@ -96,7 +100,7 @@ def probe(path: Path) -> dict[str, Any]:
             "error",
             "-count_frames",
             "-show_entries",
-            "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,nb_read_frames:format=duration",
+            "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,color_range,nb_read_frames:format=duration",
             "-of",
             "json",
             str(path),
@@ -126,6 +130,11 @@ def dimensions(path: Path) -> tuple[int, int]:
 
 def frames_of(path: Path) -> int:
     return int(video_of(path)["nb_read_frames"])
+
+
+def range_tag(path: Path) -> str:
+    """The range a file says its samples are in: `tv`, `pc` or `unknown`."""
+    return str(video_of(path)["color_range"])
 
 
 def fps_of(path: Path) -> float:

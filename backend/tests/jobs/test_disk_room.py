@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 # What VSPipe says about a clip of 48 frames, then that it wrote them all.
 SCRIPT = (
     'enhancr:{"frames": 48, "width": 320, "height": 192, "fpsNum": 24, "fpsDen": 1, '
-    '"format": "YUV420P8", "matrix": "709", "transfer": 1, "primaries": 1, "range": 1}\n'
+    '"format": "YUV420P8", "matrix": "709", "transfer": 1, "primaries": 1}\n'
     "Script evaluation done in 2.30 seconds\n"
     "Frame: 24/48 (50.0%)\n"
     "Output 48 frames in 4.80 seconds (10.00 fps)\n"

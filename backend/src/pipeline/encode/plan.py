@@ -2,7 +2,8 @@
 
 The encoder is whichever the machine has for what the job asked; the pixel
 format is the source's own whenever the encoder can write it; the color tags
-are the ones the source declared. Nothing here assumes a format.
+are the ones the source declared — all but the range, which is the limited one
+the chain writes. Nothing here assumes a format.
 """
 
 from __future__ import annotations
@@ -66,7 +67,12 @@ PRIMARIES = {
     11: "smpte432",
     12: "ebu3213",
 }
-RANGES = {0: "tv", 1: "pc"}
+# The filter that tells ffmpeg the range of the frames coming in the pipe.
+#
+# The chain works in RGB, and VapourSynth writes limited-range YUV on the way back — whatever the
+# source was tagged with. The pipe says no range of its own: told, ffmpeg only tags the file and
+# leaves every sample as the chain made it; left to guess, it converts them against the tag.
+RANGE_IN = "setrange=tv"
 
 
 def encoder_candidates(container: str, codec: str, hardware: bool) -> list[str]:
@@ -115,10 +121,11 @@ def choose_pix_fmt(wanted: str, supported: Collection[str]) -> str:
     return next(iter(sorted(supported)), wanted)
 
 
-def color_args(
-    matrix: str, transfer: int | None, primaries: int | None, sample_range: int | None
-) -> list[str]:
-    """Tags the file carries so every player shows the colors the source had."""
+def color_args(matrix: str, transfer: int | None, primaries: int | None) -> list[str]:
+    """Tags the file carries so every player shows the colors the source had.
+
+    The range is always the limited one: see `RANGE_IN` for why the source's own says nothing
+    about what the chain writes."""
     args: list[str] = []
 
     if matrix in MATRICES:
@@ -130,10 +137,7 @@ def color_args(
     if primaries is not None and primaries in PRIMARIES:
         args += ["-color_primaries", PRIMARIES[primaries]]
 
-    if sample_range is not None and sample_range in RANGES:
-        args += ["-color_range", RANGES[sample_range]]
-
-    return args
+    return [*args, "-color_range", "tv"]
 
 
 def encode_args(encoder: str, quality: int, pixel_format: str) -> list[str]:

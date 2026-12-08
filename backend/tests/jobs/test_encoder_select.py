@@ -28,7 +28,6 @@ def clip(fmt: str) -> Info:
         matrix="709",
         transfer=None,
         primaries=None,
-        range=None,
     )
 
 

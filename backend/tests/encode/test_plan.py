@@ -71,7 +71,7 @@ def test_depth_survives_when_the_encoder_lacks_the_chroma_layout() -> None:
 
 
 def test_the_color_tags_become_ffmpeg_options() -> None:
-    assert color_args("170m", 16, 9, 1) == [
+    assert color_args("170m", 16, 9) == [
         "-colorspace",
         "smpte170m",
         "-color_trc",
@@ -79,13 +79,14 @@ def test_the_color_tags_become_ffmpeg_options() -> None:
         "-color_primaries",
         "bt2020",
         "-color_range",
-        "pc",
+        "tv",
     ]
 
 
 def test_a_tag_nobody_declared_is_not_invented() -> None:
-    assert color_args("709", None, None, None) == ["-colorspace", "bt709"]
-    assert color_args("ypaden", 2, 2, None) == []
+    assert color_args("709", None, None) == ["-colorspace", "bt709", "-color_range", "tv"]
+    # The range is always told: the chain writes limited-range YUV whatever the source was tagged.
+    assert color_args("ypaden", 2, 2) == ["-color_range", "tv"]
 
 
 def test_the_encode_command_is_the_encoder_its_quality_and_the_format() -> None:

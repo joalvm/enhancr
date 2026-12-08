@@ -31,7 +31,6 @@ INFO = Info(
     matrix="709",
     transfer=1,
     primaries=1,
-    range=0,
 )
 COLOR = [
     "-colorspace",
@@ -87,7 +86,8 @@ def test_the_last_leg_of_a_block_writes_master_and_copy_from_the_one_pipe_keepin
         "-i",
         "pipe:0",
         "-filter_complex",
-        "[0:v]trim=start_frame=4:end_frame=196,setpts=PTS-STARTPTS,split=2[master][copy]",
+        "[0:v]setrange=tv,trim=start_frame=4:end_frame=196,setpts=PTS-STARTPTS,"
+        "split=2[master][copy]",
         "-map",
         "[master]",
         *SAVED_PASS,
@@ -142,6 +142,8 @@ def test_a_leg_that_writes_the_file_a_person_asked_for_keeps_every_frame(
         "error",
         "-i",
         "pipe:0",
+        "-vf",
+        "setrange=tv",
         "-c:v",
         "hevc_nvenc",
         "-rc",
