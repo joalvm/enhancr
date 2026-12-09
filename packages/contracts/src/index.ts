@@ -17,4 +17,5 @@ export * from './media.js';
 export * from './playhead.js';
 export * from './processing.js';
 export * from './project.js';
+export * from './recipe.js';
 export * from './settings.js';

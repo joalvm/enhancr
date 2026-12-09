@@ -163,3 +163,64 @@ describe('settings', () => {
     expect(parsed.hardware).not.toHaveProperty('defaultBackend');
   });
 });
+
+const WANTED = {
+  media: ID,
+  source: 'C:/videos/clip.mp4',
+  frameCount: 240,
+  fpsNum: 24,
+  fpsDen: 1,
+  index: 1,
+};
+const TARGET = { project: ID, steps: spec.steps, blocks: [WANTED] };
+
+describe('processing commands', () => {
+  it('setTarget takes a whole target: the project, its chain and the blocks it needs', () => {
+    const parsed = ipcCommandSchema.safeParse({ type: 'processing:setTarget', target: TARGET });
+    const broken = ipcCommandSchema.safeParse({
+      type: 'processing:setTarget',
+      target: { ...TARGET, blocks: [{ ...WANTED, index: -1 }] },
+    });
+
+    expect(parsed.success).toBe(true);
+    expect(broken.success).toBe(false);
+  });
+
+  it('stop takes nothing: there is nothing to choose about stopping', () => {
+    expect(ipcCommandSchema.safeParse({ type: 'processing:stop' }).success).toBe(true);
+  });
+
+  it('inventory asks about a target, and about nothing the renderer could point at', () => {
+    expect(
+      ipcCommandSchema.safeParse({ type: 'processing:inventory', target: TARGET }).success,
+    ).toBe(true);
+    expect(
+      ipcCommandSchema.safeParse({ type: 'processing:inventory', folder: 'C:/Windows' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('the processing event', () => {
+  it('processing:state carries a whole state: two counts, the block held, the failure if any', () => {
+    const state = {
+      done: 1,
+      pending: 2,
+      active: { block: { media: ID, index: 3 }, progress: 0.25 },
+      failure: null,
+    };
+
+    expect(ipcEventSchema.safeParse({ type: 'processing:state', state }).success).toBe(true);
+    expect(
+      ipcEventSchema.safeParse({
+        type: 'processing:state',
+        state: { ...state, active: { block: WANTED, progress: 2 } },
+      }).success,
+    ).toBe(false);
+    expect(
+      ipcEventSchema.safeParse({
+        type: 'processing:state',
+        state: { done: 0, pending: 0, active: null, failure: null },
+      }).success,
+    ).toBe(true);
+  });
+});

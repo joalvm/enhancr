@@ -7,6 +7,7 @@ import {
   queueStateSchema,
   whenDoneSchema,
 } from './job.js';
+import { processingStateSchema, processingTargetSchema } from './processing.js';
 import { projectSchema } from './project.js';
 import { appSettingsSchema, themeIdSchema } from './settings.js';
 
@@ -78,6 +79,12 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('project:save'), project: projectSchema }),
   z.object({ type: z.literal('project:list') }),
   z.object({ type: z.literal('project:delete'), id: z.string().uuid() }),
+  /** Hands main what the project needs made, in order: the blocks on disk are left alone, the rest are made one by one. */
+  z.object({ type: z.literal('processing:setTarget'), target: processingTargetSchema }),
+  /** Takes the target away: nothing more is started, and the block being made finishes. */
+  z.object({ type: z.literal('processing:stop') }),
+  /** Asks, for each block of a target in its order, whether it is already on disk. */
+  z.object({ type: z.literal('processing:inventory'), target: processingTargetSchema }),
   z.object({ type: z.literal('window:minimize') }),
   z.object({ type: z.literal('window:maximizeToggle') }),
   z.object({ type: z.literal('window:close') }),
@@ -99,6 +106,8 @@ export const ipcEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('queue:state'), state: queueStateSchema }),
   /** A preview moved on; null once it is cancelled or replaced by nothing. */
   z.object({ type: z.literal('preview:state'), state: previewStateSchema.nullable() }),
+  /** Where the making of the target stands; pushed as it changes and as it goes. */
+  z.object({ type: z.literal('processing:state'), state: processingStateSchema }),
   z.object({ type: z.literal('pipeline:status'), connected: z.boolean() }),
   /** Whether the window fills the screen; sent on load and on every change. */
   z.object({ type: z.literal('window:state'), maximized: z.boolean() }),

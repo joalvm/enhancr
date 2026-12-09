@@ -10,6 +10,7 @@ import {
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { type IpcDeps, outputDir } from './ipc-deps';
 import { runJobCommand, runQueueCommand } from './ipc-jobs';
+import { runProcessingCommand } from './ipc-processing';
 import { runProjectCommand } from './ipc-projects';
 import { applyWindowAppearance } from './window/appearance';
 
@@ -49,6 +50,10 @@ async function run(
 
   if (command.type.startsWith('project:')) {
     return runProjectCommand(command, deps);
+  }
+
+  if (command.type.startsWith('processing:')) {
+    return runProcessingCommand(command, deps);
   }
 
   if (command.type.startsWith('queue:') || command.type.startsWith('preview:')) {

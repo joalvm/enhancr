@@ -1,6 +1,14 @@
 import { z } from 'zod';
-import { jobStepSchema } from './job.js';
+import { jobErrorCodeSchema, jobStepSchema } from './job.js';
 import { videoShapeSchema } from './media.js';
+
+/** How a block is named wherever it is asked for or spoken of: its medium, and its place in it. */
+const blockPlaceSchema = z.object({
+  /** The medium it is cut from, as the project lists it. */
+  media: z.string().uuid(),
+  /** The block's place in the medium, the first being 0. */
+  index: z.number().int().min(0),
+});
 
 /**
  * One block of a medium asked of the backend: a few seconds of the source that go through the
@@ -27,6 +35,15 @@ export const blockRequestSchema = z.object({
 export type BlockRequest = z.infer<typeof blockRequestSchema>;
 
 /**
+ * A block the project needs, said the way the project knows it. It names no recipe and no folder:
+ * the chain it goes through is the target's, and where its material goes is for main to decide.
+ */
+export const blockWantedSchema = blockPlaceSchema.extend(
+  blockRequestSchema.pick({ source: true, frameCount: true, fpsNum: true, fpsDen: true }).shape,
+);
+export type BlockWanted = z.infer<typeof blockWantedSchema>;
+
+/**
  * A block's manifest: what it left on disk. It is written last and all at once, so a block is
  * done exactly when its manifest is there — never before, and never without its files.
  */
@@ -46,3 +63,38 @@ export const blockDoneSchema = videoShapeSchema
     path: ['end'],
   });
 export type BlockDone = z.infer<typeof blockDoneSchema>;
+
+/**
+ * What a project asks to have made: the chain its blocks go through — one recipe for them all —
+ * and the blocks that need it, already in the order they are to be taken.
+ */
+export const processingTargetSchema = z.object({
+  /** The project whose material this is; its folder holds it. */
+  project: z.string().uuid(),
+  steps: z.array(jobStepSchema).min(1),
+  blocks: z.array(blockWantedSchema),
+});
+export type ProcessingTarget = z.infer<typeof processingTargetSchema>;
+
+/** A failure as the backend names it: the code decides, the message goes to the log. */
+const failureCodeSchema = z.object({ code: jobErrorCodeSchema, message: z.string() });
+
+/**
+ * Where the making of a target stands — small, to be pushed as it changes and as it goes. The
+ * renderer learns which blocks are on disk from `processing:inventory`; this says how many.
+ */
+export const processingStateSchema = z.object({
+  /** Blocks of the target already on disk. */
+  done: z.number().int().min(0),
+  /** Blocks of the target still to be made, the one being made left out. */
+  pending: z.number().int().min(0),
+  /** The block the scheduler holds — on the card, or waiting for it — and how far it is; null when it holds none. */
+  active: z.object({ block: blockPlaceSchema, progress: z.number().min(0).max(1) }).nullable(),
+  /** The block that could not be made and why, which stops the making; null while it can go on. */
+  failure: z.object({ block: blockPlaceSchema, error: failureCodeSchema }).nullable(),
+});
+export type ProcessingState = z.infer<typeof processingStateSchema>;
+
+/** For each block asked of `processing:inventory`, in the order it was asked: whether it is on disk. */
+export const processingInventorySchema = z.array(z.boolean());
+export type ProcessingInventory = z.infer<typeof processingInventorySchema>;

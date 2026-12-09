@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { backendCommandSchema, backendEventSchema } from '../src/backend-protocol.js';
-import { blockDoneSchema, blockRequestSchema } from '../src/processing.js';
+import {
+  blockDoneSchema,
+  blockRequestSchema,
+  blockWantedSchema,
+  processingInventorySchema,
+  processingStateSchema,
+  processingTargetSchema,
+} from '../src/processing.js';
 
 const ID = '11111111-2222-4333-8444-555555555555';
+const PROJECT = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const RECIPE = '9f2c41d7a8b34e6f';
 const STEP = { kind: 'interpolate', model: 'rife-4.26', multiplier: 2, sceneDetection: false };
 
@@ -139,5 +147,120 @@ describe('block events', () => {
   it('is asked of the backend as one command', () => {
     expect(backendCommandSchema.parse('blocks.process')).toBe('blocks.process');
     expect(backendCommandSchema.safeParse('blocks.cancel').success).toBe(false);
+  });
+});
+
+const WANTED = {
+  media: ID,
+  source: 'D:/videos/clip.mp4',
+  frameCount: 240,
+  fpsNum: 24,
+  fpsDen: 1,
+  index: 1,
+};
+
+describe('blockWantedSchema', () => {
+  it('names a block the way the project knows it: its medium, and its place in it', () => {
+    expect(blockWantedSchema.parse(WANTED)).toEqual(WANTED);
+  });
+
+  it('carries what the medium is, as it was probed: its blocks cannot be cut without it', () => {
+    expect(blockWantedSchema.safeParse({ ...WANTED, fpsDen: undefined }).success).toBe(false);
+    expect(blockWantedSchema.safeParse({ ...WANTED, source: '' }).success).toBe(false);
+    expect(blockWantedSchema.safeParse({ ...WANTED, frameCount: 0 }).success).toBe(false);
+  });
+
+  it('carries no recipe and no folder: where the material goes is for main to decide', () => {
+    const stray = { ...WANTED, recipe: RECIPE, folder: 'C:/Windows' };
+
+    expect(blockWantedSchema.parse(stray)).toEqual(WANTED);
+    expect(blockWantedSchema.safeParse({ ...WANTED, media: 'clip.mp4' }).success).toBe(false);
+  });
+});
+
+describe('processingTargetSchema', () => {
+  it('is a project’s chain and the blocks that go through it, already in order', () => {
+    const target = processingTargetSchema.parse({
+      project: PROJECT,
+      steps: [STEP],
+      blocks: [WANTED],
+    });
+
+    expect(target.project).toBe(PROJECT);
+    expect(target.steps[0]?.kind).toBe('interpolate');
+  });
+
+  it('refuses a target of no project, with no chain to go through, or with a block that is not one', () => {
+    const stray = { project: 'a-project', steps: [STEP], blocks: [WANTED] };
+    const bare = { project: PROJECT, steps: [], blocks: [WANTED] };
+    const broken = { project: PROJECT, steps: [STEP], blocks: [WANTED, { ...WANTED, index: -1 }] };
+
+    expect(processingTargetSchema.safeParse(stray).success).toBe(false);
+    expect(processingTargetSchema.safeParse(bare).success).toBe(false);
+    expect(processingTargetSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it('may ask for no block: a project whose every block is made', () => {
+    expect(
+      processingTargetSchema.safeParse({ project: PROJECT, steps: [STEP], blocks: [] }).success,
+    ).toBe(true);
+  });
+});
+
+describe('processingStateSchema', () => {
+  it('counts the target in two numbers, and names the block it holds and how far it is', () => {
+    const state = processingStateSchema.parse({
+      done: 2,
+      pending: 3,
+      active: { block: { media: ID, index: 4 }, progress: 0.5 },
+      failure: null,
+    });
+
+    expect(state.active?.block.index).toBe(4);
+    expect(state.pending).toBe(3);
+  });
+
+  it('holds nothing and has failed nothing while no target is being made', () => {
+    expect(
+      processingStateSchema.safeParse({ done: 0, pending: 0, active: null, failure: null }).success,
+    ).toBe(true);
+  });
+
+  it('says which block could not be made, and with what code', () => {
+    const state = processingStateSchema.parse({
+      done: 0,
+      pending: 5,
+      active: null,
+      failure: { block: { media: ID, index: 0 }, error: { code: 'disk-space', message: 'full' } },
+    });
+
+    expect(state.failure?.error.code).toBe('disk-space');
+  });
+
+  it('refuses a progress past the whole, a failure without a code, and a count below zero', () => {
+    const whole = { done: 0, pending: 1, active: null, failure: null };
+
+    expect(
+      processingStateSchema.safeParse({ ...whole, active: { block: WANTED, progress: 1.5 } })
+        .success,
+    ).toBe(false);
+    expect(
+      processingStateSchema.safeParse({
+        ...whole,
+        failure: { block: WANTED, error: { message: 'x' } },
+      }).success,
+    ).toBe(false);
+    expect(processingStateSchema.safeParse({ ...whole, done: -1 }).success).toBe(false);
+  });
+});
+
+describe('processingInventorySchema', () => {
+  it('answers for each block asked, in the order it was asked', () => {
+    expect(processingInventorySchema.parse([true, false, true])).toEqual([true, false, true]);
+  });
+
+  it('is never answered with anything but made or not made', () => {
+    expect(processingInventorySchema.safeParse(['yes']).success).toBe(false);
+    expect(processingInventorySchema.safeParse('made').success).toBe(false);
   });
 });

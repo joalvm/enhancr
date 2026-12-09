@@ -6,6 +6,7 @@ import { registerIpc } from './ipc';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
 import { PreviewService, previewsPath } from './services/preview';
+import { ProcessingScheduler } from './services/processing';
 import { ProjectStore } from './services/projects';
 import { projectsFolder } from './services/projects-folder';
 import { resolveRuntimePaths } from './services/runtime-paths';
@@ -35,6 +36,7 @@ let pipeline: PipelineClient;
 let jobs: JobStore;
 let previews: PreviewService;
 let projects: ProjectStore;
+let processing: ProcessingScheduler;
 let mainWindow: BrowserWindow | null = null;
 let blockerId: number | null = null;
 
@@ -71,16 +73,22 @@ app.whenReady().then(async () => {
   });
 
   registerMediaProtocol();
-  // The project is the user's: it lives in their Documents folder, never in the app's data.
-  projects = new ProjectStore({
-    folder: () => projectsFolder(settings.get().paths, app.getPath('documents')),
-    now: Date.now,
+  // The project is the user's: it lives in their Documents folder, never in the app's data —
+  // and so is the material made of it.
+  const projectFolder = () => projectsFolder(settings.get().paths, app.getPath('documents'));
+  projects = new ProjectStore({ folder: projectFolder, now: Date.now });
+  processing = new ProcessingScheduler({
+    pipeline,
+    projectsFolder: projectFolder,
+    onState: (state) => send({ type: 'processing:state', state }),
   });
+
   registerIpc({
     settings,
     jobs,
     previews,
     projects,
+    processing,
     pipeline,
     runtime,
     openPath: (folder) => shell.openPath(folder),
@@ -107,6 +115,7 @@ app.whenReady().then(async () => {
   mainWindow.webContents.on('did-finish-load', () => {
     send({ type: 'pipeline:status', connected: pipeline.connected });
     send({ type: 'queue:state', state: jobs.state() });
+    send({ type: 'processing:state', state: processing.state() });
     syncWindowState();
   });
 
@@ -132,6 +141,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   // The queue is saved as it is; stopping the backend takes its render down with it.
   jobs?.dispose();
+  processing?.dispose();
   pipeline?.stop();
 });
 
