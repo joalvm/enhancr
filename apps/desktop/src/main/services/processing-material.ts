@@ -46,6 +46,20 @@ export function manifestOf(block: BlockWanted, material: Material): string {
   return path.join(folderOf(block, material), `block-${String(block.index)}.json`);
 }
 
+/** Where each medium's blocks made by the chain live, by medium and once: what an export is told so it can read them. */
+export function foldersOf(
+  blocks: readonly BlockWanted[],
+  material: Material,
+): Record<string, string> {
+  const folders: Record<string, string> = {};
+
+  for (const block of blocks) {
+    folders[block.media] = folderOf(block, material);
+  }
+
+  return folders;
+}
+
 /** A target as the disk finds it: what it comes to on this machine, and which of its blocks are made. */
 type Found = {
   material: Material;

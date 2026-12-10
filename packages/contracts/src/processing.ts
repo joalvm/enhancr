@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { jobErrorCodeSchema, jobStepSchema } from './job.js';
+import { jobFailureSchema, jobStepSchema } from './job.js';
 import { videoShapeSchema } from './media.js';
 
 /** How a block is named wherever it is asked for or spoken of: its medium, and its place in it. */
@@ -76,9 +76,6 @@ export const processingTargetSchema = z.object({
 });
 export type ProcessingTarget = z.infer<typeof processingTargetSchema>;
 
-/** A failure as the backend names it: the code decides, the message goes to the log. */
-const failureCodeSchema = z.object({ code: jobErrorCodeSchema, message: z.string() });
-
 /**
  * Where the making of a target stands — small, to be pushed as it changes and as it goes. The
  * renderer learns which blocks are on disk from `processing:inventory`; this says how many.
@@ -91,7 +88,7 @@ export const processingStateSchema = z.object({
   /** The block the scheduler holds — on the card, or waiting for it — and how far it is; null when it holds none. */
   active: z.object({ block: blockPlaceSchema, progress: z.number().min(0).max(1) }).nullable(),
   /** The block that could not be made and why, which stops the making; null while it can go on. */
-  failure: z.object({ block: blockPlaceSchema, error: failureCodeSchema }).nullable(),
+  failure: z.object({ block: blockPlaceSchema, error: jobFailureSchema }).nullable(),
 });
 export type ProcessingState = z.infer<typeof processingStateSchema>;
 

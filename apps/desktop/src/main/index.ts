@@ -3,6 +3,8 @@ import path from 'node:path';
 import type { IpcEvent } from '@contracts';
 import { app, type BrowserWindow, Menu, nativeTheme, powerSaveBlocker, shell } from 'electron';
 import { registerIpc } from './ipc';
+import { outputDir } from './ipc-deps';
+import { ExportService } from './services/export';
 import { JobStore } from './services/jobs';
 import { PipelineClient } from './services/pipeline';
 import { PreviewService, previewsPath } from './services/preview';
@@ -10,8 +12,8 @@ import { ProcessingScheduler } from './services/processing';
 import { ProjectStore } from './services/projects';
 import { projectsFolder } from './services/projects-folder';
 import { resolveRuntimePaths } from './services/runtime-paths';
-import { defaultOutputDir, SettingsStore } from './services/settings';
-import { afterQueue } from './services/when-done';
+import { SettingsStore } from './services/settings';
+import { afterWork } from './services/when-done';
 import { applyWindowAppearance, resolveStartupTheme } from './window/appearance';
 import { createWindow } from './window/create-window';
 import { grantMediaScheme, registerMediaProtocol } from './window/media-protocol';
@@ -37,6 +39,7 @@ let jobs: JobStore;
 let previews: PreviewService;
 let projects: ProjectStore;
 let processing: ProcessingScheduler;
+let exporter: ExportService;
 let mainWindow: BrowserWindow | null = null;
 let blockerId: number | null = null;
 
@@ -44,6 +47,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null); // nothing the shell needs
 
   settings = new SettingsStore(app.getPath('userData'));
+  const documents = app.getPath('documents');
   const runtime = resolveRuntimePaths(settings.get(), app.getAppPath(), {
     resources: app.isPackaged ? process.resourcesPath : null,
   });
@@ -58,7 +62,7 @@ app.whenReady().then(async () => {
     onUpdate: (state) => send({ type: 'job:updated', state }),
     onOrdered: (ids) => send({ type: 'jobs:ordered', ids }),
     onQueueState: (state) => send({ type: 'queue:state', state }),
-    onDrained: (whenDone) => afterQueue(whenDone),
+    onDrained: (whenDone) => afterWork(whenDone),
     onRemoved: (id) => send({ type: 'job:removed', id }),
     onLog: (id, line) => send({ type: 'job:log', id, line }),
     onPipelineStatus: (connected) => send({ type: 'pipeline:status', connected }),
@@ -75,12 +79,22 @@ app.whenReady().then(async () => {
   registerMediaProtocol();
   // The project is the user's: it lives in their Documents folder, never in the app's data —
   // and so is the material made of it.
-  const projectFolder = () => projectsFolder(settings.get().paths, app.getPath('documents'));
+  const projectFolder = () => projectsFolder(settings.get().paths, documents);
   projects = new ProjectStore({ folder: projectFolder, now: Date.now });
   processing = new ProcessingScheduler({
     pipeline,
     projectsFolder: projectFolder,
     onState: (state) => send({ type: 'processing:state', state }),
+  });
+  exporter = new ExportService({
+    pipeline,
+    processing,
+    projectsFolder: projectFolder,
+    // A project that names no folder of its own is exported where every finished video goes.
+    outputFolder: () => outputDir({ settings, documents }),
+    onState: (state) => send({ type: 'export:state', state }),
+    busy: () => jobs.busy,
+    afterWork,
   });
 
   registerIpc({
@@ -89,13 +103,14 @@ app.whenReady().then(async () => {
     previews,
     projects,
     processing,
+    exports: exporter,
     pipeline,
     runtime,
     openPath: (folder) => shell.openPath(folder),
-    documents: app.getPath('documents'),
+    documents,
   });
 
-  await prepareOutputFolder(app.getPath('documents'));
+  await prepareOutputFolder(documents);
   await previews.prepare();
 
   pipeline.start();
@@ -116,6 +131,7 @@ app.whenReady().then(async () => {
     send({ type: 'pipeline:status', connected: pipeline.connected });
     send({ type: 'queue:state', state: jobs.state() });
     send({ type: 'processing:state', state: processing.state() });
+    send({ type: 'export:state', state: exporter.state() });
     syncWindowState();
   });
 
@@ -171,7 +187,7 @@ function keepAwake(running: boolean): void {
 
 /** The output folder exists before the first job, and holds no half-made render. */
 async function prepareOutputFolder(documents: string): Promise<void> {
-  const folder = settings.get().paths.outputDir ?? defaultOutputDir(documents);
+  const folder = outputDir({ settings, documents });
   await fs.mkdir(folder, { recursive: true });
   const leftovers = (await fs.readdir(folder)).filter((name) => name.endsWith(PART_SUFFIX));
 

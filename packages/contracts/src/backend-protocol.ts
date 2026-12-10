@@ -79,7 +79,11 @@ export const jobStageSchema = z.enum(['engine', 'render', 'mux']);
 export type JobStage = z.infer<typeof jobStageSchema>;
 
 /** A file a finished piece of work wrote, and how big it came out. */
-const writtenFileSchema = z.object({ path: z.string(), bytes: z.number().int().nonnegative() });
+export const writtenFileSchema = z.object({
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+});
+export type WrittenFile = z.infer<typeof writtenFileSchema>;
 
 /** How far a piece of work is, in numbers: a job's, a block's or an export's. */
 const measuredSchema = z.object({

@@ -1,3 +1,4 @@
+import type { ExportService } from './services/export';
 import type { JobStore } from './services/jobs';
 import type { PipelineClient } from './services/pipeline';
 import type { PreviewService } from './services/preview';
@@ -12,6 +13,7 @@ export type IpcDeps = {
   previews: PreviewService;
   projects: ProjectStore;
   processing: ProcessingScheduler;
+  exports: ExportService;
   pipeline: PipelineClient;
   runtime: RuntimePaths;
   /** Opens a folder in the system's file manager. */
@@ -20,6 +22,6 @@ export type IpcDeps = {
 };
 
 /** The folder finished videos go to: the user's choice, or the app's own under Documents. */
-export function outputDir(deps: IpcDeps): string {
+export function outputDir(deps: Pick<IpcDeps, 'settings' | 'documents'>): string {
   return deps.settings.get().paths.outputDir ?? defaultOutputDir(deps.documents);
 }

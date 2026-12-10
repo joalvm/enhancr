@@ -1,17 +1,14 @@
 import type {
-  BackendEvent,
   BlockWanted,
   ProcessingInventory,
   ProcessingState,
   ProcessingTarget,
 } from '@contracts';
 import type { PipelineClient } from './pipeline';
-import { PipelineError } from './pipeline-error';
-import { found, type Material, requestOf } from './processing-material';
+import { CardHolder } from './processing-card';
+import { found, type Material } from './processing-material';
 import { blockKey, remaining, standing, type Tally } from './processing-order';
-
-/** How long to wait before asking again for a block the backend could not take: it has other work on the card. */
-export const BUSY_RETRY_MS = 2000;
+import { type Ended, type ExportOrder, STOPPED, type Unit } from './processing-unit';
 
 type ProcessingOptions = {
   pipeline: PipelineClient;
@@ -25,74 +22,96 @@ type ProcessingOptions = {
 type Failure = NonNullable<ProcessingState['failure']>['error'];
 
 /**
- * The unit the scheduler holds. One only waiting for the card can be let go of; once the backend
- * has the request it is left to finish — nothing interrupts it. What the backend says of it counts
- * from the request, not from the answer: the two may arrive together.
- */
-type Held =
-  | { phase: 'asked'; block: BlockWanted; id: string; progress: number }
-  | { phase: 'waiting'; block: BlockWanted; retry: NodeJS.Timeout };
-
-/** How the backend that went away while it had a block is said to have failed it. */
-const LOST: Failure = {
-  code: 'disconnected',
-  message: 'The backend disconnected while the block was being made',
-};
-
-/**
- * Makes the blocks a project needs, one at a time. Those already on disk are left alone; the rest
- * are asked of the backend in the target's order. A card taken by other work is asked for again
- * until it is free — the backend says `busy`, and nothing names when it stops being so — and a
- * block that fails stops the making with its reason.
+ * Keeps the line of what is to be made, and hands it to the card one unit at a time. Blocks
+ * already on disk are left alone; the rest are made in the target's order, and an export in the
+ * line is asked for once the blocks before it are made. A block that fails stops the making with
+ * its reason; while an export is in the line, the line is the export's own.
  */
 export class ProcessingScheduler {
   private readonly options: ProcessingOptions;
+  private readonly card: CardHolder;
   private tally: Tally = { blocks: [], made: new Set(), queue: [] };
   private material: Material = { steps: [], recipe: '', folder: '' };
-  private held: Held | null = null;
+  /** The export at the end of the line, behind the blocks it needs. While it is there, the line is its own. */
+  private exporting: ExportOrder | null = null;
   private failure: ProcessingState['failure'] = null;
-  /** Blocks that ended well while the target was being set: the disk may have looked before their manifest landed. */
+  /** Blocks that ended well while the line was being handed over: the disk may have looked before their manifest landed. */
   private ended: string[] = [];
-  /** The target being set: an answer from the disk for one before it is dropped. */
+  /** The hand-over under way: an answer from the disk for one before it is dropped. */
   private setting = 0;
-  /** Whether a block may be started: not while a target is on its way, nor when none stands. */
+  /** Whether a unit may be started: not while the line is being handed over, nor when none stands. */
   private mayStart = false;
-  private disposed = false;
   private snapshot: ProcessingState = standing(this.tally, null, null);
 
   constructor(options: ProcessingOptions) {
     this.options = options;
-    options.pipeline.on('event', (event) => this.onEvent(event));
-    options.pipeline.on('status', (connected) => this.onStatus(connected));
+    this.card = new CardHolder({
+      pipeline: options.pipeline,
+      line: {
+        mayStart: () => this.mayStart,
+        next: () => this.next(),
+        wants: (unit) => this.wants(unit),
+        moved: () => this.publish(),
+        settled: (unit, ended) => this.settle(unit, ended),
+      },
+    });
   }
 
   /** Hands over what the project needs made, in order: what is on disk is left alone, the rest is made one by one. */
   async setTarget(target: ProcessingTarget): Promise<ProcessingState> {
-    const setting = this.begin();
-    const { material, onDisk } = await found(target, this.options.projectsFolder());
-
-    if (setting !== this.setting) {
-      return this.snapshot; // a newer target was asked for meanwhile: only its answer stands
+    if (this.exporting !== null) {
+      throw new Error('A target cannot be set while an export is under way');
     }
 
-    this.material = material;
-    this.tally = { blocks: target.blocks, ...remaining(target, onDisk, this.ended) };
-    this.failure = null;
-    this.mayStart = true;
-    this.publish();
-    this.pump();
+    return this.take(target);
+  }
 
-    return this.snapshot;
+  /** Puts an export at the end of the line, behind the blocks it needs: once they are made, the backend is asked for the file. */
+  async exportProject(order: ExportOrder): Promise<ProcessingState> {
+    if (this.exporting !== null) {
+      throw new Error('An export is already in the line');
+    }
+
+    const { project } = order.request;
+
+    this.exporting = order; // from now on stopping it is heard, even while the disk is being asked
+
+    try {
+      return await this.take({ project: project.id, steps: project.steps, blocks: order.needs });
+    } catch (error) {
+      this.exporting = null; // it never entered the line: nothing is left to refuse a target over
+
+      throw error;
+    }
   }
 
   /** Takes the target away: nothing more is started. A block already on the card is left to finish. */
   stop(): ProcessingState {
-    this.begin();
-    this.tally = { blocks: [], made: new Set(), queue: [] };
-    this.failure = null;
+    if (this.exporting !== null) {
+      return this.snapshot; // the line is an export's: only stopping the export takes it away
+    }
+
+    this.clear();
     this.publish();
 
     return this.snapshot;
+  }
+
+  /**
+   * Stops the export in the line, if there is one, and says whether there was. A file the backend
+   * is composing is told to stop; the line is free from now on.
+   */
+  cancelExport(): boolean {
+    const { exporting } = this;
+
+    if (exporting === null) {
+      return false;
+    }
+
+    this.card.takeBack(exporting);
+    this.endExport(exporting, STOPPED);
+
+    return true;
   }
 
   /** For each block of the target, in its order: whether it is already on disk. Nothing is asked of the backend. */
@@ -107,83 +126,84 @@ export class ProcessingScheduler {
   /** The app is going away: nothing is asked again, and nothing that arrives late counts. */
   dispose(): void {
     this.begin();
-    this.disposed = true;
+    this.card.close();
   }
 
-  /** Asks for the first block waiting, if nothing is held: the backend is asked for one block at a time. */
-  private pump(): void {
-    const next = this.tally.queue[0];
+  /** Hands the line over: what is on disk is left alone, the rest is made one by one, and an export in the line is asked for last. */
+  private async take(target: ProcessingTarget): Promise<ProcessingState> {
+    const setting = this.begin();
+    const { material, onDisk } = await found(target, this.options.projectsFolder());
 
-    if (!this.mayStart || this.disposed || this.held !== null || next === undefined) {
-      return;
+    if (setting !== this.setting) {
+      return this.snapshot; // a newer line was asked for meanwhile: only its answer stands
     }
 
-    this.ask(next);
+    this.material = material;
+    this.tally = { blocks: target.blocks, ...remaining(target, onDisk, this.ended) };
+    this.failure = null;
+    this.mayStart = true;
     this.publish();
+    this.tellExport();
+    this.card.takeNext(this.material);
+
+    return this.snapshot;
   }
 
-  private ask(block: BlockWanted): void {
-    const id = crypto.randomUUID();
+  /** What comes next in the line: the first block waiting, or the export once they are all made. */
+  private next(): Unit | null {
+    const block = this.tally.queue[0];
 
-    this.held = { phase: 'asked', block, id, progress: 0 };
-
-    // Only a refusal needs hearing here: how the block goes is said in events, which may come first.
-    void this.options.pipeline
-      .call('blocks.process', { block: requestOf(block, id, this.material) })
-      .then(
-        () => undefined,
-        (error: unknown) => this.refused(id, error),
-      );
-  }
-
-  private refused(id: string, error: unknown): void {
-    const held = this.held;
-
-    if (this.disposed || held?.phase !== 'asked' || held.id !== id) {
-      return; // one that already ended, or another target's
+    if (block !== undefined) {
+      return { kind: 'block', block };
     }
 
-    const why = failureOf(error);
+    return this.exporting === null ? null : { kind: 'export', order: this.exporting };
+  }
 
-    if (why.code !== 'busy' && why.code !== 'disconnected') {
-      this.fail(held.block, why);
+  /** Whether the line still asks for the unit. An export is asked for while it is held, or not at all. */
+  private wants(unit: Unit): boolean {
+    return (
+      unit.kind === 'export' ||
+      this.tally.queue.some((waiting) => blockKey(waiting) === blockKey(unit.block))
+    );
+  }
+
+  /** Takes care of a unit that ended while the backend had it: a block made moves the line on, one that could not be made stops it, an export is over. */
+  private settle(unit: Unit, ended: Ended): void {
+    if (unit.kind === 'export') {
+      this.endExport(unit.order, ended);
 
       return;
     }
 
-    // Only what the target still asks for waits for the card — and while another target is on its
-    // way, not even that: the target that lands decides what is asked next.
-    this.held = null;
-
-    if (
-      this.mayStart &&
-      this.tally.queue.some((waiting) => blockKey(waiting) === blockKey(held.block))
-    ) {
-      this.again(held.block);
-
-      return;
-    }
-
-    this.publish();
-    this.pump();
-  }
-
-  private again(block: BlockWanted): void {
-    this.held = {
-      phase: 'waiting',
-      block,
-      retry: setTimeout(() => this.ask(block), BUSY_RETRY_MS),
-    };
-  }
-
-  /** A block that could not be made leaves the waiting. A failure of the target's own block stops the making. */
-  private fail(block: BlockWanted, why: Failure): void {
-    const key = blockKey(block);
+    const key = blockKey(unit.block);
 
     this.withdraw(key);
-    this.held = null;
+
+    if (!ended.ok) {
+      this.blockFailed(unit.block, ended.error);
+
+      return;
+    }
+
+    this.tally.made.add(key);
+    this.ended.push(key);
+    this.publish();
+    this.tellExport();
+    this.card.takeNext(this.material);
+  }
+
+  /** A block that could not be made leaves the waiting. A failure of the line's own block stops the making. */
+  private blockFailed(block: BlockWanted, why: Failure): void {
+    const key = blockKey(block);
 
     if (this.tally.blocks.some((wanted) => blockKey(wanted) === key)) {
+      if (this.exporting !== null) {
+        this.endExport(this.exporting, { ok: false, error: why }); // it needs every one of its blocks
+
+        return;
+      }
+
       this.failure = { block: { media: block.media, index: block.index }, error: why };
       this.publish(); // what stopped this one would stop the rest
 
@@ -191,69 +211,35 @@ export class ProcessingScheduler {
     }
 
     console.error(
-      `[processing] a block the target no longer asks for could not be made (${why.code}): ${why.message}`,
+      `[processing] a block the line no longer asks for could not be made (${why.code}): ${why.message}`,
     );
     this.publish();
-    this.pump();
+    this.card.takeNext(this.material);
   }
 
-  private onEvent(event: BackendEvent): void {
-    const held = this.held;
-
-    if (this.disposed || held?.phase !== 'asked') {
-      return; // nothing of this scheduler's is with the backend: what is said of blocks is another's
-    }
-
-    if (event.type === 'block.progress' && event.blockId === held.id) {
-      this.held = { ...held, progress: progressOf(event) };
-      this.publish();
-    } else if (event.type === 'block.done' && event.blockId === held.id) {
-      this.onDone(held.block, event);
-    }
-  }
-
-  private onDone(block: BlockWanted, event: Extract<BackendEvent, { type: 'block.done' }>): void {
-    if (!event.ok) {
-      this.fail(block, {
-        code: event.error?.code ?? 'unknown',
-        message: event.error?.message ?? 'The block failed',
-      });
-
-      return;
-    }
-
-    const key = blockKey(block);
-
-    this.tally.made.add(key);
-    this.ended.push(key);
-    this.withdraw(key);
-    this.held = null;
-    this.publish();
-    this.pump();
-  }
-
-  /** The backend that has a block is gone: it will never say how the block ended. */
-  private onStatus(connected: boolean): void {
-    const held = this.held;
-
-    if (!(connected || this.disposed) && held?.phase === 'asked') {
-      this.fail(held.block, LOST);
-    }
-  }
-
-  /** Another target is on its way: nothing more of the one before it is started, and a block only waiting for the card is let go of. */
+  /** The line is being handed over or emptied: nothing more of the one before is started, and a unit only waiting for the card is let go of. */
   private begin(): number {
     this.setting += 1;
     this.mayStart = false;
     this.ended = [];
-    const held = this.held;
-
-    if (held?.phase === 'waiting') {
-      clearTimeout(held.retry);
-      this.held = null;
-    }
+    this.card.letGo();
 
     return this.setting;
+  }
+
+  /** Empties the line: nothing of it is left to make, and its failure is forgotten. */
+  private clear(): void {
+    this.begin();
+    this.tally = { blocks: [], made: new Set(), queue: [] };
+    this.failure = null;
+  }
+
+  /** The export is out of the line, however it ended: nothing of its line is left, and its caller hears how. */
+  private endExport(exporting: ExportOrder, ended: Ended): void {
+    this.exporting = null;
+    this.clear();
+    this.publish();
+    exporting.onEnded(ended);
   }
 
   /** Takes the block out of the waiting: it is made, or it will not be made. */
@@ -262,26 +248,12 @@ export class ProcessingScheduler {
   }
 
   private publish(): void {
-    const held = this.held;
-
-    this.snapshot = standing(
-      this.tally,
-      held === null || held.phase === 'waiting' ? null : held,
-      this.failure,
-    );
+    this.snapshot = standing(this.tally, this.card.making(), this.failure);
     this.options.onState(this.snapshot);
   }
-}
 
-/** A refusal as the state names a failure: whatever it was, it has a code the renderer knows. */
-function failureOf(error: unknown): Failure {
-  return {
-    code: error instanceof PipelineError ? error.code : 'unknown',
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
-
-/** How far a block is, as the backend counts it; nothing is claimed of a count of no frames. */
-function progressOf(event: Extract<BackendEvent, { type: 'block.progress' }>): number {
-  return event.totalFrames > 0 ? Math.min(1, event.frame / event.totalFrames) : 0;
+  /** The export in the line hears how many of the blocks it needs are made. */
+  private tellExport(): void {
+    this.exporting?.onProgress(this.snapshot.done, this.tally.blocks.length);
+  }
 }

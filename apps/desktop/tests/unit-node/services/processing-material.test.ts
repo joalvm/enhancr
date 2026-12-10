@@ -4,6 +4,7 @@ import path from 'node:path';
 import { blockRequestSchema, recipeId } from '@contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  foldersOf,
   found,
   manifestOf,
   materialOf,
@@ -13,6 +14,7 @@ import { MEDIA, targetOf, wanted } from '../support/processing-harness';
 
 const PROJECT = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const ID = '33333333-3333-4333-8333-333333333333';
+const SECOND = '22222222-2222-4222-8222-222222222222';
 const PROJECTS = 'D:/projects';
 
 describe('a target’s material', () => {
@@ -58,6 +60,16 @@ describe('a target’s material', () => {
       folder: path.join(material.folder, MEDIA, material.recipe),
     });
     expect(blockRequestSchema.safeParse(request).success).toBe(true);
+  });
+
+  it('is told by medium to an export: where the blocks it needs are kept, each medium apart, and once', async () => {
+    const material = await materialOf(targetOf([0]), PROJECTS);
+    const another = { ...wanted(0), media: SECOND };
+
+    expect(foldersOf([wanted(0), wanted(2), another, wanted(1)], material)).toEqual({
+      [MEDIA]: path.join(material.folder, MEDIA, material.recipe),
+      [SECOND]: path.join(material.folder, SECOND, material.recipe),
+    });
   });
 
   it('is made once the manifest is there, in its medium’s folder, named by the block’s place', async () => {

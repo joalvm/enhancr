@@ -287,7 +287,7 @@ file apps/desktop/tests/unit-node/services/processing.test.ts
 contains packages/contracts/src/ipc.ts "processing:setTarget"
 ```
 
-### [ ] Fase 6: exportar desde main
+### [x] Fase 6: exportar desde main
 
 **Objetivo.** `export:start` deduce del proyecto los bloques que necesita, los encola delante de la
 exportación, le pasa al backend su foto y emite su avance: no depende de que el renderer haya pedido
@@ -334,9 +334,13 @@ Abiertas por este plan, se anotan en el índice del hito al terminarlo:
 - Una exportación no comprueba que los bloques del disco sean de la receta vigente: el pedido no la lleva. Es el planificador de la fase 5 quien lo garantiza.
 - El backend no valida que un clip acabe después de empezar (`sourceEnd > sourceStart`): lo impide el contrato en main; si llegara, VSPipe lo dice con un error poco claro.
 - El lienzo de un proyecto tiene que ser del tamaño y la cadencia de sus medios: el backend rechaza el resto. No hay bandas negras entre medios distintos, solo por un `zoom` menor que 1.
-- El planificador no impide la suspensión mientras hace bloques: `powerSaveBlocker` solo escucha a la cola. Lo enchufa `procesado-visible`, que es quien le da llamador.
+- El planificador no impide la suspensión mientras hace bloques, ni mientras el backend compone una exportación: `powerSaveBlocker` solo escucha a la cola. Lo enchufa `procesado-visible`, que es quien le da llamador.
 - `processing:state` no distingue el bloque que está en la tarjeta del que espera a que se libere: con la cola vieja viva puede esperar mucho. Si la píldora tiene que decirlo, el estado gana un campo.
 - `processing:inventory` dice si cada bloque está hecho y nada más: el escenario necesita además el archivo de la copia para reproducirlo. La respuesta crece en `procesado-visible`.
 - El despachante de `ipc.ts` (`run`) no tiene prueba porque importa `electron`: un prefijo mal escrito cae en «Unhandled command» y solo se ve a mano. Es igual para `jobs:`, `project:` y `queue:`.
 - El estado del procesado se emite uno por cada evento de progreso, como hace la cola con sus trabajos. La foto pesa poco; si el timeline lo nota, el muestreo se hace en main.
 - Para `procesado-visible`: el renderer no calcula receta ni carpeta. Nombra cada bloque por su medio y entrega la cadena; main resuelve la huella y la carpeta.
+- Mientras hay una exportación en marcha la fila es suya: `processing:setTarget` se rechaza y `processing:stop` no cambia nada. Al terminar, la fila queda vacía: el renderer vuelve a pedir su objetivo cuando oye que la exportación terminó. Lo maneja `exportar-y-proyectos`.
+- Con la cola vieja viva hay dos «Al terminar»: el de una exportación solo se aplica si la cola no tiene un trabajo en la tarjeta cuando acaba, y la cola conserva el suyo. Una previsualización en curso no cuenta: su servicio no dice si trabaja.
+- Las líneas de registro de una exportación (`export.log`) no llegan al renderer: el estado no lleva registro. Llega con el diálogo de exportar.
+- Un archivo a medias queda en el disco si se cierra la app mientras componía una exportación hacia una carpeta que el proyecto nombre: al arrancar solo se barre la carpeta de salida de la app.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { exportStateSchema } from './export.js';
 import {
   frameRangeSchema,
   jobSpecSchema,
@@ -85,6 +86,12 @@ export const ipcCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('processing:stop') }),
   /** Asks, for each block of a target in its order, whether it is already on disk. */
   z.object({ type: z.literal('processing:inventory'), target: processingTargetSchema }),
+  /** Exports the project as it stands: main makes the blocks it needs first, then asks for the file. */
+  z.object({ type: z.literal('export:start'), project: projectSchema }),
+  /** Stops the export under way; a file it had half written is gone when it stops. */
+  z.object({ type: z.literal('export:cancel') }),
+  /** What the computer does once the export ends and nothing else is running. */
+  z.object({ type: z.literal('export:setWhenDone'), whenDone: whenDoneSchema }),
   z.object({ type: z.literal('window:minimize') }),
   z.object({ type: z.literal('window:maximizeToggle') }),
   z.object({ type: z.literal('window:close') }),
@@ -108,6 +115,8 @@ export const ipcEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('preview:state'), state: previewStateSchema.nullable() }),
   /** Where the making of the target stands; pushed as it changes and as it goes. */
   z.object({ type: z.literal('processing:state'), state: processingStateSchema }),
+  /** How the export stands — null until one is started; pushed as it goes. */
+  z.object({ type: z.literal('export:state'), state: exportStateSchema.nullable() }),
   z.object({ type: z.literal('pipeline:status'), connected: z.boolean() }),
   /** Whether the window fills the screen; sent on load and on every change. */
   z.object({ type: z.literal('window:state'), maximized: z.boolean() }),

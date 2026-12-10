@@ -9,6 +9,7 @@ import {
 } from '@contracts';
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { type IpcDeps, outputDir } from './ipc-deps';
+import { runExportCommand } from './ipc-export';
 import { runJobCommand, runQueueCommand } from './ipc-jobs';
 import { runProcessingCommand } from './ipc-processing';
 import { runProjectCommand } from './ipc-projects';
@@ -54,6 +55,10 @@ async function run(
 
   if (command.type.startsWith('processing:')) {
     return runProcessingCommand(command, deps);
+  }
+
+  if (command.type.startsWith('export:')) {
+    return runExportCommand(command, deps);
   }
 
   if (command.type.startsWith('queue:') || command.type.startsWith('preview:')) {

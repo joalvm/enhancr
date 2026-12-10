@@ -201,4 +201,18 @@ describe('the scheduler and a target that changes', () => {
     expect(asked()).toEqual([5]);
     expect(last()).toMatchObject({ done: 0, pending: 0, active: { block: { index: 5 } } });
   });
+
+  it('forgets the failure once the target is taken away', async () => {
+    h = await createProcessingHarness();
+    await h.scheduler.setTarget(targetOf([0, 1]));
+    h.backend.emit({
+      type: 'block.done',
+      blockId: h.asked[0]?.id ?? '',
+      ok: false,
+      error: { code: 'disk-space', message: 'full' },
+    });
+
+    expect(last()).toMatchObject({ failure: { block: { index: 0 } } });
+    expect(h.scheduler.stop()).toEqual({ done: 0, pending: 0, active: null, failure: null });
+  });
 });

@@ -1,5 +1,6 @@
+import type { BackendRequest } from '@contracts';
 import { afterEach, describe, expect, type FakeTimersConfig, it, vi } from 'vitest';
-import { BUSY_RETRY_MS } from '../../../src/main/services/processing';
+import { BUSY_RETRY_MS } from '../../../src/main/services/processing-card';
 import {
   type Answer,
   accepted,
@@ -7,7 +8,9 @@ import {
   closeProcessingHarness,
   createProcessingHarness,
   flush,
+  MEDIA,
   type ProcessingHarness,
+  putOnDisk,
   targetOf,
 } from '../support/processing-harness';
 
@@ -126,6 +129,88 @@ describe('the scheduler and a card it cannot have yet', () => {
     await vi.advanceTimersByTimeAsync(BUSY_RETRY_MS * 5);
     await flush();
 
+    expect(asked()).toEqual([0]);
+  });
+
+  it('does not wait again for a card for a block the line that landed no longer asks for', async () => {
+    vi.useFakeTimers(HOLD_THE_CLOCK);
+    let unanswered: BackendRequest | undefined;
+    h = await createProcessingHarness({
+      answer: (request, backend) => {
+        if (unanswered === undefined) {
+          unanswered = request;
+        } else {
+          accepted(request, backend);
+        }
+      },
+    });
+
+    await h.scheduler.setTarget(targetOf([0]));
+    await flush();
+    await h.scheduler.setTarget(targetOf([1]));
+
+    expect(asked()).toEqual([0]); // the card is still held by the block whose request is unanswered
+
+    h.backend.reply({
+      id: unanswered?.id ?? 0,
+      ok: false,
+      error: { code: 'busy', message: 'The GPU is busy with other work — it finishes first' },
+    });
+    await vi.advanceTimersByTimeAsync(BUSY_RETRY_MS * 3);
+    await flush();
+
+    expect(asked()).toEqual([0, 1]);
+  });
+
+  it('shows at once that a refused block left the card when the line has nothing to take its place', async () => {
+    vi.useFakeTimers(HOLD_THE_CLOCK);
+    let unanswered: BackendRequest | undefined;
+    h = await createProcessingHarness({
+      answer: (request, backend) => {
+        if (unanswered === undefined) {
+          unanswered = request;
+        } else {
+          accepted(request, backend);
+        }
+      },
+    });
+
+    await putOnDisk(targetOf([1]), h.root, [1]);
+    await h.scheduler.setTarget(targetOf([0]));
+    await flush();
+    await h.scheduler.setTarget(targetOf([1]));
+
+    expect(h.states.at(-1)).toMatchObject({ active: { block: { index: 0 } } });
+
+    h.backend.reply({
+      id: unanswered?.id ?? 0,
+      ok: false,
+      error: { code: 'busy', message: 'The GPU is busy with other work — it finishes first' },
+    });
+    await flush();
+
+    expect(h.states.at(-1)).toMatchObject({ done: 1, active: null });
+    expect(asked()).toEqual([0]);
+  });
+
+  it('fails the block with the reason when the backend refuses it outright, and starts nothing more', async () => {
+    const missing = {
+      code: 'not-found',
+      message: 'No ONNX for the model — install it first',
+    } as const;
+    h = await createProcessingHarness({
+      answer: (request, backend) => backend.reply({ id: request.id, ok: false, error: missing }),
+    });
+
+    await h.scheduler.setTarget(targetOf([0, 1]));
+    await flush();
+
+    expect(h.states.at(-1)).toEqual({
+      done: 0,
+      pending: 1,
+      active: null,
+      failure: { block: { media: MEDIA, index: 0 }, error: missing },
+    });
     expect(asked()).toEqual([0]);
   });
 });

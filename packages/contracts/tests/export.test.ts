@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backendCommandSchema, backendEventSchema } from '../src/backend-protocol.js';
-import { exportRequestSchema } from '../src/export.js';
+import { exportRequestSchema, exportStateSchema } from '../src/export.js';
+import { ipcCommandSchema, ipcEventSchema } from '../src/ipc.js';
 
 const PROJECT = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const MEDIA = '11111111-2222-4333-8444-555555555555';
@@ -148,5 +149,109 @@ describe('export events', () => {
     expect(backendCommandSchema.parse('export.run')).toBe('export.run');
     expect(backendCommandSchema.parse('export.cancel')).toBe('export.cancel');
     expect(backendCommandSchema.safeParse('export.pause').success).toBe(false);
+  });
+});
+
+const STATE = {
+  id: EXPORT,
+  status: 'blocks',
+  stage: null,
+  blocksDone: 1,
+  blocksTotal: 3,
+  progress: 0,
+  output: null,
+  error: null,
+  whenDone: 'nothing',
+};
+
+describe('exportStateSchema', () => {
+  it('says where an export stands: how many of its blocks are made, and what the backend does with the file', () => {
+    const state = exportStateSchema.parse(STATE);
+
+    expect(state).toMatchObject({ status: 'blocks', blocksDone: 1, blocksTotal: 3, output: null });
+
+    for (const status of ['composing', 'done', 'failed', 'cancelled']) {
+      expect(exportStateSchema.safeParse({ ...STATE, status }).success).toBe(true);
+    }
+
+    expect(exportStateSchema.safeParse({ ...STATE, status: 'exporting' }).success).toBe(false);
+  });
+
+  it('names the file a finished export wrote, with its size, and the stage while it composes', () => {
+    const finished = exportStateSchema.parse({
+      ...STATE,
+      status: 'done',
+      stage: 'render',
+      progress: 1,
+      output: { path: 'D:/videos/clip_enhancr.mkv', bytes: 1024 },
+    });
+
+    expect(finished.output).toEqual({ path: 'D:/videos/clip_enhancr.mkv', bytes: 1024 });
+    expect(exportStateSchema.safeParse({ ...STATE, output: { path: 'D:/out.mkv' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('carries why a failed export failed, by code, and what the computer does once it ends', () => {
+    const failed = exportStateSchema.parse({
+      ...STATE,
+      status: 'failed',
+      error: { code: 'disk-space', message: 'full' },
+      whenDone: 'shutdown',
+    });
+
+    expect(failed.error?.code).toBe('disk-space');
+    expect(exportStateSchema.safeParse({ ...STATE, error: { message: 'full' } }).success).toBe(
+      false,
+    );
+    expect(exportStateSchema.safeParse({ ...STATE, whenDone: 'restart' }).success).toBe(false);
+  });
+
+  it('refuses more blocks made than the export needs, and a progress past the whole', () => {
+    expect(exportStateSchema.safeParse({ ...STATE, blocksDone: 4 }).success).toBe(false);
+    expect(exportStateSchema.safeParse({ ...STATE, progress: 1.5 }).success).toBe(false);
+    expect(exportStateSchema.safeParse({ ...STATE, blocksTotal: -1 }).success).toBe(false);
+  });
+
+  it('takes an export whose blocks are all made: that is how it stands while it composes', () => {
+    const composing = { ...STATE, status: 'composing', blocksDone: 3 };
+
+    expect(exportStateSchema.safeParse(composing).success).toBe(true);
+    expect(
+      exportStateSchema.safeParse({ ...composing, blocksDone: 0, blocksTotal: 0 }).success,
+    ).toBe(true); // a project that only cuts needs none
+  });
+});
+
+describe('export over the bridge', () => {
+  it('start takes the project as it stands, and nothing else: main works out the rest', () => {
+    expect(
+      ipcCommandSchema.safeParse({ type: 'export:start', project: REQUEST.project }).success,
+    ).toBe(true);
+    expect(
+      ipcCommandSchema.safeParse({
+        type: 'export:start',
+        project: { ...REQUEST.project, tracks: [] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('cancel takes nothing; whenDone is only one of the four things a computer can do then', () => {
+    expect(ipcCommandSchema.safeParse({ type: 'export:cancel' }).success).toBe(true);
+    expect(
+      ipcCommandSchema.safeParse({ type: 'export:setWhenDone', whenDone: 'sleep' }).success,
+    ).toBe(true);
+    expect(
+      ipcCommandSchema.safeParse({ type: 'export:setWhenDone', whenDone: 'restart' }).success,
+    ).toBe(false);
+  });
+
+  it('export:state carries a whole export, or nothing while there is none', () => {
+    expect(ipcEventSchema.safeParse({ type: 'export:state', state: STATE }).success).toBe(true);
+    expect(ipcEventSchema.safeParse({ type: 'export:state', state: null }).success).toBe(true);
+    expect(
+      ipcEventSchema.safeParse({ type: 'export:state', state: { ...STATE, blocksDone: 9 } })
+        .success,
+    ).toBe(false);
   });
 });

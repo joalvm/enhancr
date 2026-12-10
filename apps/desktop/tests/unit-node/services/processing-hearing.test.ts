@@ -127,4 +127,25 @@ describe('what the scheduler hears of the block it asked for', () => {
       failure: { block: { index: 0 }, error: { code: 'disconnected' } },
     });
   });
+
+  it('says nothing more once disposed, though the backend speaks late', async () => {
+    vi.useFakeTimers(HOLD_THE_CLOCK);
+    let unanswered: BackendRequest | undefined;
+    h = await createProcessingHarness({ answer: (request) => (unanswered = request) });
+    await h.scheduler.setTarget(targetOf([0]));
+    await flush();
+    const before = h.states.at(-1);
+
+    h.scheduler.dispose();
+    h.backend.reply({
+      id: unanswered?.id ?? 0,
+      ok: false,
+      error: { code: 'busy', message: 'The GPU is busy with other work — it finishes first' },
+    });
+    h.backend.emit({ type: 'block.done', blockId: h.asked[0]?.id ?? '', ok: true });
+    h.backend.die(1);
+    await flush();
+
+    expect(h.states.at(-1)).toBe(before);
+  });
 });
