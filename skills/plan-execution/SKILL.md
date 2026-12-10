@@ -14,9 +14,12 @@ es una opinión.
    cierre **es** la baseline: no se repite. Si no, **verify** una vez con el árbol limpio y se
    anota lo que ya falla. Sin baseline, cualquier rojo posterior es tuyo.
 2. Leer contexto, decisiones y criterios del plan, la fase entera y, de las siguientes, solo
-   título y objetivo: explican por qué esta se corta donde se corta.
+   título y objetivo: explican por qué esta se corta donde se corta. Por rangos y con búsqueda;
+   un archivo entero solo si se va a reescribir. Lo leído ocupa el contexto, y un reinicio obliga
+   a releerlo.
 3. En el índice del hito: ningún prerrequisito pendiente. El terminado ya no está —se borró al
-   terminar (abajo)—; lo que sigue en la tabla es lo que falta.
+   terminar (abajo)—; lo que sigue en la tabla es lo que falta. Antes de gastar se dice cuánto
+   pesa el plan, en fases y líneas: si es el mayor de su hito, se dice entonces.
 4. Tomar la **primera fase sin marcar**. Nada de fases posteriores, aunque parezca obvio.
 5. Su bloque `check` debe fallar entero; el gate no evalúa fases sin marcar, así que se
    comprueba a mano (un `ls` o una búsqueda por línea). Si falta, se escribe ahora: escrito
@@ -28,6 +31,11 @@ es una opinión.
 - **Alcance** = lo que dice la fase. Lo que está en «no hacer» no se hace.
 - **TDD**: test primero, visto en rojo por el motivo correcto (corriendo solo ese archivo);
   luego el código mínimo.
+- **Tipos al vuelo**: en una fase que toca TypeScript, `pnpm typecheck` al terminar cada bloque
+  de edición. Vitest no pasa tipos; dejarlo para el cierre junta los errores lejos de su causa.
+- **Pieza grande**: repartida en archivos por idea antes de la primera línea (`code-style`).
+- **Mutaciones** sobre lo que la fase escribió, como dice `testing`: completas donde decide,
+  muestreadas en el cableado.
 - **Archivo nuevo nace con su test** en el mismo commit, sin excepción por tamaño.
 - Librería antes que módulo propio (criterio de `plan-writing`).
 - Lo que el plan difiere entra como parámetro tipado con su valor por defecto escrito en la
@@ -51,6 +59,7 @@ respuesta, más tarde.
 
 - **Un gate en verde no se repite sin cambios** en medio. Rojo: se corrige y se repite solo ese
   gate, no la escalera entera.
+- Tras el `verify` del cierre no se toca código: una línea cambiada lo obliga a repetirse.
 - **Medición o intermitencia:** se permite repetir el alcance mínimo con configuración y semillas
   registradas para comparar tiempos o reproducir una carrera; seguir `testing`. Es un
   experimento acotado, no una repetición de `verify` entero ni un reintento para obtener verde.
@@ -77,12 +86,13 @@ En orden:
    incluirlo.
 2. Auditoría del diff: secretos fuera del árbol, rutas con `join`, timers y listeners con
    cleanup, nada vivo tras cerrar la vista.
-3. Marcar `[x]` la fase y ajustar la fila del índice: la fila **siempre** refleja las marcas
+3. Mutaciones sobre lo que la fase escribió (`testing`), y una prueba para cada mutante vivo.
+4. Marcar `[x]` la fase y ajustar la fila del índice: la fila **siempre** refleja las marcas
    (`pendiente` sin marcas, `en curso` con alguna).
-4. **verify** entero, ya con la marca: es lo que hace correr el bloque `check` de la fase.
-5. Un commit por fase (`git-workflow`) cuando el usuario pida commitear.
-6. Reindexar la memoria de código si cambió mucho código.
-7. Reportar resultado y continuar si el usuario autorizó ejecutar el plan completo.
+5. **verify** entero, ya con la marca: es lo que hace correr el bloque `check` de la fase.
+6. Un commit por fase (`git-workflow`) cuando el usuario pida commitear.
+7. Reindexar la memoria de código si cambió mucho código.
+8. Reportar resultado y continuar si el usuario autorizó ejecutar el plan completo.
 
 ## Plan terminado
 
@@ -96,14 +106,18 @@ en el historial. Con la última fase marcada, su `verify` en verde y su commit:
 
 ## Fallos típicos
 
-| Error                                        | Consecuencia                           |
-| -------------------------------------------- | -------------------------------------- |
-| `[x]` sin bloque `check` o con gate rojo     | «Hecho» vuelve a ser opinión           |
-| Marca sin mover la fila del índice           | El gate de planes en rojo              |
-| `check` escrito después del código           | Describe lo que salió, no lo pedido    |
-| Dos fases en un commit                       | El revisor no puede aislar el fallo    |
-| Test escrito después                         | No se sabe si el test prueba algo      |
-| `verify` dentro del bucle o repetido verde   | Minutos gastados en la misma respuesta |
-| Cerrar una fase visible sin abrir la app     | Estados y holguras que nadie miró      |
-| Paquete o capa que el plan no pide           | Alcance que nadie pidió ni revisó      |
+| Error                                        | Consecuencia                                     |
+| -------------------------------------------- | --------------------------------------           |
+| `[x]` sin bloque `check` o con gate rojo     | «Hecho» vuelve a ser opinión                     |
+| Marca sin mover la fila del índice           | El gate de planes en rojo                        |
+| `check` escrito después del código           | Describe lo que salió, no lo pedido              |
+| Dos fases en un commit                       | El revisor no puede aislar el fallo              |
+| Test escrito después                         | No se sabe si el test prueba algo                |
+| `verify` dentro del bucle o repetido verde   | Minutos gastados en la misma respuesta           |
+| Cerrar una fase visible sin abrir la app     | Estados y holguras que nadie miró                |
+| Pieza grande escrita sin repartirla          | Se parte tras el verde y se rehace               |
+| Tipos mirados solo al cierre                 | Errores de tipos lejos de su causa               |
+| Tocar código tras el `verify`                | El verify se repite, minutos de más              |
+| Leer archivos y registros enteros            | Contexto lleno: reinicio y releer                |
+| Paquete o capa que el plan no pide           | Alcance que nadie pidió ni revisó                |
 | Un plan terminado que sigue en `docs/plans`  | Basura que hay que leer para saber que no aplica |

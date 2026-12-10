@@ -4,7 +4,8 @@ El rumbo nuevo de enhancr, decidido el 2026-12-06: un editor de vídeo básico c
 local, sin cuentas ni telemetría, con el nivel de las funciones premium de CapCut. Primer alcance:
 la pantalla estándar de editor, una línea de tiempo con zoom hasta el fotograma, cambiar la relación
 de aspecto y reencuadrar, las mejoras de IA como opciones individuales, y el procesado automático
-que se ve antes de exportar. Todos los planes parten de `main`, con el hito `rediseno` ya cerrado.
+que se ve antes de exportar. Los planes del hito se apilan: la rama de cada uno sale de la del
+anterior y solo la del último se une a `main`. El hito `rediseno` ya está cerrado.
 
 ## Lo que manda en todo el hito
 

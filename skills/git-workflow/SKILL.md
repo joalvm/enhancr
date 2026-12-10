@@ -14,6 +14,8 @@ o mensajes de los commits) lo fija el repo: lo que conserva se escribe para el h
   (`[a-z0-9]` y guiones simples).
 - Nace de `main` recién traída (`git fetch` antes).
 - Una rama = un cambio = un PR. Un plan entero = una rama.
+- Los planes de un hito se apilan: la rama de cada uno sale de la rama del anterior, un commit por
+  fase, y solo la del último se fusiona, con todo el hito dentro.
 - Checkout principal ocupado o agentes en paralelo → un worktree y una rama por agente.
 
 ## Título
