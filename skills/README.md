@@ -10,7 +10,7 @@ npm run skills:link
 Se edita aquí. Un enlace edita este mismo archivo; una copia real se desincroniza.
 
 Las skills son **estándares agnósticos**: no nombran archivos ni documentos del repo.
-Lo propio del proyecto (comandos, paquetes, rutas) vive en [`AGENTS.md`](../AGENTS.md).
+Lo propio del proyecto (comandos, paquetes, rutas) vive en el `AGENTS.md` local de cada checkout, que no se versiona.
 
 | Skill              | Cargar cuando                                                                                 |
 | ------------------ | --------------------------------------------------------------------------------------------- |
