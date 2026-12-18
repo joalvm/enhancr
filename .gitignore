@@ -44,3 +44,7 @@ coverage/
 backend/.venv/
 resources/engines/
 resources/models/
+
+# agent instructions: local to each checkout, never published
+AGENTS.md
+CLAUDE.md

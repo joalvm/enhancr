@@ -1,117 +1,109 @@
 # enhancr
 
-Aplicación de escritorio para mejorar tus vídeos con inteligencia artificial, directamente en tu
-ordenador y sin subir archivos a la nube.
+**English** · [Español](README.es.md)
 
-Con **enhancr** puedes limpiar vídeos con ruido o mala compresión, duplicar su resolución y hacer el
-movimiento más fluido encadenando mejoras en el orden que prefieras.
+A desktop app that enhances your videos with AI on your own computer, without uploading anything to the cloud.
 
----
-
-## Qué puedes hacer con tus vídeos
-
-### Limpiar imagen
-
-Recupera vídeos antiguos, grabados con poca luz o muy comprimidos. Activa solo lo que necesites:
-
-- **Quitar ruido** con IA (`DRUNet` para vídeo en color, desbloqueo de compresión o blanco y negro).
-- **Reducir parpadeo** entre fotogramas.
-- **Suavizar bandas de color** en cielos y degradados.
-- **Suavizar ruido residual**, **enfocar detalles** y **añadir grano de cine** para mantener un aspecto natural.
-
-### Aumentar resolución
-
-Amplía el tamaño del vídeo al doble (`2×`) manteniendo bordes nítidos y texturas naturales:
-
-- **LiveActionV1** — optimizado para grabaciones reales y cine, sin plastificar rostros.
-- **AnimeSharpV4 Fast** — optimizado para animación e ilustración.
-
-### Suavizar movimiento
-
-Genera fotogramas intermedios (`2×`, `3×` o `4×`) con **RIFE 4.26** y detección automática de cortes
-de escena para que no se mezclen dos planos distintos.
-
-### Encadena mejoras a tu medida
-
-Combina varios pasos en un mismo trabajo (por ejemplo, _Limpiar imagen → Aumentar resolución →
-Suavizar movimiento_), reordénalos libremente y comprueba de un vistazo cómo cambiarán la resolución
-y los fotogramas por segundo antes de empezar.
+With **enhancr** you can clean up noisy or heavily compressed videos, double their resolution and make motion smoother. Chain those enhancements in whatever order you like.
 
 ---
 
-## Pensada para usar sin complicaciones
+## What you can do with your videos
 
-- **Arrastra y listo:** abre cualquier vídeo (sin importar formato, orientación vertical u
-  horizontal, resolución o fps) y revísalo fotograma a fotograma en el visor integrado.
-- **Simple por defecto, potente cuando lo necesitas:** los ajustes importantes están siempre a la
-  vista con explicaciones claras; las opciones técnicas (códec `HEVC`, `H.264` o `AV1`, calidad,
-  codificación por GPU, procesamiento por bloques o sensibilidad de escena) se mantienen plegadas en
-  **Avanzado**.
-- **Cola de trabajos persistente:** añade varios vídeos seguidos, consulta velocidad (`fps`), tiempo
-  restante y registro detallado, pausa o reintenta sin perder la cola al cerrar la app.
-- **Usa tus propios modelos:** copia cualquier modelo `.onnx` en tu carpeta de modelos y aparecerá
-  automáticamente listo para usar.
-- **Rápida y respetuosa con tu disco y tu gráfica:** procesa los vídeos en flujo continuo sin
-  extraer fotogramas temporales al disco, conserva el audio, subtítulos y capítulos originales, y
-  ajusta el uso de memoria automáticamente incluso en tarjetas de 6–8 GB de VRAM.
-- **A tu gusto:** 4 temas (Oscuro, Claro y dos variantes de alto contraste), modo automático según
-  el sistema, densidad Cómoda o Compacta e interfaz completa en **Español** e **Inglés**.
+### Clean up the picture
 
----
+Restore old videos, footage shot in low light, or files that were compressed too hard. Turn on only what you need:
 
-## Requisitos
+- **Remove noise** with AI (`DRUNet` for color video, compression deblocking, or black and white).
+- **Reduce flicker** between frames.
+- **Smooth color banding** in skies and gradients.
+- **Smooth residual noise**, **sharpen details** and **add film grain** to keep a natural look.
 
-- **Sistema operativo:** Windows 10 u 11 (64 bits).
-- **Tarjeta gráfica:** NVIDIA compatible con TensorRT recomendada para máxima velocidad. Si tu
-  equipo no cuenta con compilador TensorRT, el motor utiliza OpenVINO como respaldo.
-- **Salida de vídeos:** por defecto los archivos procesados se guardan en
-  `Documentos/enhancr/outputs` (puedes cambiar la carpeta desde _Resultado_ o _Ajustes_), sin
-  sobrescribir versiones anteriores.
+### Upscale
+
+Double the size of the video (`2×`) while keeping edges sharp and textures natural:
+
+- **LiveActionV1**, tuned for real footage and film, without making faces look plastic.
+- **AnimeSharpV4 Fast**, tuned for animation and illustration.
+
+### Smooth motion
+
+Generate in-between frames (`2×`, `3×` or `4×`) with **RIFE 4.26**. Scene cuts are detected automatically, so two different shots are never blended together.
+
+### Chain enhancements your way
+
+Combine several steps in one job, for example _Clean up → Upscale → Smooth motion_. Reorder them freely, and before you start, see at a glance how the resolution and frame rate will change.
 
 ---
 
-## Ejecutar desde el código fuente
+## Built to be easy to use
 
-> Esta sección es para quienes quieran compilar o desarrollar la aplicación localmente.
+- **Drop and go.** Open any video and step through it frame by frame in the built-in viewer. Format, orientation, resolution and frame rate do not matter.
+- **Simple by default, powerful when you need it.** The settings that matter are always in view, each with a clear explanation. Technical options stay folded under **Advanced**: the codec (`HEVC`, `H.264` or `AV1`), quality, GPU encoding, tiled processing and scene sensitivity.
+- **A queue that persists.** Add several videos in a row and follow each job's speed (`fps`), time remaining and detailed log. You can pause or retry, and the queue survives closing the app.
+- **Bring your own models.** Copy any `.onnx` model into your models folder and it shows up ready to use.
+- **Easy on your disk and your GPU.**
+  - Videos are processed as a stream, without writing temporary frames to disk.
+  - The original audio, subtitles and chapters are kept.
+  - Memory use adjusts itself, even on cards with 6–8 GB of VRAM.
+- **Make it yours.**
+  - 4 themes: Dark, Light and two high-contrast variants, plus an automatic mode that follows the system.
+  - Comfortable or Compact density.
+  - The whole interface in **English** and **Spanish**.
 
-### Requisitos de desarrollo
+---
 
-- [Node.js](https://nodejs.org/) ≥ 22 y [pnpm](https://pnpm.io/)
+## Requirements
+
+- **Operating system:** Windows 10 or 11 (64-bit).
+- **Graphics card:** an NVIDIA card with TensorRT support is recommended for top speed. Without a TensorRT compiler, the engine falls back to OpenVINO.
+- **Where videos go:** by default, processed files are saved to `Documents/enhancr/outputs` and never overwrite earlier versions. You can change the folder under _Output_ or _Settings_.
+
+---
+
+## Run from source
+
+> This section is for people who want to build or develop the app locally.
+
+### Development requirements
+
+- [Node.js](https://nodejs.org/) ≥ 22 and [pnpm](https://pnpm.io/)
 - [Python](https://www.python.org/) ≥ 3.11
-- Carpeta `runtime/` local con VapourSynth portable, `ffmpeg`/`ffprobe`, plugins (`vs-mlrt`,
-  `LSMASHSource`, etc.) y los modelos `.onnx` en `runtime/models/`.
+- A local `runtime/` folder with:
+  - portable VapourSynth;
+  - `ffmpeg` and `ffprobe`;
+  - the plugins (`vs-mlrt`, `LSMASHSource`, etc.);
+  - the `.onnx` models in `runtime/models/`.
 
-### Instalación y arranque
+### Install and start
 
 ```bash
-# Instalar dependencias de Node (monorepo)
+# Install the Node dependencies (monorepo)
 pnpm install
 
-# Crear entorno Python del backend
+# Create the backend's Python environment
 cd backend
 python -m venv .venv
 .venv\Scripts\pip install -e ".[dev]"
 cd ..
 
-# Abrir la aplicación en modo desarrollo
+# Open the app in development mode
 pnpm dev
 ```
 
-### Comandos útiles
+### Useful commands
 
 ```bash
-pnpm dev        # Abre la app en modo desarrollo
-pnpm build      # Compila el escritorio y sus paquetes
-pnpm test       # Ejecuta las pruebas de TypeScript y Python
-pnpm verify     # Validación completa (formato, lint, tipos, fronteras, tests y build)
+pnpm dev        # Opens the app in development mode
+pnpm build      # Builds the desktop app and its packages
+pnpm test       # Runs the TypeScript and Python tests
+pnpm verify     # Full check: format, lint, types, boundaries, tests and build
 ```
 
-Para detalles técnicos sobre la estructura del monorepo y el sistema de diseño, consulta
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/DESIGN.md](docs/DESIGN.md).
+For the structure of the monorepo and the design system, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](docs/DESIGN.md).
 
 ---
 
-## Licencia
+## License
 
-Distribuido bajo licencia **GPL-3.0** (ver [LICENSE](LICENSE)), heredada del proyecto original
-`enhancr`. Cada modelo ONNX conserva su propia licencia (MIT, Apache-2.0, CC BY-NC-SA 4.0, etc.).
+Released under the **GPL-3.0** license (see [LICENSE](LICENSE)), inherited from the original `enhancr` project. Each ONNX model keeps its own license (MIT, Apache-2.0, CC BY-NC-SA 4.0, etc.).
