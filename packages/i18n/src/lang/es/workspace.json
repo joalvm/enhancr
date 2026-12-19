@@ -133,11 +133,6 @@
     "withStrength": "{{name}} · Intensidad {{value}}"
   },
   "step": {
-    "name": {
-      "restore": "Limpiar imagen"
-    },
-    "nothingOn": "Nada activado todavía",
-    "more": "+{{count}} más",
     "bigger": "{{scale}}× más grande",
     "sizeByModel": "Tamaño fijado por el modelo",
     "tiled": "por bloques",
@@ -147,7 +142,6 @@
     "scenes": "Respeta cortes de escena",
     "noScenes": "Sin detectar cortes",
     "chip": {
-      "restore": "Limpiar imagen",
       "upscale": "{{scale}}×",
       "interpolate": "×{{multiplier}} fps"
     },
@@ -241,7 +235,6 @@
     "failed": "No añadido",
     "needsVideo": "Abre un video para poder procesarlo",
     "needsStep": "Enciende al menos una mejora",
-    "needsFix": "Activa al menos un ajuste en cada paso",
     "needsSize": "Un paso pide un tamaño o una cadencia que este video no admite",
     "shortcut": "Ctrl ↵"
   }

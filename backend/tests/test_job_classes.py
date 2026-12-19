@@ -1,6 +1,6 @@
 """The six standalone enhancement classes end to end: real backend, real clips, real GPU.
 
-One job per class, beside the per-mode cases the legacy restore step keeps in test_job."""
+One job per class."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ pytestmark = [
     ),
 ]
 
-# The same numbers their restore modes carried.
+# The numbers each class runs with.
 CLASS_SETTINGS = {
     "deband": {"range": 15, "y": 64, "cb": 64, "cr": 64},
     "temporal": {"thsad": 400, "blockSize": 16},

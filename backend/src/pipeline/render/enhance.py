@@ -23,7 +23,7 @@ PLUGINS = {
     "grain": ("grain", "AddGrain.dll"),
 }
 
-# Each pass's numbers with their defaults — the same ones their restore mode carried.
+# Each pass's numbers with their defaults — what a step without them runs with.
 DEFAULTS = {
     "deband": {"range": 15, "y": 64, "cb": 64, "cr": 64},
     "temporal": {"thsad": 400, "blockSize": 16},

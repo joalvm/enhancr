@@ -12,7 +12,9 @@ import pytest
 
 from support.backend import Backend, processes_left, spec, upscale_spec
 from support.clips import dimensions, fps_of, frames_of, make_clip
-from test_job import INTERPOLATE, UPSCALE, finishes, restore_step, run_job
+from test_job import INTERPOLATE, SHARPEN, UPSCALE, finishes, run_job
+
+DENOISE = {"kind": "denoise", "model": "drunet_deblocking"}
 
 # Run inside the backend before it starts: the disk says it has no room left, and nothing else
 # changes.
@@ -48,7 +50,7 @@ def test_a_chain_runs_its_steps_in_order(tmp_path: Path) -> None:
     with Backend() as backend:
         output = finishes(
             backend,
-            spec(source, out, [restore_step("sharpen"), UPSCALE, INTERPOLATE]),
+            spec(source, out, [SHARPEN, DENOISE, UPSCALE, INTERPOLATE]),
             out,
             "clip_enhancr.mkv",
         )
@@ -66,7 +68,7 @@ def test_a_chain_of_models_runs_one_at_a_time_and_saves_what_the_one_before_made
     before = _passes_saved()
 
     with Backend() as backend:
-        job = run_job(backend, spec(source, out, [restore_step("sharpen"), UPSCALE, INTERPOLATE]))
+        job = run_job(backend, spec(source, out, [SHARPEN, UPSCALE, INTERPOLATE]))
         done = job.done()
 
     assert done["ok"] is True, f"{done.get('error')}\n{job.log}"

@@ -94,7 +94,7 @@ Reglas completas y presupuestos: `skills/performance/`.
 
 - `src` layout (`backend/src/pipeline`), stdlib pura, Python ≥ 3.11. Solo los módulos que corre el
   Python embebido de VSPipe (`render/chain.py`, `render/steps.py`, `render/upscale.py`,
-  `render/inference.py`, `render/restore.py`, `render/faces.py`, `render/color.py`) importan
+  `render/inference.py`, `render/enhance.py`, `render/color.py`) importan
   `vapoursynth` o `numpy`.
 - Loop JSONL en `__main__.py` y despacho de comandos en `app.py`.
 - `render/plan.py` convierte un spec en un plan resuelto antes de pedir un solo fotograma;

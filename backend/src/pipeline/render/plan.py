@@ -42,11 +42,6 @@ OPTION_ORDER = (
     "interpolate",
 )
 
-# The legacy bundled restore step, as the modes chains saved it with. Only the expansion below
-# reads it, and it stays whole on purpose: when `restore` leaves the contract, one deletion
-# takes the tuple with it.
-RESTORE_MODES = ("deband", "temporal", "denoiseML", "spatial", "sharpen", "grain")
-
 
 def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
     """The plan a job runs on. Raises BackendError for anything the job needs and lacks."""
@@ -120,9 +115,6 @@ def _step(step: Any, index: int, memory: int | None) -> list[dict[str, Any]]:
     if kind == "interpolate":
         return [_interpolate(step, label, memory)]
 
-    if kind == "restore":
-        return _restore(step, label, memory)
-
     if isinstance(kind, str) and kind in enhance.BUILDERS:
         return [enhance.BUILDERS[kind](step, label, memory)]
 
@@ -167,38 +159,3 @@ def _interpolate(step: dict[str, Any], label: str, memory: int | None) -> dict[s
         "misc": str(misc),
         "streams": parse_streams(step, label),
     }
-
-
-def _restore(step: dict[str, Any], label: str, memory: int | None) -> list[dict[str, Any]]:
-    """The legacy restore step as the standalone passes it has on, in the order they run.
-
-    Kept whole and under one name so that, once `restore` leaves the contract, a single
-    deletion takes this expansion, `RESTORE_MODES` and `_enabled` away together."""
-    enabled = [mode for mode in RESTORE_MODES if _enabled(step, mode)]
-
-    if not enabled:
-        raise BackendError(
-            BAD_REQUEST, f"{label}: the restore step has no mode enabled — nothing to do"
-        )
-
-    return [_restore_pass(step, mode, label, memory) for mode in enabled]
-
-
-def _restore_pass(
-    step: dict[str, Any], mode: str, label: str, memory: int | None
-) -> dict[str, Any]:
-    if mode == "denoiseML":
-        # Only what the saved step carries: a missing stream count means the default, not none.
-        config = {"model": step.get("model"), **step["denoiseML"]}
-
-        if "numStreams" in step:
-            config["numStreams"] = step["numStreams"]
-
-        return enhance.denoise(config, label, memory)
-
-    return enhance.BUILDERS[mode](step[mode], label, memory)
-
-
-def _enabled(step: dict[str, Any], mode: str) -> bool:
-    config = step.get(mode)
-    return isinstance(config, dict) and bool(config.get("enabled"))

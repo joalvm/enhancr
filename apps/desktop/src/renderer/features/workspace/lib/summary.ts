@@ -4,7 +4,6 @@ import type {
   GrainStep,
   JobStep,
   ModelInfo,
-  OptionKind,
   SharpenStep,
   SpatialStep,
   TemporalStep,
@@ -27,33 +26,6 @@ export function modelFor(
   return 'model' in step && step.model
     ? catalog?.find((model) => model.id === step.model)
     : undefined;
-}
-
-/**
- * The restore fixes in the order a person meets them: the one that matters most
- * first, the ones only an expert reaches for last.
- */
-const SHOWN_FIXES = ['denoiseML', 'temporal', 'sharpen', 'deband', 'spatial', 'grain'] as const;
-
-/** The option each fix of the legacy clean-up became. */
-const FIX_OPTION: Record<(typeof SHOWN_FIXES)[number], OptionKind> = {
-  denoiseML: 'denoise',
-  temporal: 'temporal',
-  sharpen: 'sharpen',
-  deband: 'deband',
-  spatial: 'spatial',
-  grain: 'grain',
-};
-
-const NAMED = 2;
-
-function listed(names: readonly string[], i18n: I18nInstance): string {
-  if (names.length <= NAMED) {
-    return names.join(SEPARATOR);
-  }
-
-  const extra = i18n.t('workspace:step.more', { count: names.length - NAMED });
-  return `${names.slice(0, NAMED).join(SEPARATOR)}${SEPARATOR}${extra}`;
 }
 
 /** The standard size a step asks for, as a person names it — `4K`. */
@@ -122,17 +94,6 @@ export function stepSummary(
   model: ModelInfo | undefined,
   i18n: I18nInstance = DEFAULT_I18N,
 ): string {
-  if (step.kind === 'restore') {
-    const on = SHOWN_FIXES.filter((mode) => step[mode].enabled);
-
-    return on.length === 0
-      ? i18n.t('workspace:step.nothingOn')
-      : listed(
-          on.map((mode) => i18n.t(`workspace:option.${FIX_OPTION[mode]}.name`)),
-          i18n,
-        );
-  }
-
   if (step.kind === 'upscale') {
     return upscaleSummary(step, model, i18n);
   }

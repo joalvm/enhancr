@@ -133,11 +133,6 @@
     "withStrength": "{{name}} · Strength {{value}}"
   },
   "step": {
-    "name": {
-      "restore": "Clean up picture"
-    },
-    "nothingOn": "Nothing switched on yet",
-    "more": "+{{count}} more",
     "bigger": "{{scale}}× bigger",
     "sizeByModel": "Size set by the model",
     "tiled": "in tiles",
@@ -147,7 +142,6 @@
     "scenes": "Keeps scene cuts",
     "noScenes": "Scene cuts not detected",
     "chip": {
-      "restore": "Clean up",
       "upscale": "{{scale}}×",
       "interpolate": "×{{multiplier}} fps"
     },
@@ -241,7 +235,6 @@
     "failed": "Not added",
     "needsVideo": "Open a video to process it",
     "needsStep": "Switch on at least one enhancement",
-    "needsFix": "Switch on at least one setting in each step",
     "needsSize": "A step asks for a size or a frame rate this video cannot take",
     "shortcut": "Ctrl ↵"
   }

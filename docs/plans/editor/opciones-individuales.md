@@ -143,7 +143,7 @@ absent packages/i18n/src/lang/es/workspace.json "faces"
 tested apps/desktop/src/renderer/features/workspace/lib/option-list.ts
 ```
 
-### [ ] Fase 3: fuera `restore`
+### [x] Fase 3: fuera `restore`
 
 **Objetivo.** El contrato y el backend ya solo conocen las ocho clases. Lo que queda en disco de la
 cola vieja con un `restore` se descarta al leerse, como cualquier entrada que no valida.
@@ -201,3 +201,7 @@ contains apps/desktop/src/renderer/features/workspace/inspector/options/OptionRo
   vieja: transitorio hasta que la cola salga con su plan.
 - A 1360×860 caben la tarjeta del vídeo y las ocho filas; en el tamaño mínimo de ventana (1024×640)
   el inspector se desplaza para enseñarlas todas.
+- `packages/contracts/src/saved-chain.ts` solo existe para leer los proyectos que una versión
+  anterior guardó con el paso agrupado: cada arreglo encendido vuelve como paso propio. Sale
+  cuando ya no quede ninguno en disco. La cola vieja, en cambio, se descarta, como decidió esta
+  fase: un trabajo se vuelve a lanzar y un proyecto no.

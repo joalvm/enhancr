@@ -4,7 +4,6 @@ import {
   type JobSpec,
   type JobStep,
   type ModelInfo,
-  type RestoreStep,
   type UpscaleStep,
 } from '@contracts';
 import { describe, expect, it } from 'vitest';
@@ -59,51 +58,7 @@ const interpolate = {
   numStreams: 4,
 } satisfies InterpolateStep;
 
-/** A clean-up as old chains saved it, model `dpir`, with the fixes given their values. */
-function cleanup(fixes: Partial<RestoreStep>): RestoreStep {
-  return {
-    id: '33333333-3333-4333-8333-333333333333',
-    kind: 'restore',
-    model: 'dpir',
-    numStreams: 4,
-    deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
-    temporal: { enabled: false, thsad: 400, blockSize: 16 },
-    denoiseML: { enabled: true, sigma: 15 },
-    spatial: { enabled: false, sigma: 2, blockSize: 16 },
-    sharpen: { enabled: false, strength: 0.4 },
-    grain: { enabled: false, strength: 4, seed: 1 },
-    ...fixes,
-  };
-}
-
 describe('what a step does, in one line', () => {
-  it('names the fixes that are switched on, in the order they are listed', () => {
-    expect(stepSummary(cleanup({ sharpen: { enabled: true, strength: 0.4 } }), undefined)).toBe(
-      'Remove noise · Sharpen',
-    );
-  });
-
-  it('says so when a clean-up step has nothing switched on', () => {
-    expect(stepSummary(cleanup({ denoiseML: { enabled: false, sigma: 15 } }), undefined)).toBe(
-      'Nothing switched on yet',
-    );
-  });
-
-  it('lists them the way the step lists its fixes, not the way the video meets them', () => {
-    expect(
-      stepSummary(cleanup({ temporal: { enabled: true, thsad: 400, blockSize: 16 } }), undefined),
-    ).toBe('Remove noise · Reduce flicker');
-  });
-
-  it('counts the fixes beyond the second instead of letting the line run off', () => {
-    const step = cleanup({
-      temporal: { enabled: true, thsad: 400, blockSize: 16 },
-      sharpen: { enabled: true, strength: 0.4 },
-    });
-
-    expect(stepSummary(step, undefined)).toBe('Remove noise · Reduce flicker · +1 more');
-  });
-
   it('says how much bigger the picture gets, and when it is worked on in tiles', () => {
     expect(stepSummary(upscale, modelOf(2))).toBe('2× bigger');
     expect(stepSummary({ ...upscale, tiling: true }, modelOf(2))).toBe('2× bigger · in tiles');

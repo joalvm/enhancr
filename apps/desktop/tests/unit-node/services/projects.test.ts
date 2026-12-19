@@ -147,6 +147,36 @@ describe('ProjectStore', () => {
     await expect(store.open(created.id)).rejects.toThrow('is damaged');
   });
 
+  it('lists and opens a project an older version saved with the bundled clean-up, its fixes as steps', async () => {
+    const created = await store.create();
+    // Written by hand: no version writes this step any more; the projects on disk still carry it.
+    const bundled = {
+      id: OTHER,
+      kind: 'restore',
+      model: 'drunet_color',
+      numStreams: 4,
+      deband: { enabled: true, range: 15, y: 64, cb: 64, cr: 64 },
+      temporal: { enabled: false, thsad: 400, blockSize: 16 },
+      denoiseML: { enabled: true, sigma: 15 },
+      spatial: { enabled: false, sigma: 2, blockSize: 16 },
+      sharpen: { enabled: false, strength: 0.4 },
+      grain: { enabled: false, strength: 4, seed: 1 },
+    };
+    await fs.writeFile(
+      fileOf(created.id),
+      JSON.stringify({ ...created, steps: [bundled] }),
+      'utf-8',
+    );
+
+    expect((await store.list()).map((summary) => summary.id)).toEqual([created.id]);
+
+    const opened = await store.open(created.id);
+
+    expect(opened.steps.map((step) => step.kind)).toEqual(['deband', 'denoise']);
+    expect(opened.steps[1]).toMatchObject({ model: 'drunet_color', sigma: 15, numStreams: 4 });
+    expect(opened.tracks).toEqual(created.tracks);
+  });
+
   it('refuses an id that is not one, before it touches the disk', async () => {
     const created = await store.create();
 

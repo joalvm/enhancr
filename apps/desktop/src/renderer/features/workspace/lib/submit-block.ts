@@ -3,10 +3,9 @@ import type { Facts } from './facts';
 import { rateAllowed } from './frame-rate';
 import { sizeAllowed } from './output-size';
 import { stages } from './stages';
-import { hasWork } from './steps';
 
 /** What keeps a chain from being queued, in the order a person meets it. */
-export type SubmitBlock = 'needsVideo' | 'needsStep' | 'needsFix' | 'needsSize';
+export type SubmitBlock = 'needsVideo' | 'needsStep' | 'needsSize';
 
 /** Whether the step asks for more size or speed than the clip going into it allows. */
 function asksTooMuch(step: JobStep, before: Facts): boolean {
@@ -19,8 +18,8 @@ function asksTooMuch(step: JobStep, before: Facts): boolean {
 
 /**
  * The first step that would take the picture past 4K or the motion past 60 frames a
- * second; null while they all fit. A step that asks nothing of the kind — a clean-up,
- * or an upscale saved before sizes existed — is not judged here.
+ * second; null while they all fit. A step that asks nothing of the kind — an upscale
+ * saved before sizes existed — is not judged here.
  */
 export function beyondLimit(seen: readonly Facts[], steps: readonly JobStep[]): string | null {
   for (const [index, step] of steps.entries()) {
@@ -46,11 +45,6 @@ export function blockOfVideo(
 
   if (steps.length === 0) {
     return 'needsStep';
-  }
-
-  // Only the legacy clean-up can hold a fix that is switched off; a chain of options always works.
-  if (!steps.every(hasWork)) {
-    return 'needsFix';
   }
 
   // Without a catalog the stages still say where a step with a size or a factor leaves the clip.

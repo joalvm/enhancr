@@ -1,13 +1,6 @@
-import {
-  defaultAppSettings,
-  type ModelInfo,
-  type RestoreStep,
-  type SharpenStep,
-  type UpscaleStep,
-} from '@contracts';
+import { defaultAppSettings, type ModelInfo, type SharpenStep, type UpscaleStep } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  isOptionKind,
   optionOf,
   patchOption,
   placeOption,
@@ -94,25 +87,6 @@ describe('placing an option in the list', () => {
 
     expect(steps.map((step) => step.kind)).toEqual(['temporal', 'sharpen']);
   });
-
-  it('leaves out a step of a kind the list does not show', () => {
-    const legacy: RestoreStep = {
-      id: IDS.sharpen,
-      kind: 'restore',
-      model: 'drunet',
-      numStreams: 4,
-      deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
-      temporal: { enabled: false, thsad: 400, blockSize: 16 },
-      denoiseML: { enabled: true, sigma: 15 },
-      spatial: { enabled: false, sigma: 2, blockSize: 16 },
-      sharpen: { enabled: false, strength: 0.4 },
-      grain: { enabled: false, strength: 4, seed: 1 },
-    };
-
-    const steps = placeOption([legacy, upscale()], 'temporal', newTemporal());
-
-    expect(steps.map((step) => step.kind)).toEqual(['temporal', 'upscale']);
-  });
 });
 
 describe('where an option sits in the list', () => {
@@ -176,24 +150,5 @@ describe('changing one option', () => {
     const steps = [upscale()];
 
     expect(patchOption(steps, 'sharpen', (step) => step)).toBe(steps);
-  });
-});
-
-describe('whether a step kind is one of the eight options', () => {
-  it('says yes for the eight, and no for the legacy clean-up', () => {
-    for (const kind of [
-      'deband',
-      'temporal',
-      'denoise',
-      'spatial',
-      'upscale',
-      'sharpen',
-      'grain',
-      'interpolate',
-    ] as const) {
-      expect(isOptionKind(kind)).toBe(true);
-    }
-
-    expect(isOptionKind('restore')).toBe(false);
   });
 });

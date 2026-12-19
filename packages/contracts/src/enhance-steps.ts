@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { numStreamsSchema, stepIdSchema } from './step-fields.js';
 
 /**
- * The six enhancement passes that a restore step used to bundle, each as a
- * standalone step of the chain. They carry the same numbers their mode did;
- * none carries an `enabled` flag — being in the chain is being on.
+ * The six enhancement passes, each as a standalone step of the chain.
+ * Being in the chain is being on — no step carries an `enabled` flag.
  */
 
 export const debandStepSchema = z.object({

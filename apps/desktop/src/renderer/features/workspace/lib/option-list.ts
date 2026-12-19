@@ -16,11 +16,6 @@ export type OptionSeed = {
   before: Facts;
 };
 
-/** Whether a step kind is one of the eight options the list shows. */
-export function isOptionKind(kind: JobStep['kind']): kind is OptionKind {
-  return OPTION_ORDER.some((option) => option === kind);
-}
-
 /** The option of one kind in the list; nothing while it is off. */
 export function optionOf<K extends OptionKind>(
   steps: readonly JobStep[],
@@ -29,7 +24,7 @@ export function optionOf<K extends OptionKind>(
   return steps.find((step): step is OptionStep<K> => step.kind === kind);
 }
 
-/** The option steps of a list in the order the video goes through them; a step of another kind is left out. */
+/** The steps of a list in the order the video goes through them. */
 export function optionsInOrder(steps: readonly JobStep[]): JobStep[] {
   return OPTION_ORDER.flatMap((kind) => steps.filter((step) => step.kind === kind));
 }
@@ -41,9 +36,7 @@ export function optionsInOrder(steps: readonly JobStep[]): JobStep[] {
  */
 export function slotOf(steps: readonly JobStep[], kind: OptionKind): number {
   const rank = OPTION_ORDER.indexOf(kind);
-  const next = steps.findIndex(
-    (step) => isOptionKind(step.kind) && OPTION_ORDER.indexOf(step.kind) >= rank,
-  );
+  const next = steps.findIndex((step) => OPTION_ORDER.indexOf(step.kind) >= rank);
 
   return next === -1 ? steps.length : next;
 }

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  type JobStep,
   jobSpecSchema,
+  jobStepKindSchema,
   jobStepSchema,
   MAX_FRAME_RATE,
   OPTION_ORDER,
@@ -28,7 +28,7 @@ const CLASSES = [
 ];
 
 /**
- * The numbers each class carried as a restore mode, written out: they are the oracle.
+ * The numbers each class fills in when the step carries none, written out: they are the oracle.
  * Bounds are `[low, high]`; a null high means the schema sets no ceiling.
  */
 const CLASS_NUMBERS = [
@@ -207,26 +207,22 @@ describe('job spec', () => {
     expect(empty.success).toBe(false);
   });
 
-  it('keeps a restore mode off when the saved chain does not say', () => {
-    type Restore = Extract<JobStep, { kind: 'restore' }>;
-    const MODES = [
+  it('knows the eight classes, in the order the video goes through them, and no others', () => {
+    expect(jobStepKindSchema.options).toEqual([
       'deband',
       'temporal',
-      'denoiseML',
+      'denoise',
       'spatial',
+      'upscale',
       'sharpen',
       'grain',
-    ] as const satisfies readonly (keyof Restore)[];
-
-    for (const mode of MODES) {
-      const parsed = jobStepSchema.parse({ kind: 'restore', [mode]: {} });
-
-      if (parsed.kind !== 'restore') {
-        throw new Error('a restore step parsed as another kind');
-      }
-
-      expect(parsed[mode].enabled, mode).toBe(false);
-    }
+      'interpolate',
+    ]);
+    expect(jobStepSchema.options.map((step) => step.shape.kind.value).sort()).toEqual(
+      [...OPTION_ORDER].sort(),
+    );
+    expect(jobStepKindSchema.safeParse('restore').success).toBe(false);
+    expect(jobStepSchema.safeParse({ kind: 'restore' }).success).toBe(false);
   });
 
   it('fixes the order of the eight passes with the contracts fixed case', () => {

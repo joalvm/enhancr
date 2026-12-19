@@ -138,7 +138,7 @@ def test_each_standalone_class_plans_as_a_step_of_its_own(fake_runtime: Path) ->
 
 
 def test_the_plan_sorts_the_chain_by_the_option_order(fake_runtime: Path) -> None:
-    sharpen = {"kind": "restore", "sharpen": {"enabled": True}}
+    sharpen = {"kind": "sharpen", "strength": 0.5}
     interpolate = {"kind": "interpolate", "model": "rife-4.26", "multiplier": 3}
 
     plan = build_plan(
@@ -152,6 +152,7 @@ def test_the_plan_sorts_the_chain_by_the_option_order(fake_runtime: Path) -> Non
         "sharpen",
         "interpolate",
     ]
+    assert plan["steps"][2]["strength"] == 0.5
     assert plan["steps"][3]["multiplier"] == 3
 
 
@@ -183,28 +184,6 @@ def test_a_model_with_a_fixed_input_size_cannot_take_whole_frames(fake_runtime: 
     assert "512×512" in failure.value.message
 
 
-def test_a_restore_step_with_no_mode_on_is_not_work(fake_runtime: Path) -> None:
-    with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "restore"}, input=str(fake_runtime.parent / "clip.mp4")))
-
-    assert failure.value.code == "bad-request"
-
-
-def test_each_enabled_mode_requires_its_plugin(fake_runtime: Path) -> None:
-    (fake_runtime / "plugins" / "neo-f3kdb.dll").unlink()
-
-    with pytest.raises(BackendError) as failure:
-        build_plan(
-            job(
-                {"kind": "restore", "deband": {"enabled": True}},
-                input=str(fake_runtime.parent / "clip.mp4"),
-            )
-        )
-
-    assert failure.value.code == "not-found"
-    assert "neo-f3kdb.dll" in failure.value.message
-
-
 def test_a_standalone_class_requires_its_plugin(fake_runtime: Path) -> None:
     (fake_runtime / "plugins" / "AddGrain.dll").unlink()
 
@@ -225,30 +204,19 @@ def test_a_denoise_step_without_a_model_is_not_work(fake_runtime: Path) -> None:
     assert "denoise" in failure.value.message
 
 
-def test_a_restore_step_expands_into_the_standalone_steps_it_has_on(fake_runtime: Path) -> None:
-    restore = {
-        "kind": "restore",
-        "model": "drunet_color",
-        "numStreams": 3,
-        "deband": {"enabled": True},
-        "denoiseML": {"enabled": True, "sigma": 20},
-        "sharpen": {"enabled": True, "strength": 0.5},
-    }
+@pytest.mark.parametrize("kind", ["restore", "nonsense"])
+def test_a_kind_the_backend_does_not_know_is_a_malformed_job(fake_runtime: Path, kind: str) -> None:
+    with pytest.raises(BackendError) as failure:
+        build_plan(job({"kind": kind}, input=str(fake_runtime.parent / "clip.mp4")))
 
-    plan = build_plan(job(restore, input=str(fake_runtime.parent / "clip.mp4")))
-
-    # The passes run in the fixed order, and each carries the numbers its mode had.
-    assert [step["kind"] for step in plan["steps"]] == ["deband", "denoise", "sharpen"]
-    assert plan["steps"][1]["model"] == "drunet_color"
-    assert plan["steps"][1]["sigma"] == 20
-    assert plan["steps"][1]["streams"] == 3
-    assert plan["steps"][2]["strength"] == 0.5
+    assert failure.value.code == "bad-request"
+    assert f"unknown kind: {kind!r}" in failure.value.message
 
 
-def test_a_restore_step_saved_without_its_stream_count_gets_the_default(fake_runtime: Path) -> None:
-    restore = {"kind": "restore", "model": "drunet_color", "denoiseML": {"enabled": True}}
+def test_a_denoise_step_saved_without_its_stream_count_gets_the_default(fake_runtime: Path) -> None:
+    denoise = {"kind": "denoise", "model": "drunet_color"}
 
-    plan = build_plan(job(restore, input=str(fake_runtime.parent / "clip.mp4")))
+    plan = build_plan(job(denoise, input=str(fake_runtime.parent / "clip.mp4")))
 
     assert plan["steps"][0]["streams"] == 4
 

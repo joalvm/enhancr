@@ -24,9 +24,6 @@ export const TILE_SIZES = ['256x256', '512x512', '1024x1024'] as const;
 /** The step one kind of option holds in the chain. */
 export type OptionStep<K extends OptionKind = OptionKind> = Extract<JobStep, { kind: K }>;
 
-/** The restore fixes in the order the video goes through them, as the legacy bundled step names them. */
-const RESTORE_MODES = ['deband', 'temporal', 'denoiseML', 'spatial', 'sharpen', 'grain'] as const;
-
 export function newDeband(): DebandStep {
   return { id: crypto.randomUUID(), kind: 'deband', range: 15, y: 64, cb: 64, cr: 64 };
 }
@@ -162,9 +159,4 @@ export function withTiling(step: UpscaleStep, tiling: boolean, tileSize?: string
   }
 
   return next;
-}
-
-/** Whether a step has work in it: any step but the legacy clean-up with every fix off. */
-export function hasWork(step: JobStep): boolean {
-  return step.kind !== 'restore' || RESTORE_MODES.some((mode) => step[mode].enabled);
 }

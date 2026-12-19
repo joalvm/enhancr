@@ -42,22 +42,10 @@ export const MAX_FRAME_RATE = 60;
 
 const outputSizeSchema = z.literal(OUTPUT_SIZES);
 
-export const jobStepKindSchema = z.enum([
-  'interpolate',
-  'upscale',
-  'restore',
-  'deband',
-  'temporal',
-  'denoise',
-  'spatial',
-  'sharpen',
-  'grain',
-]);
-
-/** The kind of one step of the chain — every class the contract carries. */
-export type JobStepKind = z.infer<typeof jobStepKindSchema>;
-
-/** The eight standalone passes in the order the video goes through them; the backend sorts by it. */
+/**
+ * Every class of step the contract carries, in the order the video goes through them.
+ * The backend sorts the chain by it.
+ */
 export const OPTION_ORDER = [
   'deband',
   'temporal',
@@ -69,6 +57,9 @@ export const OPTION_ORDER = [
   'interpolate',
 ] as const;
 export type OptionKind = (typeof OPTION_ORDER)[number];
+
+/** The kind of a step: one of the eight, and nothing else. */
+export const jobStepKindSchema = z.enum(OPTION_ORDER);
 
 export const interpolateStepSchema = z.object({
   id: stepIdSchema,
@@ -104,63 +95,15 @@ export const upscaleStepSchema = z.object({
 });
 export type UpscaleStep = z.infer<typeof upscaleStepSchema>;
 
-/**
- * The legacy bundled form of the six enhancement passes: the UI still sends it,
- * and the backend expands it into the standalone steps it has on. Each mode is
- * its standalone schema without the identity fields, plus the enable flag it
- * carried — one definition of the numbers, two ways to carry them.
- */
-
-/** A standalone schema as a restore mode: no id, no kind, an `enabled` flag instead. */
-const debandModeSchema = debandStepSchema
-  .omit({ id: true, kind: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-const temporalModeSchema = temporalStepSchema
-  .omit({ id: true, kind: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-const denoiseMLModeSchema = denoiseStepSchema
-  .omit({ id: true, kind: true, model: true, numStreams: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-const spatialModeSchema = spatialStepSchema
-  .omit({ id: true, kind: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-const sharpenModeSchema = sharpenStepSchema
-  .omit({ id: true, kind: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-const grainModeSchema = grainStepSchema
-  .omit({ id: true, kind: true })
-  .extend({ enabled: z.boolean().default(false) });
-
-export const restoreStepSchema = z.object({
-  id: stepIdSchema,
-  kind: z.literal('restore'),
-  /** ML denoiser model id (open catalog) — needed only when denoiseML is on. */
-  model: z.string().min(1).nullish(),
-  numStreams: numStreamsSchema,
-  deband: debandModeSchema.prefault({ enabled: false }),
-  temporal: temporalModeSchema.prefault({ enabled: false }),
-  denoiseML: denoiseMLModeSchema.prefault({ enabled: false }),
-  spatial: spatialModeSchema.prefault({ enabled: false }),
-  sharpen: sharpenModeSchema.prefault({ enabled: false }),
-  grain: grainModeSchema.prefault({ enabled: false }),
-});
-export type RestoreStep = z.infer<typeof restoreStepSchema>;
-
 export const jobStepSchema = z.discriminatedUnion('kind', [
-  interpolateStepSchema,
-  upscaleStepSchema,
-  restoreStepSchema,
   debandStepSchema,
   temporalStepSchema,
   denoiseStepSchema,
   spatialStepSchema,
+  upscaleStepSchema,
   sharpenStepSchema,
   grainStepSchema,
+  interpolateStepSchema,
 ]);
 export type JobStep = z.infer<typeof jobStepSchema>;
 

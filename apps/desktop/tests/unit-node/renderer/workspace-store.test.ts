@@ -1,4 +1,4 @@
-import { defaultAppSettings, type RestoreStep, type VideoProbe } from '@contracts';
+import { defaultAppSettings, type VideoProbe } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import {
   newDeband,
@@ -243,26 +243,14 @@ describe('the options unfolded', () => {
 });
 
 describe('a job taken back into the editor', () => {
-  it('brings back only the options, in the order the video goes through them', async () => {
+  it('brings the steps back in the order the video goes through them', async () => {
     const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
       createJob: async () => undefined,
     });
-    const legacy: RestoreStep = {
-      id: '33333333-3333-4333-8333-333333333333',
-      kind: 'restore',
-      model: 'drunet',
-      numStreams: 4,
-      deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
-      temporal: { enabled: false, thsad: 400, blockSize: 16 },
-      denoiseML: { enabled: true, sigma: 15 },
-      spatial: { enabled: false, sigma: 2, blockSize: 16 },
-      sharpen: { enabled: false, strength: 0.4 },
-      grain: { enabled: false, strength: 4, seed: 1 },
-    };
     const settings = defaultAppSettings;
     const upscaled = newUpscale('enlarger', settings, 1080);
-    const smoothed = { ...newInterpolate('smoother', settings), id: legacy.id };
+    const smoothed = newInterpolate('smoother', settings);
 
     await workspace.getState().load({
       id: '00000000-0000-4000-8000-00000000000a',
@@ -274,11 +262,10 @@ describe('a job taken back into the editor', () => {
         quality: 18,
         hardwareEncoder: true,
       },
-      steps: [legacy, smoothed, upscaled],
+      steps: [smoothed, upscaled],
       createdAt: 1,
     });
 
-    // A step the list cannot show as an option is not brought back: nothing runs unseen.
     expect(workspace.getState().steps.map((step) => step.kind)).toEqual(['upscale', 'interpolate']);
     expect(workspace.getState().steps[1]).toMatchObject({ model: 'smoother' });
     // What the chain does is in sight at once, as it is when a preset is loaded.

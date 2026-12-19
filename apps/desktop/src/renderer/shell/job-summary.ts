@@ -14,12 +14,8 @@ function sizeName(size: NonNullable<UpscaleStep['size']>, i18n: I18nInstance): s
   return i18n.t(`workspace:upscale.sizes.${size}`);
 }
 
-/** One step as a few characters: `Limpiar imagen`, `4K`, `×2 fps`. */
+/** One step as a few characters: `4K`, `×2 fps`, `Sharpen`. */
 function stepChip(step: JobStep, model: ModelInfo | undefined, i18n: I18nInstance): string {
-  if (step.kind === 'restore') {
-    return i18n.t('workspace:step.chip.restore');
-  }
-
   if (step.kind === 'upscale' && step.size !== undefined) {
     return sizeName(step.size, i18n);
   }
@@ -37,7 +33,7 @@ function stepChip(step: JobStep, model: ModelInfo | undefined, i18n: I18nInstanc
   return i18n.t(`workspace:option.${step.kind}.name`);
 }
 
-/** A whole job on one short line: `Limpiar imagen · 4K · ×2 fps`. */
+/** A whole job on one short line: `4K · ×2 fps · Sharpen`. */
 export function recipeOf(
   spec: JobSpec,
   catalog: readonly ModelInfo[] | null,
@@ -54,11 +50,7 @@ export function recipeSteps(
 ): { id: string; name: string; summary: string }[] {
   return spec.steps.map((step) => ({
     id: step.id,
-    // A clean-up only shows up in jobs saved by an old version: it keeps the name it had.
-    name:
-      step.kind === 'restore'
-        ? i18n.t('workspace:step.name.restore')
-        : i18n.t(`workspace:option.${step.kind}.name`),
+    name: i18n.t(`workspace:option.${step.kind}.name`),
     summary: stepSummary(step, modelFor(step, catalog), i18n),
   }));
 }

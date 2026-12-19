@@ -11,7 +11,7 @@ from pipeline.render.stream_fit import MB_PER_MEGAPIXEL, fit_streams, streams_li
 from pipeline.system.info import gpu_memory_mb
 from support.backend import Backend, spec
 from support.clips import dimensions, frames_of, make_clip
-from test_job import INTERPOLATE, restore_step, run_job
+from test_job import INTERPOLATE, run_job
 
 pytestmark = [
     pytest.mark.gpu,
@@ -63,7 +63,9 @@ def test_a_denoise_that_asked_more_streams_than_the_card_holds_takes_the_ones_th
     source = make_clip(tmp_path / "clip.mp4", size=(1920, 1080))
     asked = 16
 
-    log = _finished(tmp_path, source, [{**restore_step("denoiseML"), "numStreams": asked}])
+    log = _finished(
+        tmp_path, source, [{"kind": "denoise", "model": "drunet_deblocking", "numStreams": asked}]
+    )
 
     # A 1080p frame reaches the model padded to its grid: 1920×1088.
     _assert_the_log_explains_its_streams(log, asked, (1920, 1088), "denoise")
