@@ -10,7 +10,7 @@ import { type Facts, NO_FACTS } from '../../../src/renderer/features/workspace/l
 import { stages } from '../../../src/renderer/features/workspace/lib/stages';
 import {
   newInterpolate,
-  newRestore,
+  newSharpen,
   newUpscale,
 } from '../../../src/renderer/features/workspace/lib/steps';
 import {
@@ -43,15 +43,19 @@ function probe(facts: Facts): VideoProbe {
   };
 }
 
-/** A clean-up step with only the fixes named switched on. */
+/** A clean-up as old chains saved it, with only the fixes named switched on. */
 function cleanup(id: string, ...on: ('denoiseML' | 'sharpen')[]): RestoreStep {
-  const base = newRestore('drunet');
-
   return {
-    ...base,
     id,
+    kind: 'restore',
+    model: 'drunet',
+    numStreams: 4,
+    deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
+    temporal: { enabled: false, thsad: 400, blockSize: 16 },
     denoiseML: { enabled: on.includes('denoiseML'), sigma: 15 },
+    spatial: { enabled: false, sigma: 2, blockSize: 16 },
     sharpen: { enabled: on.includes('sharpen'), strength: 0.4 },
+    grain: { enabled: false, strength: 4, seed: 1 },
   };
 }
 
@@ -65,47 +69,36 @@ function smooth(multiplier: 2 | 3 | 4): InterpolateStep {
 
 describe('what stops a chain from being queued', () => {
   it('asks for a video before anything else', () => {
-    expect(blockOfVideo(null, [], [], false)).toBe('needsVideo');
-    expect(blockOfVideo(null, [cleanup(ID.a, 'denoiseML')], [], false)).toBe('needsVideo');
+    expect(blockOfVideo(null, [], false)).toBe('needsVideo');
+    expect(blockOfVideo(null, [cleanup(ID.a, 'denoiseML')], false)).toBe('needsVideo');
   });
 
   it('asks for at least one enhancement', () => {
-    expect(blockOfVideo(null, [], [], true)).toBe('needsStep');
+    expect(blockOfVideo(null, [], true)).toBe('needsStep');
   });
 
-  it('refuses a clean-up step that would do nothing', () => {
-    expect(blockOfVideo(probe(HD), [cleanup(ID.a)], [], true)).toBe('needsFix');
-    expect(blockOfVideo(probe(HD), [cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [], true)).toBe(
+  it('refuses a legacy clean-up step that would do nothing', () => {
+    expect(blockOfVideo(probe(HD), [cleanup(ID.a)], true)).toBe('needsFix');
+    expect(blockOfVideo(probe(HD), [cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], true)).toBe(
       'needsFix',
     );
   });
 
-  it('asks for at least one step switched on, and leaves out those that are off', () => {
-    expect(blockOfVideo(probe(HD), [cleanup(ID.a, 'denoiseML')], [ID.a], true)).toBe('needsOn');
-    expect(
-      blockOfVideo(probe(HD), [cleanup(ID.a, 'denoiseML'), cleanup(ID.b)], [ID.b], true),
-    ).toBeNull();
-  });
-
   it('lets a chain through once every step has work in it and fits the video', () => {
-    expect(blockOfVideo(probe(HD), [cleanup(ID.a, 'sharpen'), smooth(2)], [], true)).toBeNull();
-    expect(blockOfVideo(probe(HD), [upscale(2160)], [], true)).toBeNull();
+    expect(blockOfVideo(probe(HD), [cleanup(ID.a, 'sharpen'), smooth(2)], true)).toBeNull();
+    expect(blockOfVideo(probe(HD), [upscale(2160)], true)).toBeNull();
+    expect(blockOfVideo(probe(HD), [{ ...newSharpen(), id: ID.a }], true)).toBeNull();
   });
 });
 
 describe('a step that asks for more than the video allows', () => {
   it('keeps the chain from being queued: a size the video already has, or a rate past 60', () => {
-    expect(blockOfVideo(probe(HD), [upscale(1080)], [], true)).toBe('needsSize');
-    expect(blockOfVideo(probe(HD), [smooth(3)], [], true)).toBe('needsSize');
-  });
-
-  it('does not count while it is switched off', () => {
-    expect(blockOfVideo(probe(HD), [upscale(1080)], [ID.a], true)).toBe('needsOn');
-    expect(blockOfVideo(probe(HD), [upscale(2160), smooth(3)], [ID.b], true)).toBeNull();
+    expect(blockOfVideo(probe(HD), [upscale(1080)], true)).toBe('needsSize');
+    expect(blockOfVideo(probe(HD), [smooth(3)], true)).toBe('needsSize');
   });
 
   it('is not judged until the video has been read', () => {
-    expect(blockOfVideo(null, [upscale(720), smooth(4)], [], true)).toBeNull();
+    expect(blockOfVideo(null, [upscale(720), smooth(4)], true)).toBeNull();
   });
 });
 
@@ -116,23 +109,19 @@ describe('the first step that asks for more than the video allows', () => {
   }
 
   it('is an upscale that asks for a size the video has already reached', () => {
-    expect(beyondLimit(stagesOf(HD, [upscale(1080)]), [upscale(1080)], [])).toBe(ID.a);
+    expect(beyondLimit(stagesOf(HD, [upscale(1080)]), [upscale(1080)])).toBe(ID.a);
   });
 
   it('is an interpolation that would pass 60 frames a second', () => {
-    expect(beyondLimit(stagesOf(HD, [smooth(3)]), [smooth(3)], [])).toBe(ID.b);
+    expect(beyondLimit(stagesOf(HD, [smooth(3)]), [smooth(3)])).toBe(ID.b);
   });
 
-  it('is none while every step fits, and a switched-off step does not count', () => {
-    expect(beyondLimit(stagesOf(HD, [upscale(2160)]), [upscale(2160)], [])).toBeNull();
-
-    const steps = [upscale(2160), smooth(3)];
-
-    expect(beyondLimit(stagesOf(HD, steps), steps, [ID.b])).toBeNull();
+  it('is none while every step fits', () => {
+    expect(beyondLimit(stagesOf(HD, [upscale(2160)]), [upscale(2160)])).toBeNull();
   });
 
   it('is none for a chain with nothing that changes size or rate', () => {
-    expect(beyondLimit(stagesOf(UHD, [cleanup(ID.a)]), [cleanup(ID.a)], [])).toBeNull();
-    expect(beyondLimit([NO_FACTS], [], [])).toBeNull();
+    expect(beyondLimit(stagesOf(UHD, [cleanup(ID.a)]), [cleanup(ID.a)])).toBeNull();
+    expect(beyondLimit([NO_FACTS], [])).toBeNull();
   });
 });

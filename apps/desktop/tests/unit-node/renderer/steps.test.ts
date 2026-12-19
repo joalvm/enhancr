@@ -2,16 +2,22 @@ import {
   defaultAppSettings,
   type ModelCategory,
   type ModelInfo,
-  type RestoreStep,
+  type OptionKind,
 } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { type Facts, NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
 import {
-  availableKinds,
   firstModel,
-  moveStep,
-  newRestore,
-  newStep,
+  newDeband,
+  newDenoise,
+  newGrain,
+  newInterpolate,
+  newSharpen,
+  newSpatial,
+  newTemporal,
+  newUpscale,
+  prospectOf,
+  refusalOf,
 } from '../../../src/renderer/features/workspace/lib/steps';
 
 function modelOf(
@@ -43,33 +49,83 @@ const CATALOG = [
   modelOf('drunet', 'restore', null),
 ];
 
-const ID = {
-  a: '11111111-1111-4111-8111-111111111111',
-  b: '22222222-2222-4222-8222-222222222222',
-  c: '33333333-3333-4333-8333-333333333333',
-};
-
 const HD = { width: 1920, height: 1080, fps: 24, frames: 1440 };
+const FULL_HD = { width: 854, height: 480, fps: 24, frames: 1422 };
 
-/** A clean-up step with only the fixes named switched on. */
-function cleanup(id: string, ...on: ('denoiseML' | 'sharpen')[]): RestoreStep {
-  const base = newRestore('drunet');
+describe('the step each option starts from', () => {
+  it('is a loose step of its kind, with the everyday values', () => {
+    expect(newDeband()).toMatchObject({ kind: 'deband', range: 15, y: 64, cb: 64, cr: 64 });
+    expect(newTemporal()).toMatchObject({ kind: 'temporal', thsad: 400, blockSize: 16 });
+    expect(newSpatial()).toMatchObject({ kind: 'spatial', sigma: 2, blockSize: 16 });
+    expect(newSharpen()).toMatchObject({ kind: 'sharpen', strength: 0.4 });
+    expect(newGrain()).toMatchObject({ kind: 'grain', strength: 4, seed: 1 });
+    expect(newDenoise('drunet', defaultAppSettings)).toMatchObject({
+      kind: 'denoise',
+      model: 'drunet',
+      sigma: 15,
+      numStreams: 4,
+    });
+    expect(newUpscale('anime-2x', defaultAppSettings, 2160)).toMatchObject({
+      kind: 'upscale',
+      model: 'anime-2x',
+      size: 2160,
+    });
+    expect(newInterpolate('rife', defaultAppSettings)).toMatchObject({
+      kind: 'interpolate',
+      multiplier: 2,
+      sceneDetection: true,
+    });
+  });
 
-  return {
-    ...base,
-    id,
-    denoiseML: { enabled: on.includes('denoiseML'), sigma: 15 },
-    sharpen: { enabled: on.includes('sharpen'), strength: 0.4 },
-  };
-}
+  it('gives every step its own id', () => {
+    const steps = [
+      newDeband(),
+      newTemporal(),
+      newDenoise('drunet', defaultAppSettings),
+      newSpatial(),
+      newSharpen(),
+      newGrain(),
+    ];
 
-describe('the size a new upscale starts with', () => {
-  it('follows from the video it is added to, at the nearest standard size', () => {
-    const at = (facts: Facts) => newStep('upscale', CATALOG, defaultAppSettings, facts);
+    expect(new Set(steps.map((step) => step.id)).size).toBe(steps.length);
+  });
+
+  it('follows for an upscale from the video it lands on, at the nearest standard size', () => {
+    const at = (facts: Facts) => prospectOf('upscale', CATALOG, defaultAppSettings, facts);
 
     expect(at(HD)).toMatchObject({ kind: 'upscale', model: 'anime-2x', size: 2160 });
     expect(at({ ...HD, width: 1280, height: 720 })).toMatchObject({ size: 1440 });
     expect(at(NO_FACTS)).toMatchObject({ size: 2160 });
+  });
+
+  it('is nothing for a kind whose model the catalog does not list', () => {
+    expect(prospectOf('upscale', null, defaultAppSettings, HD)).toBeUndefined();
+    expect(prospectOf('interpolate', null, defaultAppSettings, HD)).toBeUndefined();
+    expect(prospectOf('denoise', [], defaultAppSettings, HD)).toBeUndefined();
+  });
+
+  it('picks the denoiser the catalog offers', () => {
+    expect(prospectOf('denoise', CATALOG, defaultAppSettings, HD)).toMatchObject({
+      kind: 'denoise',
+      model: 'drunet',
+    });
+  });
+
+  it('picks the interpolator the catalog offers', () => {
+    expect(prospectOf('interpolate', CATALOG, defaultAppSettings, HD)).toMatchObject({
+      kind: 'interpolate',
+      model: 'rife',
+    });
+  });
+
+  it('is a step of its own kind for the options that need no model', () => {
+    const at = (kind: OptionKind) => prospectOf(kind, null, defaultAppSettings, HD);
+
+    expect(at('deband')).toMatchObject({ kind: 'deband', range: 15 });
+    expect(at('temporal')).toMatchObject({ kind: 'temporal', thsad: 400 });
+    expect(at('spatial')).toMatchObject({ kind: 'spatial', sigma: 2 });
+    expect(at('sharpen')).toMatchObject({ kind: 'sharpen', strength: 0.4 });
+    expect(at('grain')).toMatchObject({ kind: 'grain', strength: 4 });
   });
 });
 
@@ -99,28 +155,20 @@ describe('the model a new enhancement starts with', () => {
     expect(firstModel(null, 'upscale')).toBeUndefined();
     expect(firstModel(CATALOG, 'restore')?.id).toBe('drunet');
   });
-
-  it('offers only the kinds that have a model', () => {
-    expect(availableKinds(CATALOG)).toEqual(['restore', 'upscale', 'interpolate']);
-    expect(availableKinds([modelOf('rife', 'interpolate', null)])).toEqual(['interpolate']);
-    expect(availableKinds(null)).toEqual([]);
-  });
 });
 
-describe('moving an enhancement along the chain', () => {
-  const chain = [cleanup(ID.a, 'denoiseML'), cleanup(ID.b, 'sharpen'), cleanup(ID.c)];
-
-  it('swaps it with its neighbour', () => {
-    expect(moveStep(chain, ID.b, -1).map((step) => step.id)).toEqual([ID.b, ID.a, ID.c]);
-    expect(moveStep(chain, ID.b, 1).map((step) => step.id)).toEqual([ID.a, ID.c, ID.b]);
+describe('why an option has nothing to offer a video', () => {
+  it('is the size an upscale would pass, and the rate an interpolation would pass', () => {
+    expect(refusalOf('upscale', { ...HD, width: 3840, height: 2160 })).toBe('already4k');
+    expect(refusalOf('upscale', { ...HD, width: 3200, height: 2000 })).toBe('past4k');
+    expect(refusalOf('interpolate', { ...FULL_HD, fps: 60 })).toBe('already60');
+    expect(refusalOf('interpolate', { ...FULL_HD, fps: 50 })).toBe('past60');
   });
 
-  it('leaves the chain as it was at either end', () => {
-    expect(moveStep(chain, ID.a, -1).map((step) => step.id)).toEqual([ID.a, ID.b, ID.c]);
-    expect(moveStep(chain, ID.c, 1).map((step) => step.id)).toEqual([ID.a, ID.b, ID.c]);
-  });
-
-  it('leaves the chain as it was for a step that is not in it', () => {
-    expect(moveStep(chain, 'missing', 1).map((step) => step.id)).toEqual([ID.a, ID.b, ID.c]);
+  it('is nothing while the video is not read, or for the kinds that ask nothing of it', () => {
+    expect(refusalOf('upscale', NO_FACTS)).toBeNull();
+    expect(refusalOf('interpolate', NO_FACTS)).toBeNull();
+    expect(refusalOf('deband', FULL_HD)).toBeNull();
+    expect(refusalOf('grain', NO_FACTS)).toBeNull();
   });
 });

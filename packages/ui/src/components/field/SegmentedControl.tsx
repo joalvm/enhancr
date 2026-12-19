@@ -53,6 +53,7 @@ type SegmentedControlProps<T extends string = string> = VariantProps<typeof grou
   options: readonly SelectOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 };
 
 /** Two to four choices always in sight — the whole range at a glance. */
@@ -63,6 +64,7 @@ export function SegmentedControl<T extends string = string>({
   surface,
   width,
   onChange,
+  disabled,
 }: SegmentedControlProps<T>) {
   return (
     <fieldset
@@ -80,7 +82,7 @@ export function SegmentedControl<T extends string = string>({
             data-selected={selected}
             aria-pressed={selected}
             title={option.hint}
-            disabled={option.disabled}
+            disabled={option.disabled || disabled}
             onClick={() => onChange(option.value)}
             className={cn(optionVariants({ surface, selected, width }))}
           >

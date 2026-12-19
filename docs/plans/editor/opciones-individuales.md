@@ -98,7 +98,7 @@ no-file backend/src/pipeline/render/faces.py
 absent backend/src/pipeline/render/legs.py "restore"
 ```
 
-### [ ] Fase 2: la lista de ocho opciones
+### [x] Fase 2: la lista de ocho opciones
 
 **Objetivo.** El inspector muestra las ocho opciones siempre, en orden, con la frase de para qué
 sirven. La casilla junto al nombre las enciende; el chevron al extremo derecho de la fila despliega
@@ -194,3 +194,10 @@ contains apps/desktop/src/renderer/features/workspace/inspector/options/OptionRo
   `legs.py` y `sizing.py` pueden importarlo sin que ningún gate lo vea.
 - El fixture `fake_runtime` vive dos veces (`test_plan.py` y `test_plan_classes.py`): un `conftest`
   lo tendría una vez.
+- La categoría de modelo `restore` (`modelCategorySchema`, el catálogo del backend y la pantalla de
+  modelos) nombra a la familia de denoisers, ya sin relación con el paso `restore`: renombrarla es un
+  cambio de contrato y de catálogo que ningún plan pide.
+- `shell/job-summary.ts` importa el barrel de `features/workspace` y reexporta `modelFor` a la cola
+  vieja: transitorio hasta que la cola salga con su plan.
+- A 1360×860 caben la tarjeta del vídeo y las ocho filas; en el tamaño mínimo de ventana (1024×640)
+  el inspector se desplaza para enseñarlas todas.

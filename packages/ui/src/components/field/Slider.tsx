@@ -10,10 +10,11 @@ type SliderProps = {
   value: number;
   range: SliderRange;
   onChange: (value: number) => void;
+  disabled?: boolean | undefined;
 };
 
 /** How much of something, dragged instead of typed. The scale it runs along is whoever asks for it. */
-export function Slider({ label, value, range, onChange }: SliderProps) {
+export function Slider({ label, value, range, onChange, disabled }: SliderProps) {
   const share = range.max > range.min ? (value - range.min) / (range.max - range.min) : 0;
 
   return (
@@ -31,6 +32,7 @@ export function Slider({ label, value, range, onChange }: SliderProps) {
         max={range.max}
         step={range.step}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
         className="range-input relative h-5 w-full"
       />

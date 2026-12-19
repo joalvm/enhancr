@@ -1,40 +1,60 @@
 import type {
   AppSettings,
+  DebandStep,
+  DenoiseStep,
+  GrainStep,
   InterpolateStep,
   JobStep,
-  JobStepKind,
   ModelCategory,
   ModelInfo,
+  OptionKind,
   OutputSize,
-  RestoreStep,
+  SharpenStep,
+  SpatialStep,
+  TemporalStep,
   UpscaleStep,
 } from '@contracts';
 import type { Facts } from './facts';
-import { defaultSize } from './output-size';
+import { type RateLimit, rateLimit } from './frame-rate';
+import { defaultSize, type SizeLimit, sizeLimit } from './output-size';
 
 /** Tile sizes a user can pick; leaving it out is the backend's own choice. */
 export const TILE_SIZES = ['256x256', '512x512', '1024x1024'] as const;
 
-/** The restore modes in the order the video goes through them. */
+/** The step one kind of option holds in the chain. */
+export type OptionStep<K extends OptionKind = OptionKind> = Extract<JobStep, { kind: K }>;
+
+/** The restore fixes in the order the video goes through them, as the legacy bundled step names them. */
 const RESTORE_MODES = ['deband', 'temporal', 'denoiseML', 'spatial', 'sharpen', 'grain'] as const;
-export type RestoreMode = (typeof RESTORE_MODES)[number];
 
-/** The steps a chain can hold, as the Add-step menu lists them. */
-export const KINDS: readonly JobStepKind[] = ['restore', 'upscale', 'interpolate'];
+export function newDeband(): DebandStep {
+  return { id: crypto.randomUUID(), kind: 'deband', range: 15, y: 64, cb: 64, cr: 64 };
+}
 
-export function newRestore(denoiser: string): RestoreStep {
+export function newTemporal(): TemporalStep {
+  return { id: crypto.randomUUID(), kind: 'temporal', thsad: 400, blockSize: 16 };
+}
+
+export function newDenoise(modelId: string, settings: AppSettings): DenoiseStep {
   return {
     id: crypto.randomUUID(),
-    kind: 'restore',
-    model: denoiser,
-    numStreams: 4,
-    deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
-    temporal: { enabled: false, thsad: 400, blockSize: 16 },
-    denoiseML: { enabled: true, sigma: 15 },
-    spatial: { enabled: false, sigma: 2, blockSize: 16 },
-    sharpen: { enabled: false, strength: 0.4 },
-    grain: { enabled: false, strength: 4, seed: 1 },
+    kind: 'denoise',
+    model: modelId,
+    sigma: 15,
+    numStreams: settings.hardware.numStreams,
   };
+}
+
+export function newSpatial(): SpatialStep {
+  return { id: crypto.randomUUID(), kind: 'spatial', sigma: 2, blockSize: 16 };
+}
+
+export function newSharpen(): SharpenStep {
+  return { id: crypto.randomUUID(), kind: 'sharpen', strength: 0.4 };
+}
+
+export function newGrain(): GrainStep {
+  return { id: crypto.randomUUID(), kind: 'grain', strength: 4, seed: 1 };
 }
 
 export function newUpscale(modelId: string, settings: AppSettings, size: OutputSize): UpscaleStep {
@@ -79,46 +99,56 @@ export function firstModel(
   );
 }
 
-/** Every step runs a model, so a kind can be added once the catalog lists one for it. */
-export function availableKinds(catalog: readonly ModelInfo[] | null): JobStepKind[] {
-  return KINDS.filter((kind) => firstModel(catalog, kind) !== undefined);
-}
-
-function requiredModel(catalog: readonly ModelInfo[] | null, category: ModelCategory): ModelInfo {
-  const model = firstModel(catalog, category);
-
-  if (model === undefined) {
-    throw new Error(`No ${category} model in the catalog`);
+/** Why an option has nothing to offer the video on the stage; null while it can be turned on. */
+export function refusalOf(kind: OptionKind, before: Facts): SizeLimit | RateLimit | null {
+  if (kind === 'upscale') {
+    return sizeLimit(before);
   }
 
-  return model;
+  return kind === 'interpolate' ? rateLimit(before) : null;
 }
 
-const NEW_STEP: Record<
-  JobStepKind,
-  (catalog: readonly ModelInfo[] | null, settings: AppSettings, before: Facts) => JobStep
-> = {
-  restore: (catalog) => newRestore(requiredModel(catalog, 'restore').id),
-  upscale: (catalog, settings, before) => {
-    const model = requiredModel(catalog, 'upscale');
-
-    return newUpscale(model.id, settings, defaultSize(before, model.scale));
-  },
-  interpolate: (catalog, settings) =>
-    newInterpolate(requiredModel(catalog, 'interpolate').id, settings),
-};
-
-/**
- * A step as the Add-step menu creates it: every parameter already decided. An
- * upscale asks for the size its model makes of the clip it is added to.
- */
-export function newStep(
-  kind: JobStepKind,
+/** What it takes to decide the step an option starts from. */
+type Prospect<K extends OptionKind> = (
   catalog: readonly ModelInfo[] | null,
   settings: AppSettings,
   before: Facts,
-): JobStep {
-  return NEW_STEP[kind](catalog, settings, before);
+) => OptionStep<K> | undefined;
+
+/** The step an option starts from, each kind by its own rule; nothing without a model to run it. */
+const PROSPECT: { [K in OptionKind]: Prospect<K> } = {
+  deband: () => newDeband(),
+  temporal: () => newTemporal(),
+  denoise: (catalog, settings) => {
+    const model = firstModel(catalog, 'restore');
+
+    return model === undefined ? undefined : newDenoise(model.id, settings);
+  },
+  spatial: () => newSpatial(),
+  upscale: (catalog, settings, before) => {
+    const model = firstModel(catalog, 'upscale');
+
+    return model === undefined
+      ? undefined
+      : newUpscale(model.id, settings, defaultSize(before, model.scale));
+  },
+  sharpen: () => newSharpen(),
+  grain: () => newGrain(),
+  interpolate: (catalog, settings) => {
+    const model = firstModel(catalog, 'interpolate');
+
+    return model === undefined ? undefined : newInterpolate(model.id, settings);
+  },
+};
+
+/** The step an option starts with when it turns on; nothing while no model can run it. */
+export function prospectOf<K extends OptionKind>(
+  kind: K,
+  catalog: readonly ModelInfo[] | null,
+  settings: AppSettings,
+  before: Facts,
+): OptionStep<K> | undefined {
+  return PROSPECT[kind](catalog, settings, before);
 }
 
 /** Tiling on with a size, or off — a step never carries a tile size it does not use. */
@@ -134,39 +164,7 @@ export function withTiling(step: UpscaleStep, tiling: boolean, tileSize?: string
   return next;
 }
 
-/** The same step with one restore mode changed; a step of another kind comes back as it went in. */
-export function withMode<M extends RestoreMode>(
-  step: JobStep,
-  mode: M,
-  change: Partial<RestoreStep[M]>,
-): JobStep {
-  return step.kind === 'restore' ? { ...step, [mode]: { ...step[mode], ...change } } : step;
-}
-
-/** Whether a step has work in it: any step but a clean-up with every fix off. */
+/** Whether a step has work in it: any step but the legacy clean-up with every fix off. */
 export function hasWork(step: JobStep): boolean {
   return step.kind !== 'restore' || RESTORE_MODES.some((mode) => step[mode].enabled);
-}
-
-/** The steps that run: the chain without the ones switched off. */
-export function onSteps(steps: readonly JobStep[], off: readonly string[]): JobStep[] {
-  return steps.filter((step) => !off.includes(step.id));
-}
-
-/** The list with one step moved one place; the same list when it cannot move. */
-export function moveStep(steps: readonly JobStep[], id: string, offset: -1 | 1): JobStep[] {
-  const from = steps.findIndex((step) => step.id === id);
-  const to = from + offset;
-  const moving = steps[from];
-  const neighbour = steps[to];
-
-  if (moving === undefined || neighbour === undefined) {
-    return [...steps];
-  }
-
-  const next = [...steps];
-  next[from] = neighbour;
-  next[to] = moving;
-
-  return next;
 }

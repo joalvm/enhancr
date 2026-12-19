@@ -8,6 +8,7 @@ type ToggleRowProps = {
   hint: string;
   checked: boolean;
   onToggle: (checked: boolean) => void;
+  disabled?: boolean;
 };
 
 /**
@@ -20,6 +21,7 @@ export function ToggleRow({
   hint,
   checked,
   onToggle,
+  disabled,
   children,
 }: PropsWithChildren<ToggleRowProps>) {
   return (
@@ -29,6 +31,7 @@ export function ToggleRow({
         role="switch"
         aria-checked={checked}
         title={hint}
+        disabled={disabled}
         onClick={() => onToggle(!checked)}
         className="flex min-h-5 w-full min-w-0 items-center justify-between gap-3 rounded-xs text-left"
       >

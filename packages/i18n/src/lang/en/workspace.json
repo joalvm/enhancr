@@ -20,7 +20,7 @@
     "fullscreen": "Full screen",
     "probeFailed": "The video could not be read",
     "previewUnavailable": "This video cannot be shown here",
-    "previewHint": "It can still be processed: add an enhancement and queue it",
+    "previewHint": "It can still be processed: switch an enhancement on and queue it",
     "browse": "Choose another video"
   },
   "preview": {
@@ -44,7 +44,7 @@
       },
       "choose": {
         "title": "Choose what to improve",
-        "text": "Start from a preset or add steps one by one."
+        "text": "Start from a preset or switch enhancements on one by one."
       },
       "run": {
         "title": "Compare and process",
@@ -53,7 +53,6 @@
     }
   },
   "facts": {
-    "unknown": "—",
     "fps": "{{rate}} fps",
     "frames": "{{count}} frames"
   },
@@ -61,20 +60,11 @@
     "title": "Enhancements",
     "count_one": "{{count}} step",
     "count_other": "{{count}} steps",
-    "empty": "No enhancements yet. Load a preset or add one.",
-    "add": "Add enhancement",
-    "stepMenu": "Move or remove this step",
-    "moveUp": "Move earlier",
-    "moveDown": "Move later",
-    "remove": "Remove",
-    "apply": "Apply this step",
     "noVideo": "No video"
   },
   "source": {
     "title": "Input",
-    "change": "Change",
-    "none": "No video open",
-    "browse": "Choose"
+    "change": "Change"
   },
   "preset": {
     "label": "Preset",
@@ -93,16 +83,58 @@
       "anime": "Crisp lines and flat colors."
     }
   },
+  "option": {
+    "deband": {
+      "name": "Smooth color banding",
+      "desc": "Smooths color steps in gradients",
+      "radius": "Banding radius",
+      "radiusHint": "How far around each pixel it looks",
+      "brightnessThreshold": "Brightness threshold",
+      "colorThreshold": "Color threshold"
+    },
+    "temporal": {
+      "name": "Reduce flicker",
+      "desc": "Calms noise that shimmers",
+      "motionThreshold": "Motion threshold",
+      "motionThresholdHint": "Higher tolerates more motion"
+    },
+    "denoise": {
+      "name": "Remove noise",
+      "desc": "Clears grain and specks",
+      "model": "AI model",
+      "modelHint": "The model that removes the noise",
+      "level": "Noise level",
+      "levelHint": "How noisy the video is, from 1 to 100"
+    },
+    "spatial": {
+      "name": "Smooth leftover noise",
+      "desc": "A second cleaning pass"
+    },
+    "upscale": {
+      "name": "Increase resolution",
+      "desc": "Makes the picture bigger and sharper"
+    },
+    "sharpen": {
+      "name": "Sharpen",
+      "desc": "Makes edges and details crisper"
+    },
+    "grain": {
+      "name": "Add film grain",
+      "desc": "Brings film texture back",
+      "seed": "Grain seed",
+      "seedHint": "Changes the grain pattern"
+    },
+    "interpolate": {
+      "name": "Smooth motion",
+      "desc": "Adds frames for smoother motion"
+    },
+    "strength": "Strength",
+    "blockSize": "Block size",
+    "withStrength": "{{name}} · Strength {{value}}"
+  },
   "step": {
     "name": {
-      "restore": "Clean up picture",
-      "upscale": "Increase resolution",
-      "interpolate": "Smooth motion"
-    },
-    "whatItDoes": {
-      "restore": "Removes noise, flicker and banding, and sharpens",
-      "upscale": "Makes the picture bigger and sharper",
-      "interpolate": "Adds frames for smoother motion"
+      "restore": "Clean up picture"
     },
     "nothingOn": "Nothing switched on yet",
     "more": "+{{count}} more",
@@ -114,7 +146,6 @@
     "twoPasses": "In two passes",
     "scenes": "Keeps scene cuts",
     "noScenes": "Scene cuts not detected",
-    "off": "Off",
     "chip": {
       "restore": "Clean up",
       "upscale": "{{scale}}×",
@@ -124,42 +155,6 @@
       "size": "{{from}} → {{to}}",
       "fps": "{{from}} → {{to}} fps"
     }
-  },
-  "restore": {
-    "fix": {
-      "denoiseML": "Remove noise",
-      "temporal": "Reduce flicker",
-      "deband": "Smooth color banding",
-      "spatial": "Smooth leftover noise",
-      "sharpen": "Sharpen",
-      "grain": "Add film grain",
-      "faces": "Enhance faces"
-    },
-    "fixHint": {
-      "denoiseML": "Clears grain and specks from the picture",
-      "temporal": "Calms noise that shimmers between frames",
-      "deband": "Smooths visible steps in skies and gradients",
-      "spatial": "A second, gentle pass that cleans what is left",
-      "sharpen": "Makes edges and details crisper",
-      "grain": "Brings texture back so a clean picture looks natural",
-      "faces": "Restores blurry or pixelated faces"
-    },
-    "more_one": "{{count}} more setting in Advanced",
-    "more_other": "{{count}} more settings in Advanced",
-    "noiseModel": "AI model",
-    "noiseModelHint": "The model that removes the noise",
-    "noiseLevel": "Noise level",
-    "noiseLevelHint": "How noisy the video is, from 1 to 100",
-    "radius": "Banding radius",
-    "radiusHint": "How far around each pixel it looks",
-    "brightnessThreshold": "Brightness threshold",
-    "colorThreshold": "Color threshold",
-    "motionThreshold": "Motion threshold",
-    "motionThresholdHint": "Higher tolerates more motion",
-    "blockSize": "Block size",
-    "strength": "Strength",
-    "seed": "Grain seed",
-    "seedHint": "Changes the grain pattern"
   },
   "upscale": {
     "model": "AI model",
@@ -181,9 +176,6 @@
     "sizeUnset": "As the model makes it",
     "tiling": "Process in tiles",
     "tilingHint": "Splits each frame into pieces for cards with less memory. Slower.",
-    "tiledSummary": "In tiles: {{state}}",
-    "yes": "yes",
-    "no": "no",
     "tileSize": "Tile size",
     "tileSizeAuto": "Automatic (512)"
   },
@@ -248,9 +240,8 @@
     "added": "Added",
     "failed": "Not added",
     "needsVideo": "Open a video to process it",
-    "needsStep": "Add at least one enhancement",
+    "needsStep": "Switch on at least one enhancement",
     "needsFix": "Switch on at least one setting in each step",
-    "needsOn": "Switch on at least one step",
     "needsSize": "A step asks for a size or a frame rate this video cannot take",
     "shortcut": "Ctrl ↵"
   }

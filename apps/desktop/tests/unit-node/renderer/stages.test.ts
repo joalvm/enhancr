@@ -1,4 +1,4 @@
-import type { InterpolateStep, ModelInfo, UpscaleStep, VideoProbe } from '@contracts';
+import type { InterpolateStep, ModelInfo, RestoreStep, UpscaleStep, VideoProbe } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import {
   dimensionsOf,
@@ -12,7 +12,6 @@ import {
   knownFacts,
   stages,
 } from '../../../src/renderer/features/workspace/lib/stages';
-import { newRestore } from '../../../src/renderer/features/workspace/lib/steps';
 
 const PROBE: VideoProbe = {
   path: 'C:/v/clip.mp4',
@@ -68,7 +67,19 @@ const smooth = {
   numStreams: 4,
 } satisfies InterpolateStep;
 
-const cleanup = newRestore('drunet');
+/** A clean-up as old chains saved it, nothing switched on. */
+const cleanup: RestoreStep = {
+  id: '33333333-3333-4333-8333-333333333333',
+  kind: 'restore',
+  model: 'drunet',
+  numStreams: 4,
+  deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
+  temporal: { enabled: false, thsad: 400, blockSize: 16 },
+  denoiseML: { enabled: false, sigma: 15 },
+  spatial: { enabled: false, sigma: 2, blockSize: 16 },
+  sharpen: { enabled: false, strength: 0.4 },
+  grain: { enabled: false, strength: 4, seed: 1 },
+};
 
 describe('what the video is before anything is done to it', () => {
   it('is nothing until the backend has read it', () => {

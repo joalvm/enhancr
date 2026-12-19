@@ -1,6 +1,12 @@
-import type { JobStep, VideoProbe } from '@contracts';
+import { defaultAppSettings, type RestoreStep, type VideoProbe } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { newRestore, withMode } from '../../../src/renderer/features/workspace/lib/steps';
+import {
+  newDeband,
+  newInterpolate,
+  newSharpen,
+  newTemporal,
+  newUpscale,
+} from '../../../src/renderer/features/workspace/lib/steps';
 import type { WorkspaceDeps } from '../../../src/renderer/features/workspace/workspace.slice';
 import { createWorkspaceStore } from '../../../src/renderer/features/workspace/workspace-store';
 
@@ -102,7 +108,7 @@ describe('the video on the stage', () => {
 });
 
 describe('queuing the chain', () => {
-  it('refuses a chain with no video, and one with no step, without asking the main process', async () => {
+  it('refuses a chain with no video, and one with no option on, without asking the main process', async () => {
     const asked: unknown[] = [];
     const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
@@ -121,7 +127,7 @@ describe('queuing the chain', () => {
     expect(asked).toHaveLength(0);
   });
 
-  it('refuses a clean-up step that has nothing switched on, without asking the main process', async () => {
+  it('hands over the video, the options in order and the output as one job', async () => {
     const asked: unknown[] = [];
     const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
@@ -131,107 +137,151 @@ describe('queuing the chain', () => {
         return undefined;
       },
     });
-    const idle = { ...newRestore('drunet'), denoiseML: { enabled: false, sigma: 15 } };
-
-    await workspace.getState().open('C:/v/clip.mp4');
-    workspace.getState().add(idle);
-
-    expect(await workspace.getState().submit(false)).toBe(false);
-
-    workspace
-      .getState()
-      .patch(idle.id, (step) =>
-        step.kind === 'restore' ? withMode(step, 'sharpen', { enabled: true }) : step,
-      );
-
-    expect(await workspace.getState().submit(false)).toBe(true);
-    expect(asked).toHaveLength(1);
-  });
-
-  it('hands over the video, the chain in order and the output as one job', async () => {
-    const asked: unknown[] = [];
-    const workspace = workspaceOf({
-      probe: async (path) => probeOf(path),
-      createJob: async (spec) => {
-        asked.push(spec);
-
-        return undefined;
-      },
-    });
-    const first = {
-      id: '11111111-1111-4111-8111-111111111111',
-      kind: 'upscale',
-      model: 'm',
-      tiling: false,
-      numStreams: 4,
-    } satisfies JobStep;
-    const second = {
-      id: '22222222-2222-4222-8222-222222222222',
-      kind: 'interpolate',
-      model: 'r',
-      multiplier: 2,
-      sceneDetection: false,
-      sceneThreshold: 0.2,
-      numStreams: 4,
-    } satisfies JobStep;
 
     await workspace.getState().open('C:/v/clip.mp4');
     workspace.getState().setOutput((output) => ({ ...output, container: 'mp4' }));
-    workspace.getState().add(first);
-    workspace.getState().add(second);
-    workspace.getState().move(second.id, -1);
+    workspace.getState().setOption('sharpen', newSharpen());
+    workspace.getState().setOption('upscale', newUpscale('m', defaultAppSettings, 2160));
 
     expect(await workspace.getState().submit(false)).toBe(true);
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({
       inputPath: 'C:/v/clip.mp4',
       output: { container: 'mp4' },
-      steps: [second, first],
+      steps: [
+        expect.objectContaining({ kind: 'upscale' }),
+        expect.objectContaining({ kind: 'sharpen' }),
+      ],
     });
   });
 });
 
-describe('a step switched off', () => {
-  it('stays in the chain but is left out of the job, and the queue is told to start', async () => {
-    const asked: { spec: unknown; start: boolean }[] = [];
-    const workspace = workspaceOf({
-      probe: async (path) => probeOf(path),
-      createJob: async (spec, start) => {
-        asked.push({ spec, start });
-
-        return undefined;
-      },
-    });
-    const kept = newRestore('drunet');
-    const left = { ...newRestore('drunet'), id: '33333333-3333-4333-8333-333333333333' };
-
-    await workspace.getState().open('C:/v/clip.mp4');
-    workspace.getState().add(kept);
-    workspace.getState().add(left);
-    workspace.getState().setOn(left.id, false);
-
-    expect(await workspace.getState().submit(true)).toBe(true);
-    expect(workspace.getState().steps).toHaveLength(2);
-    expect(asked).toEqual([{ spec: expect.objectContaining({ steps: [kept] }), start: true }]);
-  });
-});
-
-describe('a preset', () => {
-  it('replaces the chain and is named until anything in it changes', () => {
+describe('setting an option', () => {
+  it('puts it in the order the video goes through the options, and replaces it in place', () => {
     const workspace = workspaceOf({
       probe: async (path) => probeOf(path),
       createJob: async () => undefined,
     });
-    const step = newRestore('drunet');
+
+    workspace.getState().setOption('sharpen', newSharpen());
+    workspace.getState().setOption('deband', newDeband());
+    workspace.getState().setOption('temporal', newTemporal());
+
+    expect(workspace.getState().steps.map((step) => step.kind)).toEqual([
+      'deband',
+      'temporal',
+      'sharpen',
+    ]);
+
+    const replaced = newDeband();
+    workspace.getState().setOption('deband', replaced);
+
+    expect(workspace.getState().steps).toEqual([replaced, expect.anything(), expect.anything()]);
+  });
+
+  it('takes it out for null', () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+
+    workspace.getState().setOption('deband', newDeband());
+    workspace.getState().setOption('deband', null);
+
+    expect(workspace.getState().steps).toEqual([]);
+  });
+
+  it('makes the chain the own work of the person, until a preset is loaded again', () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+    const step = newDeband();
 
     workspace.getState().applyPreset('vhs', [step]);
 
     expect(workspace.getState()).toMatchObject({ preset: 'vhs', steps: [step] });
 
-    workspace
-      .getState()
-      .patch(step.id, (current) => withMode(current, 'sharpen', { enabled: true }));
+    workspace.getState().setOption('deband', newDeband());
 
     expect(workspace.getState().preset).toBeNull();
+  });
+});
+
+describe('a preset', () => {
+  it('replaces the chain and opens its first option', () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+
+    workspace.getState().applyPreset('vhs', [newDeband(), newSharpen()]);
+
+    expect(workspace.getState()).toMatchObject({
+      preset: 'vhs',
+      opened: ['deband'],
+    });
+  });
+});
+
+describe('the options unfolded', () => {
+  it('open from their chevron, and close the same way', () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+
+    workspace.getState().toggleOpen('deband');
+    workspace.getState().toggleOpen('grain');
+
+    expect(workspace.getState().opened).toEqual(['deband', 'grain']);
+
+    workspace.getState().toggleOpen('deband');
+
+    expect(workspace.getState().opened).toEqual(['grain']);
+  });
+});
+
+describe('a job taken back into the editor', () => {
+  it('brings back only the options, in the order the video goes through them', async () => {
+    const workspace = workspaceOf({
+      probe: async (path) => probeOf(path),
+      createJob: async () => undefined,
+    });
+    const legacy: RestoreStep = {
+      id: '33333333-3333-4333-8333-333333333333',
+      kind: 'restore',
+      model: 'drunet',
+      numStreams: 4,
+      deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
+      temporal: { enabled: false, thsad: 400, blockSize: 16 },
+      denoiseML: { enabled: true, sigma: 15 },
+      spatial: { enabled: false, sigma: 2, blockSize: 16 },
+      sharpen: { enabled: false, strength: 0.4 },
+      grain: { enabled: false, strength: 4, seed: 1 },
+    };
+    const settings = defaultAppSettings;
+    const upscaled = newUpscale('enlarger', settings, 1080);
+    const smoothed = { ...newInterpolate('smoother', settings), id: legacy.id };
+
+    await workspace.getState().load({
+      id: '00000000-0000-4000-8000-00000000000a',
+      inputPath: 'C:/v/clip.mp4',
+      output: {
+        directory: null,
+        container: 'mkv',
+        videoCodec: 'auto',
+        quality: 18,
+        hardwareEncoder: true,
+      },
+      steps: [legacy, smoothed, upscaled],
+      createdAt: 1,
+    });
+
+    // A step the list cannot show as an option is not brought back: nothing runs unseen.
+    expect(workspace.getState().steps.map((step) => step.kind)).toEqual(['upscale', 'interpolate']);
+    expect(workspace.getState().steps[1]).toMatchObject({ model: 'smoother' });
+    // What the chain does is in sight at once, as it is when a preset is loaded.
+    expect(workspace.getState().opened).toEqual(['upscale']);
   });
 });

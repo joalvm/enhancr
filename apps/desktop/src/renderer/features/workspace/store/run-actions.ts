@@ -1,7 +1,8 @@
 import type { JobSpec } from '@contracts';
-import { onSteps } from '../lib/steps';
+import { optionsInOrder } from '../lib/option-list';
 import { blockOfVideo } from '../lib/submit-block';
 import type { RunActions, WorkspaceDeps } from '../workspace.slice';
+import { firstOpened } from './opened';
 import type { GetState, SetState } from './store-api';
 
 /** Opening a video and handing the chain to the queue. */
@@ -39,13 +40,10 @@ export function runActions(set: SetState, get: GetState, deps: WorkspaceDeps): R
     },
 
     load: async (spec) => {
-      set({
-        steps: spec.steps,
-        output: spec.output,
-        off: [],
-        opened: spec.steps.slice(0, 1).map((step) => step.id),
-        preset: null,
-      });
+      // A step the list cannot show as an option is not taken back: nothing runs unseen.
+      const steps = optionsInOrder(spec.steps);
+
+      set({ steps, output: spec.output, opened: firstOpened(steps), preset: null });
 
       if (get().source !== spec.inputPath) {
         await actions.open(spec.inputPath);
@@ -53,18 +51,19 @@ export function runActions(set: SetState, get: GetState, deps: WorkspaceDeps): R
     },
 
     submit: async (start) => {
-      const { source, probe, steps, off, output } = get();
+      const { source, probe, steps, output } = get();
 
       // The buttons already say what is missing; this keeps a chain that is not ready from ever leaving.
-      if (source === null || blockOfVideo(probe, steps, off, true) !== null) {
+      if (source === null || blockOfVideo(probe, steps, true) !== null) {
         return false;
       }
 
+      // The chain goes as it stands: the queue gets exactly the options that are on.
       const spec: JobSpec = {
         id: crypto.randomUUID(),
         inputPath: source,
         output,
-        steps: onSteps(steps, off),
+        steps,
         createdAt: Date.now(),
       };
 

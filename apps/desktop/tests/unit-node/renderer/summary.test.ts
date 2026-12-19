@@ -1,9 +1,24 @@
-import type { InterpolateStep, JobSpec, ModelInfo, RestoreStep, UpscaleStep } from '@contracts';
+import {
+  defaultAppSettings,
+  type InterpolateStep,
+  type JobSpec,
+  type JobStep,
+  type ModelInfo,
+  type RestoreStep,
+  type UpscaleStep,
+} from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
-import { newRestore } from '../../../src/renderer/features/workspace/lib/steps';
-import { upscaleEffect } from '../../../src/renderer/features/workspace/lib/summary';
-import { recipeOf, stepSummary } from '../../../src/renderer/shell/job-summary';
+import {
+  newDeband,
+  newDenoise,
+  newGrain,
+  newSharpen,
+  newSpatial,
+  newTemporal,
+} from '../../../src/renderer/features/workspace/lib/steps';
+import { stepSummary, upscaleEffect } from '../../../src/renderer/features/workspace/lib/summary';
+import { recipeOf } from '../../../src/renderer/shell/job-summary';
 
 const SD = { width: 854, height: 480, fps: 24, frames: 1422 };
 
@@ -44,34 +59,47 @@ const interpolate = {
   numStreams: 4,
 } satisfies InterpolateStep;
 
+/** A clean-up as old chains saved it, model `dpir`, with the fixes given their values. */
+function cleanup(fixes: Partial<RestoreStep>): RestoreStep {
+  return {
+    id: '33333333-3333-4333-8333-333333333333',
+    kind: 'restore',
+    model: 'dpir',
+    numStreams: 4,
+    deband: { enabled: false, range: 15, y: 64, cb: 64, cr: 64 },
+    temporal: { enabled: false, thsad: 400, blockSize: 16 },
+    denoiseML: { enabled: true, sigma: 15 },
+    spatial: { enabled: false, sigma: 2, blockSize: 16 },
+    sharpen: { enabled: false, strength: 0.4 },
+    grain: { enabled: false, strength: 4, seed: 1 },
+    ...fixes,
+  };
+}
+
 describe('what a step does, in one line', () => {
   it('names the fixes that are switched on, in the order they are listed', () => {
-    const step = { ...newRestore('dpir'), sharpen: { enabled: true, strength: 0.4 } };
-
-    expect(stepSummary(step, undefined)).toBe('Remove noise · Sharpen');
+    expect(stepSummary(cleanup({ sharpen: { enabled: true, strength: 0.4 } }), undefined)).toBe(
+      'Remove noise · Sharpen',
+    );
   });
 
   it('says so when a clean-up step has nothing switched on', () => {
-    const step = { ...newRestore('dpir'), denoiseML: { enabled: false, sigma: 15 } };
-
-    expect(stepSummary(step, undefined)).toBe('Nothing switched on yet');
+    expect(stepSummary(cleanup({ denoiseML: { enabled: false, sigma: 15 } }), undefined)).toBe(
+      'Nothing switched on yet',
+    );
   });
 
   it('lists them the way the step lists its fixes, not the way the video meets them', () => {
-    const step = {
-      ...newRestore('dpir'),
-      temporal: { enabled: true, thsad: 400, blockSize: 16 } satisfies RestoreStep['temporal'],
-    };
-
-    expect(stepSummary(step, undefined)).toBe('Remove noise · Reduce flicker');
+    expect(
+      stepSummary(cleanup({ temporal: { enabled: true, thsad: 400, blockSize: 16 } }), undefined),
+    ).toBe('Remove noise · Reduce flicker');
   });
 
   it('counts the fixes beyond the second instead of letting the line run off', () => {
-    const step = {
-      ...newRestore('dpir'),
-      temporal: { enabled: true, thsad: 400, blockSize: 16 } satisfies RestoreStep['temporal'],
-      sharpen: { enabled: true, strength: 0.4 } satisfies RestoreStep['sharpen'],
-    };
+    const step = cleanup({
+      temporal: { enabled: true, thsad: 400, blockSize: 16 },
+      sharpen: { enabled: true, strength: 0.4 },
+    });
 
     expect(stepSummary(step, undefined)).toBe('Remove noise · Reduce flicker · +1 more');
   });
@@ -95,6 +123,28 @@ describe('what a step does, in one line', () => {
     expect(stepSummary(interpolate, undefined)).toBe('Scene cuts not detected');
     expect(stepSummary({ ...interpolate, sceneDetection: true }, undefined)).toBe(
       'Keeps scene cuts',
+    );
+  });
+
+  it('says the option by name, with the strength a person tunes when there is one', () => {
+    expect(stepSummary(newDeband(), undefined)).toBe('Smooth color banding');
+    expect(stepSummary(newTemporal(), undefined)).toBe('Reduce flicker');
+    expect(stepSummary(newSpatial(), undefined)).toBe('Smooth leftover noise');
+    expect(stepSummary(newDenoise('dpir', defaultAppSettings), undefined)).toBe(
+      'Remove noise · Strength 15',
+    );
+    expect(stepSummary(newSharpen(), undefined)).toBe('Sharpen · Strength 40%');
+    expect(stepSummary(newGrain(), undefined)).toBe('Add film grain · Strength 4');
+
+    // The strength said is the one the step carries, not the one it starts from.
+    expect(stepSummary({ ...newGrain(), strength: 9 }, undefined)).toBe(
+      'Add film grain · Strength 9',
+    );
+    expect(stepSummary({ ...newSharpen(), strength: 0.55 }, undefined)).toBe(
+      'Sharpen · Strength 55%',
+    );
+    expect(stepSummary({ ...newDenoise('dpir', defaultAppSettings), sigma: 30 }, undefined)).toBe(
+      'Remove noise · Strength 30',
     );
   });
 });
@@ -146,5 +196,11 @@ describe('a whole job on one short line', () => {
   it('names an upscale by the size it asks for, and by its model when it goes by the model', () => {
     expect(recipeOf(spec, [modelOf(2)])).toBe('4K · ×2 fps');
     expect(recipeOf({ ...spec, steps: [upscale, interpolate] }, [modelOf(2)])).toBe('2× · ×2 fps');
+  });
+
+  it('names a standalone option by what it is', () => {
+    const steps = [newDeband(), newGrain()] satisfies JobStep[];
+
+    expect(recipeOf({ ...spec, steps }, [])).toBe('Smooth color banding · Add film grain');
   });
 });

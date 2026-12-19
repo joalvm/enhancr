@@ -57,3 +57,10 @@ export const grainStepSchema = z.object({
   strength: z.number().min(0).max(20).default(4),
   seed: z.number().int().min(0).default(1),
 });
+
+export type DebandStep = z.infer<typeof debandStepSchema>;
+export type TemporalStep = z.infer<typeof temporalStepSchema>;
+export type DenoiseStep = z.infer<typeof denoiseStepSchema>;
+export type SpatialStep = z.infer<typeof spatialStepSchema>;
+export type SharpenStep = z.infer<typeof sharpenStepSchema>;
+export type GrainStep = z.infer<typeof grainStepSchema>;

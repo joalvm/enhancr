@@ -1,11 +1,12 @@
-import type { JobStep, OutputSettings, PreviewState, VideoProbe } from '@contracts';
+import type { JobStep, OptionKind, OutputSettings, PreviewState, VideoProbe } from '@contracts';
 import type { PictureZoom } from '@ui';
 import { framesOf } from '../../media/format';
+import { optionOf } from './lib/option-list';
+import type { OptionStep } from './lib/steps';
 import { blockOfVideo, type SubmitBlock } from './lib/submit-block';
 import type { PresetId, ViewMode, WorkspaceSlice } from './workspace.slice';
 
 const NO_STEPS: readonly JobStep[] = [];
-const NO_IDS: readonly string[] = [];
 
 export function selectSource(state: WorkspaceSlice): string | null {
   return state.source;
@@ -37,16 +38,15 @@ export function selectStepCount(state: WorkspaceSlice): number {
   return state.steps.length;
 }
 
-export function selectOff(state: WorkspaceSlice): readonly string[] {
-  return state.off.length === 0 ? NO_IDS : state.off;
+/** The step an option holds, or nothing while it is turned off. */
+export function selectOption<K extends OptionKind>(
+  kind: K,
+): (state: WorkspaceSlice) => OptionStep<K> | undefined {
+  return (state) => optionOf(state.steps, kind);
 }
 
-export function selectIsOn(id: string): (state: WorkspaceSlice) => boolean {
-  return (state) => !state.off.includes(id);
-}
-
-export function selectIsOpen(id: string): (state: WorkspaceSlice) => boolean {
-  return (state) => state.opened.includes(id);
+export function selectIsOpen(kind: OptionKind): (state: WorkspaceSlice) => boolean {
+  return (state) => state.opened.includes(kind);
 }
 
 export function selectPreset(state: WorkspaceSlice): PresetId | null {
@@ -75,9 +75,5 @@ export function selectZoom(state: WorkspaceSlice): PictureZoom {
 
 /** What keeps the chain from being queued — to say it beside the buttons — and null when it is ready. */
 export function selectSubmitBlock(state: WorkspaceSlice): SubmitBlock | null {
-  return blockOfVideo(state.probe, state.steps, state.off, state.source !== null);
-}
-
-export function selectStepFor(id: string): (state: WorkspaceSlice) => JobStep | undefined {
-  return (state) => state.steps.find((step) => step.id === id);
+  return blockOfVideo(state.probe, state.steps, state.source !== null);
 }

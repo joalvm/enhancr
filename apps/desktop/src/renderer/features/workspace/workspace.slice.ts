@@ -2,11 +2,13 @@ import type {
   FrameRange,
   JobSpec,
   JobStep,
+  OptionKind,
   OutputSettings,
   PreviewState,
   VideoProbe,
 } from '@contracts';
 import type { PictureZoom } from '@ui';
+import type { OptionStep } from './lib/steps';
 
 /** What the stage shows: the video as it is, cut against the preview, or the preview alone. */
 export type ViewMode = 'original' | 'compare' | 'result';
@@ -20,12 +22,10 @@ export type WorkspaceSlice = {
   probe: VideoProbe | null;
   /** True when the backend could not read the loaded video: it still can be queued. */
   probeFailed: boolean;
-  /** The chain, in render order. */
+  /** The chain as loose steps — at most one per option, in the order the video goes through them. */
   steps: JobStep[];
-  /** Steps switched off: kept in the chain, left out of what runs. */
-  off: readonly string[];
-  /** Steps whose settings are showing. */
-  opened: readonly string[];
+  /** The options whose settings are showing. */
+  opened: readonly OptionKind[];
   /** The preset the chain came from, until anything in it is changed. */
   preset: PresetId | null;
   output: OutputSettings;
@@ -52,7 +52,6 @@ export function initialWorkspaceSlice(): WorkspaceSlice {
     probe: null,
     probeFailed: false,
     steps: [],
-    off: [],
     opened: [],
     preset: null,
     output: initialOutput(),
@@ -64,14 +63,10 @@ export function initialWorkspaceSlice(): WorkspaceSlice {
 }
 
 export type ChainActions = {
-  add: (step: JobStep) => void;
-  remove: (id: string) => void;
-  move: (id: string, offset: -1 | 1) => void;
-  /** Puts the steps in the given order — a drag of one of them. */
-  order: (ids: readonly string[]) => void;
-  patch: (id: string, change: (step: JobStep) => JobStep) => void;
-  setOn: (id: string, on: boolean) => void;
-  toggleOpen: (id: string) => void;
+  /** Puts an option in its slot, replaces it, or takes it out for null. */
+  setOption: <K extends OptionKind>(kind: K, step: OptionStep<K> | null) => void;
+  /** Shows or hides one option's settings. */
+  toggleOpen: (kind: OptionKind) => void;
   applyPreset: (preset: PresetId, steps: JobStep[]) => void;
   setOutput: (change: (output: OutputSettings) => OutputSettings) => void;
 };

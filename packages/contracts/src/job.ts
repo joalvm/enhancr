@@ -10,6 +10,14 @@ import {
 } from './enhance-steps.js';
 import { numStreamsSchema, stepIdSchema } from './step-fields.js';
 
+export type {
+  DebandStep,
+  DenoiseStep,
+  GrainStep,
+  SharpenStep,
+  SpatialStep,
+  TemporalStep,
+} from './enhance-steps.js';
 export {
   debandStepSchema,
   denoiseStepSchema,
@@ -46,9 +54,8 @@ export const jobStepKindSchema = z.enum([
   'grain',
 ]);
 
-/** The kinds a step card holds — the subset of the chain kinds the UI composes for now. */
-const cardKindSchema = z.enum(['interpolate', 'upscale', 'restore']);
-export type JobStepKind = z.infer<typeof cardKindSchema>;
+/** The kind of one step of the chain — every class the contract carries. */
+export type JobStepKind = z.infer<typeof jobStepKindSchema>;
 
 /** The eight standalone passes in the order the video goes through them; the backend sorts by it. */
 export const OPTION_ORDER = [
