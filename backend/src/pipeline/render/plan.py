@@ -1,7 +1,7 @@
 """Turns a job spec into a render plan before a single frame is requested.
 
 Every path resolved, every requirement checked: the runtime binaries, the
-plugins each mode needs, the models and their engines. Reads the runtime
+plugins each pass needs, the models and their engines. Reads the runtime
 layout and the model cache, never a frame.
 """
 
@@ -12,6 +12,7 @@ from typing import Any
 from .. import runtime
 from ..errors import BAD_REQUEST, BackendError
 from ..system.info import gpu_memory_mb
+from . import enhance
 from .plan_inputs import (
     parse_model_id,
     parse_number,
@@ -23,20 +24,28 @@ from .plan_inputs import (
     require_binaries,
     require_plugin,
     require_source,
-    resolve_face_model,
-    resolve_inference,
+    resolved_inference,
 )
 
 MULTIPLIERS = (2, 3, 4)
-FIDELITY_PRESETS = {0.2: "w02", 0.5: "w05", 0.7: "w07"}
-RESTORE_MODES = ("deband", "temporal", "denoiseML", "spatial", "sharpen", "grain", "faces")
-RESTORE_PLUGINS = {
-    "deband": ("f3kdb", "neo-f3kdb.dll"),
-    "temporal": ("mv", "neo-mv.dll"),
-    "spatial": ("fft3d", "neo-fft3d.dll"),
-    "sharpen": ("akarin", "akarin.dll"),
-    "grain": ("grain", "AddGrain.dll"),
-}
+
+# The eight standalone passes in the order the video goes through them. The same tuple the
+# contract exports; the fixed option-order case pins the two copies together.
+OPTION_ORDER = (
+    "deband",
+    "temporal",
+    "denoise",
+    "spatial",
+    "upscale",
+    "sharpen",
+    "grain",
+    "interpolate",
+)
+
+# The legacy bundled restore step, as the modes chains saved it with. Only the expansion below
+# reads it, and it stays whole on purpose: when `restore` leaves the contract, one deletion
+# takes the tuple with it.
+RESTORE_MODES = ("deband", "temporal", "denoiseML", "spatial", "sharpen", "grain")
 
 
 def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
@@ -59,7 +68,7 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
         "source": str(source),
         "range": _range(spec.get("preview")),
         "output": parse_output(spec.get("output"), source),
-        "steps": [_step(step, index, memory) for index, step in enumerate(steps)],
+        "steps": _steps(steps, memory),
         "gpu": {"memoryMb": memory},
         "plugins": plugins,
         "preload": preload_libraries(),
@@ -71,6 +80,16 @@ def reader() -> dict[str, str]:
     plugin that reads the video."""
     require_binaries()
     return {"lsmas": require_plugin("LSMASHSource.dll", "the runtime has no source reader:")}
+
+
+def _steps(steps: list[Any], memory: int | None) -> list[dict[str, Any]]:
+    """Every step planned, then put in the chain's own order — what arrived is a UI order."""
+    planned: list[dict[str, Any]] = []
+
+    for index, step in enumerate(steps):
+        planned.extend(_step(step, index, memory))
+
+    return sorted(planned, key=lambda step: OPTION_ORDER.index(step["kind"]))
 
 
 def _range(preview: Any) -> list[int] | None:
@@ -87,7 +106,7 @@ def _range(preview: Any) -> list[int] | None:
     return [start, end]
 
 
-def _step(step: Any, index: int, memory: int | None) -> dict[str, Any]:
+def _step(step: Any, index: int, memory: int | None) -> list[dict[str, Any]]:
     label = f"Step {index + 1}"
 
     if not isinstance(step, dict):
@@ -96,20 +115,18 @@ def _step(step: Any, index: int, memory: int | None) -> dict[str, Any]:
     kind = step.get("kind")
 
     if kind == "upscale":
-        return _upscale(step, label, memory)
+        return [_upscale(step, label, memory)]
 
     if kind == "interpolate":
-        return _interpolate(step, label, memory)
+        return [_interpolate(step, label, memory)]
 
     if kind == "restore":
         return _restore(step, label, memory)
 
+    if isinstance(kind, str) and kind in enhance.BUILDERS:
+        return [enhance.BUILDERS[kind](step, label, memory)]
+
     raise BackendError(BAD_REQUEST, f"{label} has an unknown kind: {kind!r}")
-
-
-def _resolved(model_id: str, label: str, memory: int | None) -> dict[str, Any]:
-    """The model's inference, told the card it will run on: it takes the streams that fit on it."""
-    return {**resolve_inference(model_id, label), "memoryMb": memory}
 
 
 def _upscale(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
@@ -119,7 +136,7 @@ def _upscale(step: dict[str, Any], label: str, memory: int | None) -> dict[str, 
     return {
         "kind": "upscale",
         "model": model_id,
-        "inference": _resolved(model_id, label, memory),
+        "inference": resolved_inference(model_id, label, memory),
         "target": parse_size(step.get("size"), label),
         "tile": list(tile) if tile is not None else None,
         "streams": parse_streams(step, label),
@@ -141,7 +158,7 @@ def _interpolate(step: dict[str, Any], label: str, memory: int | None) -> dict[s
     return {
         "kind": "interpolate",
         "model": model_id,
-        "inference": _resolved(model_id, label, memory),
+        "inference": resolved_inference(model_id, label, memory),
         "multiplier": multiplier,
         "sceneDetection": scene,
         "sceneThreshold": parse_number(
@@ -152,7 +169,11 @@ def _interpolate(step: dict[str, Any], label: str, memory: int | None) -> dict[s
     }
 
 
-def _restore(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
+def _restore(step: dict[str, Any], label: str, memory: int | None) -> list[dict[str, Any]]:
+    """The legacy restore step as the standalone passes it has on, in the order they run.
+
+    Kept whole and under one name so that, once `restore` leaves the contract, a single
+    deletion takes this expansion, `RESTORE_MODES` and `_enabled` away together."""
     enabled = [mode for mode in RESTORE_MODES if _enabled(step, mode)]
 
     if not enabled:
@@ -160,77 +181,24 @@ def _restore(step: dict[str, Any], label: str, memory: int | None) -> dict[str, 
             BAD_REQUEST, f"{label}: the restore step has no mode enabled — nothing to do"
         )
 
-    plugins = {
-        key: require_plugin(dll, f"{label}: {mode} needs")
-        for mode, (key, dll) in RESTORE_PLUGINS.items()
-        if mode in enabled
-    }
-
-    return {
-        "kind": "restore",
-        "deband": _mode(step, "deband", {"range": 15, "y": 64, "cb": 64, "cr": 64}, label),
-        "temporal": _mode(step, "temporal", {"thsad": 400, "blockSize": 16}, label),
-        "denoise": _denoise(step, label, memory),
-        "spatial": _mode(step, "spatial", {"sigma": 2, "blockSize": 16}, label),
-        "sharpen": _mode(step, "sharpen", {"strength": 0.4}, label),
-        "grain": _mode(step, "grain", {"strength": 4, "seed": 1}, label),
-        "faces": _faces(step, label),
-        "plugins": plugins,
-    }
+    return [_restore_pass(step, mode, label, memory) for mode in enabled]
 
 
-def _denoise(step: dict[str, Any], label: str, memory: int | None) -> dict[str, Any]:
-    if not _enabled(step, "denoiseML"):
-        return {"enabled": False}
+def _restore_pass(
+    step: dict[str, Any], mode: str, label: str, memory: int | None
+) -> dict[str, Any]:
+    if mode == "denoiseML":
+        # Only what the saved step carries: a missing stream count means the default, not none.
+        config = {"model": step.get("model"), **step["denoiseML"]}
 
-    if not step.get("model"):
-        raise BackendError(BAD_REQUEST, f"{label}: ML denoise is on but names no model")
+        if "numStreams" in step:
+            config["numStreams"] = step["numStreams"]
 
-    return {
-        "enabled": True,
-        "sigma": parse_number(
-            step["denoiseML"].get("sigma", 15), "denoiseML.sigma", label, (1, 100)
-        ),
-        "inference": _resolved(step["model"], label, memory),
-        "streams": parse_streams(step, label),
-    }
+        return enhance.denoise(config, label, memory)
 
-
-def _faces(step: dict[str, Any], label: str) -> dict[str, Any]:
-    if not _enabled(step, "faces"):
-        return {"enabled": False}
-
-    config = step["faces"]
-    require_plugin("vstrt_rtx.dll", f"{label}: faces need TensorRT, and")
-    fidelity = parse_number(config.get("fidelity", 0.5), "faces.fidelity", label, (0, 1))
-    preset = min(FIDELITY_PRESETS, key=lambda value: abs(value - fidelity))
-
-    return {
-        "enabled": True,
-        "maxFaces": int(parse_number(config.get("maxFaces", 4), "faces.maxFaces", label, (1, 8))),
-        "det": resolve_face_model("yunet-merged", "yunet-merged.onnx", "640x640"),
-        "face": resolve_face_model(
-            f"codeformer-{FIDELITY_PRESETS[preset]}",
-            f"codeformer-{FIDELITY_PRESETS[preset]}-1out.onnx",
-            "512x512",
-        ),
-    }
+    return enhance.BUILDERS[mode](step[mode], label, memory)
 
 
 def _enabled(step: dict[str, Any], mode: str) -> bool:
     config = step.get(mode)
     return isinstance(config, dict) and bool(config.get("enabled"))
-
-
-def _mode(step: dict[str, Any], mode: str, defaults: dict[str, Any], label: str) -> dict[str, Any]:
-    """One mode's settings with every number present — defaults for a mode that is off."""
-    enabled = _enabled(step, mode)
-    config = step[mode] if enabled else {}
-
-    return {
-        "enabled": enabled,
-        **{
-            key: type(default)(parse_number(config.get(key, default), f"{mode}.{key}", label))
-            for key, default in defaults.items()
-        },
-    }

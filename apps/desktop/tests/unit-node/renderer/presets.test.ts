@@ -56,8 +56,8 @@ describe('a preset', () => {
     expect(presetSteps('uhd', input(CATALOG))).toEqual([
       expect.objectContaining({ kind: 'upscale', model: LIVE_2X.id, size: 2160 }),
     ]);
-    expect(presetSteps('uhd', input([...CATALOG, four]))?.map((step) => step.model)).toEqual([
-      four.id,
+    expect(presetSteps('uhd', input([...CATALOG, four]))).toEqual([
+      expect.objectContaining({ kind: 'upscale', model: four.id }),
     ]);
   });
 

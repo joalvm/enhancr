@@ -15,7 +15,8 @@ const EDITOR: Record<JobStepKind, () => ReactNode> = {
 /** An enhancement's settings, under its line, while the card is open. */
 export function StepCardBody() {
   const { step } = useStep();
-  const Editor = EDITOR[step.kind];
+  // The standalone kinds have no editor of their own yet, and the UI cannot create one.
+  const Editor = EDITOR[step.kind as JobStepKind];
 
   return (
     <div

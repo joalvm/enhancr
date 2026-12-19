@@ -71,11 +71,8 @@ def _runs(step: dict[str, Any], size: Size) -> int:
 
         return len(asked(*size, scale, step.get("target"))) or 1
 
-    if kind == "interpolate":
+    if kind in ("interpolate", "denoise"):
         return 1
-
-    if kind == "restore":
-        return int(bool(step["denoise"]["enabled"] or step["faces"]["enabled"]))
 
     return 0
 

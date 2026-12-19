@@ -40,7 +40,7 @@ describe('canonicalSteps', () => {
       kind: 'restore',
       id: TWO,
       deband: { cr: 64, cb: 64, y: 64, range: 15, enabled: false },
-      faces: { maxFaces: 4, fidelity: 0.5, enabled: false },
+      grain: { strength: 4, seed: 1, enabled: false },
       denoiseML: { sigma: 15, enabled: true },
     };
 
@@ -74,8 +74,8 @@ describe('recipeId', () => {
   });
 
   it('changes with a mode switched deep inside a step', async () => {
-    const withFaces = jobStepSchema.parse({ ...RESTORE, faces: { enabled: true } });
+    const withGrain = jobStepSchema.parse({ ...RESTORE, grain: { enabled: true } });
 
-    expect(await recipeId([withFaces])).not.toBe(await recipeId([RESTORE]));
+    expect(await recipeId([withGrain])).not.toBe(await recipeId([RESTORE]));
   });
 });

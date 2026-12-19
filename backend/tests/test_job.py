@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from pipeline import runtime
 from support.backend import Backend, running_processes, spec, upscale_spec
 from support.clips import (
     audio_of,
@@ -44,7 +43,6 @@ RESTORE_SETTINGS = {
     "spatial": {"sigma": 2, "blockSize": 16},
     "sharpen": {"strength": 0.4},
     "grain": {"strength": 20, "seed": 1},
-    "faces": {"fidelity": 0.5, "maxFaces": 4},
 }
 
 
@@ -147,9 +145,6 @@ def test_an_upscale_job_is_accepted_at_once_and_reports_its_progress(tmp_path: P
 
 @pytest.mark.parametrize("mode", list(RESTORE_SETTINGS))
 def test_each_restore_mode_works_on_its_own(tmp_path: Path, mode: str) -> None:
-    if mode == "faces" and not (runtime.models_dir() / "faces" / "yunet-merged.onnx").exists():
-        pytest.skip("the face models are not installed in the runtime")
-
     source = make_clip(tmp_path / "clip.mp4", audio="aac")
     out = tmp_path / "out"
 

@@ -57,7 +57,7 @@ propia opción. Por dentro cada opción es un paso de la cadena, aunque comparta
 
 ## Fases
 
-### [ ] Fase 1: ocho clases de paso en el contrato y en el backend
+### [x] Fase 1: ocho clases de paso en el contrato y en el backend
 
 **Objetivo.** El contrato admite `deband`, `temporal`, `denoise`, `spatial`, `sharpen` y `grain` como
 pasos propios, además de los dos que ya estaban. El backend aplica cada uno. `restore` sigue
@@ -186,3 +186,10 @@ file apps/desktop/src/renderer/features/workspace/lib/option-limits.ts
 tested apps/desktop/src/renderer/features/workspace/lib/option-limits.ts
 contains apps/desktop/src/renderer/features/workspace/inspector/options/OptionRow.tsx "blocked"
 ```
+
+## Deudas
+
+- El import-linter solo vigila `plan.py` y `plan_inputs.py` frente a VapourSynth: `enhance.py`,
+  `legs.py` y `sizing.py` pueden importarlo sin que ningún gate lo vea.
+- El fixture `fake_runtime` vive dos veces (`test_plan.py` y `test_plan_classes.py`): un `conftest`
+  lo tendría una vez.

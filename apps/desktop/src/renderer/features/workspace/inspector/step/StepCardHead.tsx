@@ -30,10 +30,11 @@ export function StepCardHead({ onGrab }: StepCardHeadProps) {
   const on = useStore(workspaceStore, selectIsOn(id));
   const catalog = useStore(modelsStore, selectCatalog);
   const { before, after } = useStepFacts();
-  const name = t(`step.name.${step.kind}`);
+  // The standalone kinds have no card of their own yet, and the UI cannot create one.
+  const name = t(`step.name.${step.kind as JobStepKind}`);
   const summary = on ? stepSummary(step, modelFor(step, catalog), i18n) : t('step.off');
   const change = changeOf(before, after, i18n, locale);
-  const Icon = ICON[step.kind];
+  const Icon = ICON[step.kind as JobStepKind];
 
   return (
     <div data-part="step-card-head" className="flex items-center gap-2.5 p-2.5">

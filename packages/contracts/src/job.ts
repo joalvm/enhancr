@@ -1,19 +1,29 @@
 import { z } from 'zod';
 import { backendErrorCodeSchema, jobStageSchema } from './backend-protocol.js';
+import {
+  debandStepSchema,
+  denoiseStepSchema,
+  grainStepSchema,
+  sharpenStepSchema,
+  spatialStepSchema,
+  temporalStepSchema,
+} from './enhance-steps.js';
+import { numStreamsSchema, stepIdSchema } from './step-fields.js';
+
+export {
+  debandStepSchema,
+  denoiseStepSchema,
+  grainStepSchema,
+  sharpenStepSchema,
+  spatialStepSchema,
+  temporalStepSchema,
+} from './enhance-steps.js';
 
 /**
  * A job is one unit of work in the queue: one input video, an ordered list of
  * processing steps and one output target. Every step accepts any frame size and
  * format — the chain never assumes a resolution, aspect ratio or frame rate.
  */
-
-/** Stable identity of one step inside a chain: the UI keys and reorders by it. */
-const stepIdSchema = z
-  .string()
-  .uuid()
-  .default(() => crypto.randomUUID());
-
-const numStreamsSchema = z.number().int().min(1).max(16).default(4);
 
 /** The standard sizes a picture can be asked in, by its short side: 720p, 1080p, 2K and 4K. */
 export const OUTPUT_SIZES = [720, 1080, 1440, 2160] as const;
@@ -24,8 +34,34 @@ export const MAX_FRAME_RATE = 60;
 
 const outputSizeSchema = z.literal(OUTPUT_SIZES);
 
-export const jobStepKindSchema = z.enum(['interpolate', 'upscale', 'restore']);
-export type JobStepKind = z.infer<typeof jobStepKindSchema>;
+export const jobStepKindSchema = z.enum([
+  'interpolate',
+  'upscale',
+  'restore',
+  'deband',
+  'temporal',
+  'denoise',
+  'spatial',
+  'sharpen',
+  'grain',
+]);
+
+/** The kinds a step card holds — the subset of the chain kinds the UI composes for now. */
+const cardKindSchema = z.enum(['interpolate', 'upscale', 'restore']);
+export type JobStepKind = z.infer<typeof cardKindSchema>;
+
+/** The eight standalone passes in the order the video goes through them; the backend sorts by it. */
+export const OPTION_ORDER = [
+  'deband',
+  'temporal',
+  'denoise',
+  'spatial',
+  'upscale',
+  'sharpen',
+  'grain',
+  'interpolate',
+] as const;
+export type OptionKind = (typeof OPTION_ORDER)[number];
 
 export const interpolateStepSchema = z.object({
   id: stepIdSchema,
@@ -62,67 +98,36 @@ export const upscaleStepSchema = z.object({
 export type UpscaleStep = z.infer<typeof upscaleStepSchema>;
 
 /**
- * Restoration is a chain of independent, individually tuned modes composed in
- * a fixed, format-aware order: deband → temporal → ML denoise → spatial →
- * sharpen → grain → faces. Every mode has its own enable flag and parameters.
+ * The legacy bundled form of the six enhancement passes: the UI still sends it,
+ * and the backend expands it into the standalone steps it has on. Each mode is
+ * its standalone schema without the identity fields, plus the enable flag it
+ * carried — one definition of the numbers, two ways to carry them.
  */
-const debandModeSchema = z.object({
-  /** neo-f3kdb on YUV444P16 — banded-gradient removal, anime's classic pass. */
-  enabled: z.boolean().default(false),
-  /** Banding detection radius in pixels. */
-  range: z.number().int().min(1).max(255).default(15),
-  /** Per-plane detection thresholds, 8-bit scale. */
-  y: z.number().int().min(0).max(255).default(64),
-  cb: z.number().int().min(0).max(255).default(64),
-  cr: z.number().int().min(0).max(255).default(64),
-});
 
-const temporalModeSchema = z.object({
-  /** neo-mv motion-compensated Degrain1 — true temporal denoise. */
-  enabled: z.boolean().default(false),
-  /** Motion threshold: higher = stronger smoothing of moving blocks. */
-  thsad: z.number().int().min(16).max(2048).default(400),
-  blockSize: z.union([z.literal(8), z.literal(16), z.literal(32)]).default(16),
-});
+/** A standalone schema as a restore mode: no id, no kind, an `enabled` flag instead. */
+const debandModeSchema = debandStepSchema
+  .omit({ id: true, kind: true })
+  .extend({ enabled: z.boolean().default(false) });
 
-const denoiseMLModeSchema = z.object({
-  /** DPIR/DRUNet blind denoise — sigma comes from the frame-level noise map. */
-  enabled: z.boolean().default(false),
-  /** Noise level the model sees, 0-255 scale. */
-  sigma: z.number().min(1).max(100).default(15),
-});
+const temporalModeSchema = temporalStepSchema
+  .omit({ id: true, kind: true })
+  .extend({ enabled: z.boolean().default(false) });
 
-const spatialModeSchema = z.object({
-  /** neo-fft3d FFT-domain spatial denoise — complements temporal. */
-  enabled: z.boolean().default(false),
-  sigma: z.number().min(0.1).max(10).default(2),
-  blockSize: z.union([z.literal(8), z.literal(16), z.literal(32)]).default(16),
-});
+const denoiseMLModeSchema = denoiseStepSchema
+  .omit({ id: true, kind: true, model: true, numStreams: true })
+  .extend({ enabled: z.boolean().default(false) });
 
-const sharpenModeSchema = z.object({
-  /** AMD CAS via akarin.Expr — contrast-adaptive, halo-free sharpening. */
-  enabled: z.boolean().default(false),
-  strength: z.number().min(0).max(1).default(0.4),
-});
+const spatialModeSchema = spatialStepSchema
+  .omit({ id: true, kind: true })
+  .extend({ enabled: z.boolean().default(false) });
 
-const grainModeSchema = z.object({
-  /** AddGrain — re-introduce film grain, 8-bit-style sigma. */
-  enabled: z.boolean().default(false),
-  strength: z.number().min(0).max(20).default(4),
-  seed: z.number().int().min(0).default(1),
-});
+const sharpenModeSchema = sharpenStepSchema
+  .omit({ id: true, kind: true })
+  .extend({ enabled: z.boolean().default(false) });
 
-const facesModeSchema = z.object({
-  /** YuNet detect + CodeFormer restore, pasted back with a feathered mask. */
-  enabled: z.boolean().default(false),
-  /**
-   * CodeFormer fidelity 0-1: 0 leans restoration (aggressive hallucination),
-   * 1 leans identity preservation. Snaps to the compiled preset nearest.
-   */
-  fidelity: z.number().min(0).max(1).default(0.5),
-  /** Fixed engine slots per frame — faces beyond this stay untouched. */
-  maxFaces: z.number().int().min(1).max(8).default(4),
-});
+const grainModeSchema = grainStepSchema
+  .omit({ id: true, kind: true })
+  .extend({ enabled: z.boolean().default(false) });
 
 export const restoreStepSchema = z.object({
   id: stepIdSchema,
@@ -136,7 +141,6 @@ export const restoreStepSchema = z.object({
   spatial: spatialModeSchema.prefault({ enabled: false }),
   sharpen: sharpenModeSchema.prefault({ enabled: false }),
   grain: grainModeSchema.prefault({ enabled: false }),
-  faces: facesModeSchema.prefault({ enabled: false }),
 });
 export type RestoreStep = z.infer<typeof restoreStepSchema>;
 
@@ -144,6 +148,12 @@ export const jobStepSchema = z.discriminatedUnion('kind', [
   interpolateStepSchema,
   upscaleStepSchema,
   restoreStepSchema,
+  debandStepSchema,
+  temporalStepSchema,
+  denoiseStepSchema,
+  spatialStepSchema,
+  sharpenStepSchema,
+  grainStepSchema,
 ]);
 export type JobStep = z.infer<typeof jobStepSchema>;
 

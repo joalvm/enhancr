@@ -1,0 +1,12 @@
+{
+  "optionOrder": [
+    "deband",
+    "temporal",
+    "denoise",
+    "spatial",
+    "upscale",
+    "sharpen",
+    "grain",
+    "interpolate"
+  ]
+}

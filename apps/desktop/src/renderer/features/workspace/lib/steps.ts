@@ -16,15 +16,7 @@ import { defaultSize } from './output-size';
 export const TILE_SIZES = ['256x256', '512x512', '1024x1024'] as const;
 
 /** The restore modes in the order the video goes through them. */
-const RESTORE_MODES = [
-  'deband',
-  'temporal',
-  'denoiseML',
-  'spatial',
-  'sharpen',
-  'grain',
-  'faces',
-] as const;
+const RESTORE_MODES = ['deband', 'temporal', 'denoiseML', 'spatial', 'sharpen', 'grain'] as const;
 export type RestoreMode = (typeof RESTORE_MODES)[number];
 
 /** The steps a chain can hold, as the Add-step menu lists them. */
@@ -42,7 +34,6 @@ export function newRestore(denoiser: string): RestoreStep {
     spatial: { enabled: false, sigma: 2, blockSize: 16 },
     sharpen: { enabled: false, strength: 0.4 },
     grain: { enabled: false, strength: 4, seed: 1 },
-    faces: { enabled: false, fidelity: 0.5, maxFaces: 4 },
   };
 }
 

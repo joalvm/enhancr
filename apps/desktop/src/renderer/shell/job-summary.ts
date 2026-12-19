@@ -1,4 +1,4 @@
-import type { JobSpec, JobStep, ModelInfo, UpscaleStep } from '@contracts';
+import type { JobSpec, JobStep, JobStepKind, ModelInfo, UpscaleStep } from '@contracts';
 import { createI18n, type I18nInstance } from '@i18n';
 
 const DEFAULT_I18N = createI18n('en');
@@ -14,7 +14,9 @@ export function modelFor(
   step: JobStep,
   catalog: readonly ModelInfo[] | null,
 ): ModelInfo | undefined {
-  return step.model ? catalog?.find((model) => model.id === step.model) : undefined;
+  return 'model' in step && step.model
+    ? catalog?.find((model) => model.id === step.model)
+    : undefined;
 }
 
 const NAMED = 2;
@@ -83,7 +85,14 @@ export function stepSummary(
     return upscaleSummary(step, model, i18n);
   }
 
-  return step.sceneDetection ? i18n.t('workspace:step.scenes') : i18n.t('workspace:step.noScenes');
+  if (step.kind === 'interpolate') {
+    return step.sceneDetection
+      ? i18n.t('workspace:step.scenes')
+      : i18n.t('workspace:step.noScenes');
+  }
+
+  // The standalone enhancement kinds have no card of their own in the UI yet — nothing to spell.
+  return '';
 }
 
 /** One step as a few characters: `Limpiar imagen`, `4K`, `×2 fps`. */
@@ -102,7 +111,11 @@ function stepChip(step: JobStep, model: ModelInfo | undefined, i18n: I18nInstanc
       : i18n.t('workspace:step.chip.upscale', { scale: model.scale });
   }
 
-  return i18n.t('workspace:step.chip.interpolate', { multiplier: step.multiplier });
+  if (step.kind === 'interpolate') {
+    return i18n.t('workspace:step.chip.interpolate', { multiplier: step.multiplier });
+  }
+
+  return '';
 }
 
 /** A whole job on one short line: `Limpiar imagen · 4K · ×2 fps`. */
@@ -122,7 +135,8 @@ export function recipeSteps(
 ): { id: string; name: string; summary: string }[] {
   return spec.steps.map((step) => ({
     id: step.id,
-    name: i18n.t(`workspace:step.name.${step.kind}`),
+    // Only the card kinds have names yet; a standalone step cannot be in a saved job until the UI makes one.
+    name: i18n.t(`workspace:step.name.${step.kind as JobStepKind}`),
     summary: stepSummary(step, modelFor(step, catalog), i18n),
   }));
 }

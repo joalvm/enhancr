@@ -15,11 +15,12 @@ def interpolate(multiplier: int = 2) -> dict[str, Any]:
     return {"kind": "interpolate", "multiplier": multiplier}
 
 
-def restore(*models: str) -> dict[str, Any]:
-    return {
-        "kind": "restore",
-        **{mode: {"enabled": mode in models} for mode in ("deband", "denoise", "faces")},
-    }
+def denoise() -> dict[str, Any]:
+    return {"kind": "denoise", "inference": {"scale": 1}}
+
+
+def cheap(kind: str = "deband") -> dict[str, Any]:
+    return {"kind": kind}
 
 
 def shape(legs: list[Leg]) -> list[tuple[list[tuple[str, int | None]], bool, int]]:
@@ -31,31 +32,31 @@ def shape(legs: list[Leg]) -> list[tuple[list[tuple[str, int | None]], bool, int
 
 
 def test_a_chain_with_no_model_is_one_leg_and_nothing_is_saved() -> None:
-    step = restore("deband")
+    step = cheap()
 
-    assert shape(split([step], 1920, 1080)) == [([("restore", None)], False, 1)]
+    assert shape(split([step], 1920, 1080)) == [([("deband", None)], False, 1)]
 
 
 def test_a_chain_with_one_model_is_one_leg_and_nothing_is_saved() -> None:
     # What is cheap after the model goes with it: most chains are like this and write no pass.
-    steps = [upscale(2160), restore("deband")]
+    steps = [upscale(2160), cheap()]
 
-    assert shape(split(steps, 1920, 1080)) == [([("upscale", None), ("restore", None)], False, 1)]
+    assert shape(split(steps, 1920, 1080)) == [([("upscale", None), ("deband", None)], False, 1)]
 
 
 def test_what_is_cheap_before_the_first_model_goes_with_it() -> None:
-    steps = [restore("deband"), upscale(2160)]
+    steps = [cheap(), upscale(2160)]
 
-    assert shape(split(steps, 1920, 1080)) == [([("restore", None), ("upscale", None)], False, 1)]
+    assert shape(split(steps, 1920, 1080)) == [([("deband", None), ("upscale", None)], False, 1)]
 
 
 def test_each_model_gets_a_leg_and_every_leg_but_the_last_is_saved() -> None:
-    steps = [restore("denoise"), upscale(2160), interpolate(), restore("deband")]
+    steps = [denoise(), upscale(2160), interpolate(), cheap("grain")]
 
     assert shape(split(steps, 1920, 1080)) == [
-        ([("restore", None)], True, 1),
+        ([("denoise", None)], True, 1),
         ([("upscale", None)], True, 1),
-        ([("interpolate", None), ("restore", None)], False, 2),
+        ([("interpolate", None), ("grain", None)], False, 2),
     ]
 
 
@@ -80,17 +81,17 @@ def test_what_follows_a_two_pass_upscale_is_judged_at_the_size_it_ends_with() ->
     ]
 
 
-def test_a_restore_step_runs_a_model_only_with_denoise_or_faces() -> None:
-    assert shape(split([restore(), upscale(2160)], 1920, 1080)) == [
-        ([("restore", None), ("upscale", None)], False, 1)
+def test_a_denoise_step_runs_a_model_and_a_cheap_one_never_does() -> None:
+    assert shape(split([cheap(), upscale(2160)], 1920, 1080)) == [
+        ([("deband", None), ("upscale", None)], False, 1)
     ]
-    assert shape(split([upscale(2160), restore("faces")], 1920, 1080)) == [
+    assert shape(split([upscale(2160), denoise()], 1920, 1080)) == [
         ([("upscale", None)], True, 1),
-        ([("restore", None)], False, 1),
+        ([("denoise", None)], False, 1),
     ]
 
 
 def test_the_chain_writes_one_frame_per_frame_unless_it_interpolates() -> None:
-    assert frames_per_frame([upscale(2160), restore("deband")]) == 1
+    assert frames_per_frame([upscale(2160), cheap()]) == 1
     assert frames_per_frame([interpolate(2)]) == 2
     assert frames_per_frame([interpolate(2), interpolate(3)]) == 6
