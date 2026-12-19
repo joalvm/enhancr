@@ -1,5 +1,5 @@
-import { defaultAppSettings, type GrainStep, type VideoProbe } from '@contracts';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { defaultAppSettings, type GrainStep, type ModelInfo, type VideoProbe } from '@contracts';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { useOption } from '../../../src/renderer/features/workspace/inspector/hooks/use-option';
 import {
@@ -25,6 +25,20 @@ const PROBE: VideoProbe = {
   streams: [],
 };
 
+const ENLARGER: ModelInfo = {
+  id: 'enlarger',
+  name: 'enlarger',
+  category: 'upscale',
+  use: null,
+  recommended: true,
+  license: 'BSD-3',
+  description: '',
+  scale: 2,
+  engineReady: false,
+  installed: true,
+  sizeMb: 1,
+};
+
 /** Says on screen how wide the clip coming into an option is. */
 function ClipBefore({ kind }: { kind: 'interpolate' | 'grain' }) {
   const { before } = useOption(kind);
@@ -34,6 +48,13 @@ function ClipBefore({ kind }: { kind: 'interpolate' | 'grain' }) {
       {String(before.width)}×{String(before.fps)}
     </output>
   );
+}
+
+/** Says on screen why an option cannot be turned on, or that it can. */
+function LimitOf({ kind }: { kind: 'upscale' }) {
+  const { limit } = useOption(kind);
+
+  return <output>{limit ?? 'can'}</output>;
 }
 
 /** The ways a panel has to change the grain option, each on its own button. */
@@ -68,23 +89,7 @@ describe('the one option a row and its panel are about', () => {
   });
 
   beforeAll(() => {
-    modelsStore.setState({
-      catalog: [
-        {
-          id: 'enlarger',
-          name: 'enlarger',
-          category: 'upscale',
-          use: null,
-          recommended: true,
-          license: 'BSD-3',
-          description: '',
-          scale: 2,
-          engineReady: false,
-          installed: true,
-          sizeMb: 1,
-        },
-      ],
-    });
+    modelsStore.setState({ catalog: [ENLARGER] });
   });
 
   it('hands an option the clip the steps before it leave, not the video as it came in', () => {
@@ -120,5 +125,37 @@ describe('the one option a row and its panel are about', () => {
     fireEvent.click(screen.getByRole('button', { name: 'both' }));
 
     expect(workspaceStore.getState().steps[0]).toMatchObject({ kind: 'grain', strength: 15 });
+  });
+
+  it('says why an option cannot be turned on for this video, and nothing once it is on', () => {
+    workspaceStore.setState({
+      source: 'C:/v/clip.mp4',
+      probe: { ...PROBE, width: 3840, height: 2160 },
+    });
+    render(<LimitOf kind="upscale" />);
+
+    expect(screen.getByRole('status').textContent).toBe('already4k');
+
+    // The chain is the person's: an option that is on is never told it does not serve.
+    act(() => {
+      workspaceStore.setState({
+        steps: [newUpscale('enlarger', defaultAppSettings, 2160)],
+      });
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('can');
+  });
+
+  it('says the missing model when the catalog has none that can run the option', () => {
+    render(<LimitOf kind="upscale" />);
+
+    expect(screen.getByRole('status').textContent).toBe('can');
+
+    act(() => {
+      modelsStore.setState({ catalog: [] });
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('needsModel');
+    modelsStore.setState({ catalog: [ENLARGER] });
   });
 });

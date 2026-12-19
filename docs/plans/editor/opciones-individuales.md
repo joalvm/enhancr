@@ -166,7 +166,7 @@ absent backend/src/pipeline/render/plan.py "RESTORE_MODES"
 matches backend/tests/test_job_chain.py /"kind": "denoise"/
 ```
 
-### [ ] Fase 4: una opción que no sirve se ve bloqueada con su motivo
+### [x] Fase 4: una opción que no sirve se ve bloqueada con su motivo
 
 **Objetivo.** «Aumentar resolución» y «Suavizar movimiento» se bloquean con su motivo cuando el
 vídeo no las necesita o se pasaría de 4K o de 60 fps, como hoy se rechazaban en el menú de añadir.
@@ -205,3 +205,5 @@ contains apps/desktop/src/renderer/features/workspace/inspector/options/OptionRo
   anterior guardó con el paso agrupado: cada arreglo encendido vuelve como paso propio. Sale
   cuando ya no quede ninguno en disco. La cola vieja, en cambio, se descarta, como decidió esta
   fase: un trabajo se vuelve a lanzar y un proyecto no.
+- Una opción encendida que dejó de servir al vídeo —se cargó otro, o su tamaño se pasó del tope—
+  no se marca en su fila: solo lo dice el pie al mandar, como hasta ahora.

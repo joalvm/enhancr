@@ -185,11 +185,12 @@
   },
   "limit": {
     "already4k": "This video is already at 4K or larger",
-    "past4k": "Enlarging it would only take it past 4K",
+    "past4k": "It would only go past 4K",
     "already60": "This video already runs at 60 fps or more",
-    "past60": "Smoothing it would only take it past 60 fps",
+    "past60": "It would only go past 60 fps",
     "needsVideo": "Open a video to load a preset",
-    "needsModel": "A model this preset needs is missing"
+    "needsModel": "A model this preset needs is missing",
+    "noModel": "A model for this enhancement is missing"
   },
   "result": {
     "title": "Output",

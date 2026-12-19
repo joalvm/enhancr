@@ -5,6 +5,7 @@ import { modelsStore, selectCatalog } from '../../../../shell/models-store';
 import { selectSettings, settingsStore } from '../../../../shell/settings-store';
 import { useStages } from '../../hooks/use-stages';
 import { type Facts, NO_FACTS } from '../../lib/facts';
+import { type OptionLimit, optionLimit } from '../../lib/option-limits';
 import {
   type OptionSeed,
   optionOf,
@@ -23,6 +24,12 @@ export type UseOption<K extends OptionKind> = {
   before: Facts;
   /** Its step, or the one it will start from when turned on; nothing without a model to run it. */
   step: OptionStep<K> | undefined;
+  /**
+   * Why the option cannot be turned on for this video; null while it can be — and always while
+   * it is on: the chain is the person's, and the foot still says at submit time when a step asks
+   * for more than the clip coming into it allows.
+   */
+  limit: OptionLimit | null;
   /** Changes the option's step while it is on. */
   set: (change: (step: OptionStep<K>) => OptionStep<K>) => void;
   /** Puts the option in the chain, or takes it out. */
@@ -74,6 +81,8 @@ export function useOption<K extends OptionKind>(kind: K): UseOption<K> {
     on: step !== undefined,
     before,
     step: step ?? prospectOf(kind, catalog, settings, before),
+    // An option that is on is never blocked: its limit is only asked of one that is off.
+    limit: step === undefined ? optionLimit(kind, seed) : null,
     set,
     toggle,
   };

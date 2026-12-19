@@ -82,7 +82,8 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
   *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos* con el selector de
   preajustes, tarjeta de *Entrada*, las ocho opciones siempre a la vista y en orden fijo —una fila
   cada una: interruptor, nombre con la frase de para qué sirve y un chevron al extremo derecho que
-  despliega sus ajustes; apagada, la fila enseña deshabilitados los valores con los que arranca— y
+  despliega sus ajustes; apagada, la fila enseña deshabilitados los valores con los que arranca;
+  la que no sirve para este vídeo se ve en gris y dice por qué— y
   al pie *Salida*.
 - **Cola** — la cola abierta ocupa el cuerpo entero: cabecera con resumen, *Pausar cola*,
   *Quitar terminados* y *Al terminar*; tarjetas arrastrables con miniatura, receta, píldora de

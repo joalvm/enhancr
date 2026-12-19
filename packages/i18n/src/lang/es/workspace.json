@@ -185,11 +185,12 @@
   },
   "limit": {
     "already4k": "Este video ya está en 4K o más",
-    "past4k": "Ampliarlo solo lo llevaría más allá de 4K",
+    "past4k": "Solo se pasaría de 4K",
     "already60": "Este video ya va a 60 fps o más",
-    "past60": "Suavizarlo solo lo llevaría más allá de 60 fps",
+    "past60": "Solo se pasaría de 60 fps",
     "needsVideo": "Abre un video para cargar un preajuste",
-    "needsModel": "Falta un modelo que este preajuste necesita"
+    "needsModel": "Falta un modelo que este preajuste necesita",
+    "noModel": "Falta un modelo para esta mejora"
   },
   "result": {
     "title": "Salida",

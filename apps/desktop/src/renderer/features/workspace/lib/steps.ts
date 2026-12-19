@@ -15,8 +15,7 @@ import type {
   UpscaleStep,
 } from '@contracts';
 import type { Facts } from './facts';
-import { type RateLimit, rateLimit } from './frame-rate';
-import { defaultSize, type SizeLimit, sizeLimit } from './output-size';
+import { defaultSize } from './output-size';
 
 /** Tile sizes a user can pick; leaving it out is the backend's own choice. */
 export const TILE_SIZES = ['256x256', '512x512', '1024x1024'] as const;
@@ -94,15 +93,6 @@ export function firstModel(
     ofKind.find((model) => model.installed) ??
     ofKind[0]
   );
-}
-
-/** Why an option has nothing to offer the video on the stage; null while it can be turned on. */
-export function refusalOf(kind: OptionKind, before: Facts): SizeLimit | RateLimit | null {
-  if (kind === 'upscale') {
-    return sizeLimit(before);
-  }
-
-  return kind === 'interpolate' ? rateLimit(before) : null;
 }
 
 /** What it takes to decide the step an option starts from. */

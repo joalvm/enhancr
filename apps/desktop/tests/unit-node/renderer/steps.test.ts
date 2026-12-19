@@ -17,7 +17,6 @@ import {
   newTemporal,
   newUpscale,
   prospectOf,
-  refusalOf,
 } from '../../../src/renderer/features/workspace/lib/steps';
 
 function modelOf(
@@ -50,7 +49,6 @@ const CATALOG = [
 ];
 
 const HD = { width: 1920, height: 1080, fps: 24, frames: 1440 };
-const FULL_HD = { width: 854, height: 480, fps: 24, frames: 1422 };
 
 describe('the step each option starts from', () => {
   it('is a loose step of its kind, with the everyday values', () => {
@@ -154,21 +152,5 @@ describe('the model a new enhancement starts with', () => {
   it('is nothing without a catalog, or without a model of the kind', () => {
     expect(firstModel(null, 'upscale')).toBeUndefined();
     expect(firstModel(CATALOG, 'restore')?.id).toBe('drunet');
-  });
-});
-
-describe('why an option has nothing to offer a video', () => {
-  it('is the size an upscale would pass, and the rate an interpolation would pass', () => {
-    expect(refusalOf('upscale', { ...HD, width: 3840, height: 2160 })).toBe('already4k');
-    expect(refusalOf('upscale', { ...HD, width: 3200, height: 2000 })).toBe('past4k');
-    expect(refusalOf('interpolate', { ...FULL_HD, fps: 60 })).toBe('already60');
-    expect(refusalOf('interpolate', { ...FULL_HD, fps: 50 })).toBe('past60');
-  });
-
-  it('is nothing while the video is not read, or for the kinds that ask nothing of it', () => {
-    expect(refusalOf('upscale', NO_FACTS)).toBeNull();
-    expect(refusalOf('interpolate', NO_FACTS)).toBeNull();
-    expect(refusalOf('deband', FULL_HD)).toBeNull();
-    expect(refusalOf('grain', NO_FACTS)).toBeNull();
   });
 });

@@ -5,21 +5,15 @@ import {
   type VideoProbe,
 } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { type Facts, NO_FACTS } from '../../../src/renderer/features/workspace/lib/facts';
-import { stages } from '../../../src/renderer/features/workspace/lib/stages';
+import type { Facts } from '../../../src/renderer/features/workspace/lib/facts';
 import {
-  newDeband,
   newInterpolate,
   newSharpen,
   newUpscale,
 } from '../../../src/renderer/features/workspace/lib/steps';
-import {
-  beyondLimit,
-  blockOfVideo,
-} from '../../../src/renderer/features/workspace/lib/submit-block';
+import { blockOfVideo } from '../../../src/renderer/features/workspace/lib/submit-block';
 
 const HD: Facts = { width: 1920, height: 1080, fps: 24, frames: 1440 };
-const UHD: Facts = { width: 3840, height: 2160, fps: 24, frames: 1440 };
 
 const ID = {
   a: '11111111-1111-4111-8111-111111111111',
@@ -76,31 +70,5 @@ describe('a step that asks for more than the video allows', () => {
 
   it('is not judged until the video has been read', () => {
     expect(blockOfVideo(null, [upscale(720), smooth(4)], true)).toBeNull();
-  });
-});
-
-describe('the first step that asks for more than the video allows', () => {
-  /** The stages of a chain over a video, with no catalog: a step with a size needs no model to say where it ends. */
-  function stagesOf(facts: Facts, steps: readonly JobStep[]): Facts[] {
-    return stages(probe(facts), steps, null);
-  }
-
-  it('is an upscale that asks for a size the video has already reached', () => {
-    expect(beyondLimit(stagesOf(HD, [upscale(1080)]), [upscale(1080)])).toBe(ID.a);
-  });
-
-  it('is an interpolation that would pass 60 frames a second', () => {
-    expect(beyondLimit(stagesOf(HD, [smooth(3)]), [smooth(3)])).toBe(ID.b);
-  });
-
-  it('is none while every step fits', () => {
-    expect(beyondLimit(stagesOf(HD, [upscale(2160)]), [upscale(2160)])).toBeNull();
-  });
-
-  it('is none for a chain with nothing that changes size or rate', () => {
-    const deband = { ...newDeband(), id: ID.a };
-
-    expect(beyondLimit(stagesOf(UHD, [deband]), [deband])).toBeNull();
-    expect(beyondLimit([NO_FACTS], [])).toBeNull();
   });
 });
