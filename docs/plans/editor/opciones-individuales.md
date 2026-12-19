@@ -138,7 +138,8 @@ tested apps/desktop/src/renderer/features/workspace/inspector/options/OptionRow.
 no-file apps/desktop/src/renderer/features/workspace/inspector/editors/RestoreEditor.tsx
 no-file apps/desktop/src/renderer/features/workspace/inspector/body/AddStep.tsx
 absent apps/desktop/src/renderer/features/workspace/workspace.slice.ts "off:"
-contains packages/i18n/src/lang/es/workspace.json "option.denoise.name"
+matches packages/i18n/src/lang/es/workspace.json /"option": \{/
+absent packages/i18n/src/lang/es/workspace.json "faces"
 tested apps/desktop/src/renderer/features/workspace/lib/option-list.ts
 ```
 
