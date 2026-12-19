@@ -5,16 +5,17 @@
 Aplicación de escritorio para mejorar tus vídeos con inteligencia artificial, directamente en tu
 ordenador y sin subir archivos a la nube.
 
-Con **enhancr** puedes limpiar vídeos con ruido o mala compresión, duplicar su resolución y hacer el
-movimiento más fluido encadenando mejoras en el orden que prefieras.
+Con **enhancr** puedes limpiar vídeos con ruido o mala compresión, aumentar su resolución y hacer el
+movimiento más fluido, encendiendo una a una las mejoras que necesites.
 
 ---
 
 ## Qué puedes hacer con tus vídeos
 
-### Limpiar imagen
+### Limpiar la imagen, ajuste por ajuste
 
-Recupera vídeos antiguos, grabados con poca luz o muy comprimidos. Activa solo lo que necesites:
+Recupera vídeos antiguos, grabados con poca luz o muy comprimidos. Cada ajuste es una opción propia,
+con su interruptor:
 
 - **Quitar ruido** con IA (`DRUNet` para vídeo en color, desbloqueo de compresión o blanco y negro).
 - **Reducir parpadeo** entre fotogramas.
@@ -33,11 +34,13 @@ Amplía el tamaño del vídeo al doble (`2×`) manteniendo bordes nítidos y tex
 Genera fotogramas intermedios (`2×`, `3×` o `4×`) con **RIFE 4.26** y detección automática de cortes
 de escena para que no se mezclen dos planos distintos.
 
-### Encadena mejoras a tu medida
+### Enciende las que necesites
 
-Combina varios pasos en un mismo trabajo (por ejemplo, _Limpiar imagen → Aumentar resolución →
-Suavizar movimiento_), reordénalos libremente y comprueba de un vistazo cómo cambiarán la resolución
-y los fotogramas por segundo antes de empezar.
+Las ocho opciones están siempre a la vista, en el orden en que el vídeo pasa por ellas. Enciende las
+que quieras, o parte de un preajuste (_Restaurar video antiguo_, _Ampliar a 4K_, _Movimiento más
+fluido_, _Anime y dibujo_). Antes de empezar compruebas de un vistazo cómo cambiarán la resolución y
+los fotogramas por segundo. La opción que no sirve para tu vídeo, o a la que le falta un modelo, se
+ve en gris y dice por qué.
 
 ---
 
@@ -67,7 +70,7 @@ y los fotogramas por segundo antes de empezar.
 - **Tarjeta gráfica:** NVIDIA compatible con TensorRT recomendada para máxima velocidad. Si tu
   equipo no cuenta con compilador TensorRT, el motor utiliza OpenVINO como respaldo.
 - **Salida de vídeos:** por defecto los archivos procesados se guardan en
-  `Documentos/enhancr/outputs` (puedes cambiar la carpeta desde _Resultado_ o _Ajustes_), sin
+  `Documentos/enhancr/outputs` (puedes cambiar la carpeta desde _Salida_ o _Ajustes_), sin
   sobrescribir versiones anteriores.
 
 ---
