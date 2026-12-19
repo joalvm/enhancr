@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from support.backend import Backend, running_processes, spec, upscale_spec
+from support.backend import Backend, processes_left, spec, upscale_spec
 from support.clips import dimensions, fps_of, frames_of, make_clip
 from test_job import INTERPOLATE, UPSCALE, finishes, restore_step, run_job
 
@@ -137,4 +137,4 @@ def test_a_pass_that_will_not_fit_stops_the_job_at_once_and_leaves_nothing_behin
     assert told[-1]["frame"] < frames_of(source), job.log
     assert list(out.iterdir()) == [], job.log
     assert _passes_saved() == before, job.log
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []

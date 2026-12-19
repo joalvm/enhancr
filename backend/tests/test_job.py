@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from support.backend import Backend, running_processes, spec, upscale_spec
+from support.backend import Backend, processes_left, running_processes, spec, upscale_spec
 from support.clips import (
     audio_of,
     dimensions,
@@ -271,7 +271,7 @@ def test_cancelling_stops_the_render_and_leaves_nothing_behind(tmp_path: Path) -
         )
 
     assert [path.name for path in out.iterdir()] == ["next_enhancr.mkv"]
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []
 
 
 def test_a_backend_that_dies_takes_its_render_with_it(tmp_path: Path) -> None:
@@ -286,12 +286,7 @@ def test_a_backend_that_dies_takes_its_render_with_it(tmp_path: Path) -> None:
         assert running_processes("VSPipe.exe", "ffmpeg.exe") != []
         backend.kill()  # what the app does when it quits mid-render
 
-    deadline = time.monotonic() + 15
-    while running_processes("VSPipe.exe", "ffmpeg.exe") and time.monotonic() < deadline:
-        # timing-policy: polling Windows process list after killing backend job object
-        time.sleep(0.2)
-
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []
 
 
 def test_a_job_whose_video_vanished_is_refused_with_its_name(tmp_path: Path) -> None:

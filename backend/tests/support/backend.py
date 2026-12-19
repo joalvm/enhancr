@@ -182,3 +182,14 @@ def running_processes(*names: str) -> list[str]:
     lowered = listing.lower()
 
     return [name for name in names if f'"{name.lower()}"' in lowered]
+
+
+def processes_left(*names: str, timeout: float = SHUTDOWN_GRACE_SECONDS) -> list[str]:
+    """The named processes still alive once they had `timeout` seconds to exit on their own."""
+    deadline = time.monotonic() + timeout
+
+    while running_processes(*names) and time.monotonic() < deadline:
+        # timing-policy: a killed child exits when Windows gets to it, and nothing streams its exit
+        time.sleep(0.05)
+
+    return running_processes(*names)
