@@ -116,6 +116,51 @@ describe('JobStore persistence and recovery', () => {
     }
   });
 
+  it('drops a saved job carrying a step kind the contract no longer knows, and keeps the rest', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'enhancr-queue-'));
+    const file = path.join(dir, 'queue.json');
+    // Written by hand: no factory builds this step any more, only an old queue file carries it.
+    const legacy = {
+      ...createQueuedJobState(jobSpecOf('legacy', 1)),
+      spec: {
+        ...jobSpecOf('legacy', 1),
+        steps: [
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            kind: 'restore',
+            model: 'drunet',
+            numStreams: 4,
+            deband: { enabled: false },
+            temporal: { enabled: false },
+            denoiseML: { enabled: true, sigma: 15 },
+            spatial: { enabled: false },
+            sharpen: { enabled: false },
+            grain: { enabled: false },
+          },
+        ],
+      },
+    };
+    const completed = {
+      ...createQueuedJobState(jobSpecOf('done', 2)),
+      status: 'completed',
+      progress: 1,
+      startedAt: 1,
+      finishedAt: 2,
+    };
+    const running = { ...createQueuedJobState(jobSpecOf('cut-off', 3)), status: 'running' };
+
+    try {
+      await fs.writeFile(file, JSON.stringify([legacy, completed, running]));
+
+      const jobs = await readQueueFile(file);
+
+      expect(jobs.map((job) => job.spec.id)).toEqual([completed.spec.id, running.spec.id]);
+      expect(jobs[1]).toMatchObject({ status: 'queued', progress: 0 });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  });
+
   it('waits for the backend to announce itself before resuming a saved queue', async () => {
     const waiting = createQueuedJobState(jobSpecOf('waiting', 1));
     h = await createJobsHarness(JSON.stringify([waiting]), { announce: false });

@@ -15,7 +15,7 @@ Dependencias estrictamente unidireccionales hacia abajo, sin ciclos:
    - `engines/` compila y cachea engines TensorRT; puede leer `models` y `system`.
    - `encode/` elige encoder y hace muxing; puede leer `system` y `processes`.
    - `render/` construye planes (`plan.py`, stdlib pura) y el grafo VapourSynth (`chain.py`,
-     `inference.py`, `steps.py`, `restore.py`, `tiling.py`, `color.py`).
+     `inference.py`, `steps.py`, `enhance.py`, `tiling.py`, `color.py`).
    - Los tres no importan `jobs/` ni `app.py`.
 4. **Orquestación (`jobs/`)**: coordina `render.plan`, `engines`, `encode`, `processes` y
    parseo de progreso. No importa `app.py`.
@@ -24,7 +24,7 @@ Dependencias estrictamente unidireccionales hacia abajo, sin ciclos:
 ## Reglas duras
 
 - **Aislamiento de VapourSynth**: solo los scripts ejecutados por `vspipe` (`render/chain.py`,
-  `render/inference.py`, `render/steps.py`, `render/restore.py`) importan `vapoursynth` o
+  `render/inference.py`, `render/steps.py`, `render/enhance.py`) importan `vapoursynth` o
   `numpy`. Todo el resto del paquete corre con Python stdlib pura para que tests y arranque sean
   instantáneos y sin dependencia de GPU.
 - **Contrato espejo**: todo mensaje que cruza stdio refleja `packages/contracts/src/backend-protocol.ts`.

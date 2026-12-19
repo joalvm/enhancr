@@ -81,7 +81,11 @@ function preparing(job: JobState, ctx: Context): Stat[] {
   const model = step === undefined ? undefined : modelFor(step, ctx.catalog);
 
   return [
-    stat('model', model?.name ?? step?.model ?? null, ctx),
+    stat(
+      'model',
+      model?.name ?? (step !== undefined && 'model' in step ? (step.model ?? null) : null),
+      ctx,
+    ),
     stat('takes', ctx.i18n.t('queue:stats.once'), ctx),
     stat('after', ctx.i18n.t('queue:stats.startsAlone'), ctx),
     stat('elapsed', clock(secondsRun(job)), ctx),

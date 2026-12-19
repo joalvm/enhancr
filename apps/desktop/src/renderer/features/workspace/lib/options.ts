@@ -2,7 +2,7 @@ import {
   type InterpolateStep,
   MAX_FRAME_RATE,
   type OutputSettings,
-  type RestoreStep,
+  type TemporalStep,
 } from '@contracts';
 import { createI18n, formatInteger, type I18nInstance, type Locale } from '@i18n';
 import type { SelectOption } from '@ui';
@@ -17,7 +17,7 @@ const CODECS = [
   'h264',
   'av1',
 ] as const satisfies readonly OutputSettings['videoCodec'][];
-const BLOCK_SIZES = [8, 16, 32] as const satisfies readonly RestoreStep['temporal']['blockSize'][];
+const BLOCK_SIZES = [8, 16, 32] as const satisfies readonly TemporalStep['blockSize'][];
 
 /** The range of a setting as menu choices, each said in the interface's own words. */
 function options<T extends string | number>(
@@ -106,6 +106,6 @@ export function multiplierOf(value: string): InterpolateStep['multiplier'] {
   return memberOf(MULTIPLIERS, value) ?? 2;
 }
 
-export function blockSizeOf(value: string): RestoreStep['temporal']['blockSize'] {
+export function blockSizeOf(value: string): TemporalStep['blockSize'] {
   return memberOf(BLOCK_SIZES, value) ?? 16;
 }

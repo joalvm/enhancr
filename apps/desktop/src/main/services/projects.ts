@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
+  bringForwardProject,
   DEFAULT_CANVAS,
   type Project,
   type ProjectSummary,
@@ -106,7 +107,7 @@ export class ProjectStore {
       return null;
     }
 
-    const parsed = projectSchema.safeParse(raw);
+    const parsed = readProject(raw);
 
     if (!parsed.success) {
       console.error(`[projects] ${id} holds a damaged project: ${parsed.error.message}`);
@@ -139,8 +140,13 @@ export class ProjectStore {
   }
 }
 
+/** A project's file judged as projects are today: the chain an older version saved comes forward first. */
+function readProject(raw: unknown) {
+  return projectSchema.safeParse(bringForwardProject(raw));
+}
+
 function parseProject(raw: unknown): Project {
-  const parsed = projectSchema.safeParse(raw);
+  const parsed = readProject(raw);
 
   if (!parsed.success) {
     throw new Error(`The project file is damaged: ${parsed.error.message}`);

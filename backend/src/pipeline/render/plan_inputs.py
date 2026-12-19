@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import runtime
-from ..engines.builder import engine_ceiling, engine_path, resolve_engine
+from ..engines.builder import engine_ceiling, resolve_engine
 from ..engines.onnx_inputs import fixed_size, takes_half
 from ..engines.onnx_inputs import inputs as onnx_inputs
 from ..errors import BAD_REQUEST, NOT_FOUND, UNAVAILABLE, BackendError
@@ -53,22 +53,9 @@ def parse_output(raw: Any, source: Path) -> dict[str, Any]:
     }
 
 
-def resolve_face_model(model_id: str, onnx_name: str, shape: str) -> dict[str, Any]:
-    onnx = runtime.models_dir() / "faces" / onnx_name
-    if not onnx.exists():
-        raise BackendError(NOT_FOUND, f"faces needs {onnx} — it is missing from the models folder")
-
-    engine = engine_path(model_id, True, shape)
-    resolved = engine if engine.exists() else None
-    ceiling = engine_ceiling(resolved) if resolved is not None else None
-
-    return {
-        "modelId": model_id,
-        "onnx": str(onnx),
-        "engine": str(resolved) if resolved is not None else None,
-        "ceiling": list(ceiling) if ceiling is not None else None,
-        "tensorrtOnly": True,
-    }
+def resolved_inference(model_id: str, label: str, memory: int | None) -> dict[str, Any]:
+    """Where a model runs, told the card it will run on: it takes the streams that fit on it."""
+    return {**resolve_inference(model_id, label), "memoryMb": memory}
 
 
 def resolve_inference(model_id: str, label: str) -> dict[str, Any]:

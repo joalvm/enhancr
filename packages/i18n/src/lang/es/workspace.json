@@ -20,7 +20,7 @@
     "fullscreen": "Pantalla completa",
     "probeFailed": "No se pudo leer el video",
     "previewUnavailable": "Este video no se puede mostrar aquí",
-    "previewHint": "Se puede procesar igualmente: añade una mejora y ponlo en la cola",
+    "previewHint": "Se puede procesar igualmente: enciende una mejora y ponlo en la cola",
     "browse": "Elegir otro video"
   },
   "preview": {
@@ -44,7 +44,7 @@
       },
       "choose": {
         "title": "Elige qué mejorar",
-        "text": "Parte de un preajuste o añade pasos uno a uno."
+        "text": "Parte de un preajuste o enciende mejoras una a una."
       },
       "run": {
         "title": "Compara y procesa",
@@ -53,7 +53,6 @@
     }
   },
   "facts": {
-    "unknown": "—",
     "fps": "{{rate}} fps",
     "frames": "{{count}} fotogramas"
   },
@@ -61,20 +60,11 @@
     "title": "Mejoras",
     "count_one": "{{count}} paso",
     "count_other": "{{count}} pasos",
-    "empty": "Aún no hay mejoras. Carga un preajuste o añade una.",
-    "add": "Añadir mejora",
-    "stepMenu": "Mover o quitar este paso",
-    "moveUp": "Mover antes",
-    "moveDown": "Mover después",
-    "remove": "Quitar",
-    "apply": "Aplicar este paso",
     "noVideo": "Sin video"
   },
   "source": {
     "title": "Entrada",
-    "change": "Cambiar",
-    "none": "Ningún video abierto",
-    "browse": "Elegir"
+    "change": "Cambiar"
   },
   "preset": {
     "label": "Preajuste",
@@ -93,19 +83,56 @@
       "anime": "Líneas nítidas y colores planos."
     }
   },
+  "option": {
+    "deband": {
+      "name": "Suavizar bandas de color",
+      "desc": "Suaviza los degradados con bandas",
+      "radius": "Radio de bandas",
+      "radiusHint": "Hasta qué distancia analiza alrededor de cada píxel",
+      "brightnessThreshold": "Umbral de brillo",
+      "colorThreshold": "Umbral de color"
+    },
+    "temporal": {
+      "name": "Reducir parpadeo",
+      "desc": "Calma el ruido entre fotogramas",
+      "motionThreshold": "Umbral de movimiento",
+      "motionThresholdHint": "Más alto tolera más movimiento"
+    },
+    "denoise": {
+      "name": "Quitar ruido",
+      "desc": "Limpia el grano y las motas",
+      "model": "Modelo de IA",
+      "modelHint": "El modelo encargado de quitar el ruido",
+      "level": "Nivel de ruido",
+      "levelHint": "Cuánto ruido tiene el video, de 1 a 100"
+    },
+    "spatial": {
+      "name": "Suavizar ruido residual",
+      "desc": "Una segunda pasada de limpieza"
+    },
+    "upscale": {
+      "name": "Aumentar resolución",
+      "desc": "Hace la imagen más grande y nítida"
+    },
+    "sharpen": {
+      "name": "Enfocar",
+      "desc": "Hace más nítidos los bordes y detalles"
+    },
+    "grain": {
+      "name": "Añadir grano de cine",
+      "desc": "Devuelve la textura de película",
+      "seed": "Semilla de grano",
+      "seedHint": "Cambia el patrón del grano"
+    },
+    "interpolate": {
+      "name": "Suavizar movimiento",
+      "desc": "Añade fotogramas para más fluidez"
+    },
+    "strength": "Intensidad",
+    "blockSize": "Tamaño de bloque",
+    "withStrength": "{{name}} · Intensidad {{value}}"
+  },
   "step": {
-    "name": {
-      "restore": "Limpiar imagen",
-      "upscale": "Aumentar resolución",
-      "interpolate": "Suavizar movimiento"
-    },
-    "whatItDoes": {
-      "restore": "Quita ruido, parpadeo y bandas, y enfoca",
-      "upscale": "Hace la imagen más grande y nítida",
-      "interpolate": "Añade fotogramas para un movimiento más fluido"
-    },
-    "nothingOn": "Nada activado todavía",
-    "more": "+{{count}} más",
     "bigger": "{{scale}}× más grande",
     "sizeByModel": "Tamaño fijado por el modelo",
     "tiled": "por bloques",
@@ -114,9 +141,7 @@
     "twoPasses": "En dos pasadas",
     "scenes": "Respeta cortes de escena",
     "noScenes": "Sin detectar cortes",
-    "off": "Desactivado",
     "chip": {
-      "restore": "Limpiar imagen",
       "upscale": "{{scale}}×",
       "interpolate": "×{{multiplier}} fps"
     },
@@ -124,42 +149,6 @@
       "size": "{{from}} → {{to}}",
       "fps": "{{from}} → {{to}} fps"
     }
-  },
-  "restore": {
-    "fix": {
-      "denoiseML": "Quitar ruido",
-      "temporal": "Reducir parpadeo",
-      "deband": "Suavizar bandas de color",
-      "spatial": "Suavizar ruido residual",
-      "sharpen": "Enfocar",
-      "grain": "Añadir grano de cine",
-      "faces": "Mejorar rostros"
-    },
-    "fixHint": {
-      "denoiseML": "Limpia el grano y las motas de la imagen",
-      "temporal": "Calma el ruido que vibra entre fotogramas",
-      "deband": "Suaviza los saltos visibles en cielos y degradados",
-      "spatial": "Una segunda pasada suave que limpia lo que quedó",
-      "sharpen": "Hace más nítidos los bordes y detalles",
-      "grain": "Devuelve textura para que la imagen limpia parezca natural",
-      "faces": "Restaura rostros borrosos o pixelados"
-    },
-    "more_one": "{{count}} ajuste más en Avanzado",
-    "more_other": "{{count}} ajustes más en Avanzado",
-    "noiseModel": "Modelo de IA",
-    "noiseModelHint": "El modelo encargado de quitar el ruido",
-    "noiseLevel": "Nivel de ruido",
-    "noiseLevelHint": "Cuánto ruido tiene el video, de 1 a 100",
-    "radius": "Radio de bandas",
-    "radiusHint": "Hasta qué distancia analiza alrededor de cada píxel",
-    "brightnessThreshold": "Umbral de brillo",
-    "colorThreshold": "Umbral de color",
-    "motionThreshold": "Umbral de movimiento",
-    "motionThresholdHint": "Más alto tolera más movimiento",
-    "blockSize": "Tamaño de bloque",
-    "strength": "Intensidad",
-    "seed": "Semilla de grano",
-    "seedHint": "Cambia el patrón del grano"
   },
   "upscale": {
     "model": "Modelo de IA",
@@ -181,9 +170,6 @@
     "sizeUnset": "Según el modelo",
     "tiling": "Procesar por bloques",
     "tilingHint": "Divide cada fotograma en partes para tarjetas con menos memoria. Más lento.",
-    "tiledSummary": "Por bloques: {{state}}",
-    "yes": "sí",
-    "no": "no",
     "tileSize": "Tamaño de bloque",
     "tileSizeAuto": "Automático (512)"
   },
@@ -199,11 +185,12 @@
   },
   "limit": {
     "already4k": "Este video ya está en 4K o más",
-    "past4k": "Ampliarlo solo lo llevaría más allá de 4K",
+    "past4k": "Solo se pasaría de 4K",
     "already60": "Este video ya va a 60 fps o más",
-    "past60": "Suavizarlo solo lo llevaría más allá de 60 fps",
+    "past60": "Solo se pasaría de 60 fps",
     "needsVideo": "Abre un video para cargar un preajuste",
-    "needsModel": "Falta un modelo que este preajuste necesita"
+    "needsModel": "Falta un modelo que este preajuste necesita",
+    "noModel": "Falta un modelo para esta mejora"
   },
   "result": {
     "title": "Salida",
@@ -248,9 +235,7 @@
     "added": "Añadido",
     "failed": "No añadido",
     "needsVideo": "Abre un video para poder procesarlo",
-    "needsStep": "Añade al menos una mejora",
-    "needsFix": "Activa al menos un ajuste en cada paso",
-    "needsOn": "Activa al menos un paso",
+    "needsStep": "Enciende al menos una mejora",
     "needsSize": "Un paso pide un tamaño o una cadencia que este video no admite",
     "shortcut": "Ctrl ↵"
   }

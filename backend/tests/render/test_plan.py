@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 
 from pipeline.errors import BackendError
-from pipeline.render.plan import build_plan
+from pipeline.render.plan import OPTION_ORDER, build_plan
+from support.cases import fixed_order
 
 JOB = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
 
@@ -32,7 +33,7 @@ def _field(number: int, payload: bytes) -> bytes:
     return _varint(number << 3 | 2) + _varint(len(payload)) + payload
 
 
-def _onnx(dims: list[Any], elem_type: int = 1) -> bytes:
+def onnx_model(dims: list[Any], elem_type: int = 1) -> bytes:
     """Smallest ModelProto whose single input declares `dims` (ints or dynamic axis names)."""
     shape = b"".join(
         _field(1, b"\x08" + _varint(dim))
@@ -62,19 +63,18 @@ def fake_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "plugins/neo-fft3d.dll",
         "plugins/akarin.dll",
         "plugins/AddGrain.dll",
-        "models/faces/yunet-merged.onnx",
-        "models/faces/codeformer-w05-1out.onnx",
     ):
         target = home / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"")
 
     models = {
-        "2x-LiveActionV1.onnx": _onnx([1, 3, "h", "w"]),
-        "rife_v4.26.onnx": _onnx([1, 11, "h", "w"]),
-        "drunet_color.onnx": _onnx([1, 4, "h", "w"]),
-        "fixed.onnx": _onnx([1, 3, 512, 512]),
+        "2x-LiveActionV1.onnx": onnx_model([1, 3, "h", "w"]),
+        "rife_v4.26.onnx": onnx_model([1, 11, "h", "w"]),
+        "drunet_color.onnx": onnx_model([1, 4, "h", "w"]),
+        "fixed.onnx": onnx_model([1, 3, 512, 512]),
     }
+    (home / "models").mkdir(parents=True)
     for name, content in models.items():
         (home / "models" / name).write_bytes(content)
 
@@ -102,6 +102,7 @@ def job(*steps: dict[str, Any], **overrides: Any) -> dict[str, Any]:
 
 
 UPSCALE = {"kind": "upscale", "model": "2x-LiveActionV1"}
+DEBAND = {"kind": "deband", "range": 15, "y": 64, "cb": 64, "cr": 64}
 
 
 def test_a_job_comes_back_as_a_plan_with_every_path_resolved(fake_runtime: Path) -> None:
@@ -118,16 +119,41 @@ def test_a_job_comes_back_as_a_plan_with_every_path_resolved(fake_runtime: Path)
     assert Path(plan["plugins"]["lsmas"]).exists()
 
 
-def test_the_chain_keeps_its_order(fake_runtime: Path) -> None:
-    restore = {"kind": "restore", "sharpen": {"enabled": True}}
+def test_the_option_order_is_the_one_the_contracts_fixed() -> None:
+    assert list(OPTION_ORDER) == fixed_order()
+
+
+def test_each_standalone_class_plans_as_a_step_of_its_own(fake_runtime: Path) -> None:
+    denoise = {"kind": "denoise", "model": "drunet_color", "sigma": 20, "numStreams": 2}
+
+    plan = build_plan(job(DEBAND, denoise, input=str(fake_runtime.parent / "clip.mp4")))
+
+    assert [step["kind"] for step in plan["steps"]] == ["deband", "denoise"]
+    assert plan["steps"][0]["range"] == 15
+    assert plan["steps"][0]["cb"] == 64
+    assert "f3kdb" in plan["steps"][0]["plugins"]
+    assert plan["steps"][1]["model"] == "drunet_color"
+    assert plan["steps"][1]["sigma"] == 20
+    assert plan["steps"][1]["streams"] == 2
+
+
+def test_the_plan_sorts_the_chain_by_the_option_order(fake_runtime: Path) -> None:
+    sharpen = {"kind": "sharpen", "strength": 0.5}
     interpolate = {"kind": "interpolate", "model": "rife-4.26", "multiplier": 3}
 
     plan = build_plan(
-        job(restore, UPSCALE, interpolate, input=str(fake_runtime.parent / "clip.mp4"))
+        job(interpolate, UPSCALE, sharpen, DEBAND, input=str(fake_runtime.parent / "clip.mp4"))
     )
 
-    assert [step["kind"] for step in plan["steps"]] == ["restore", "upscale", "interpolate"]
-    assert plan["steps"][2]["multiplier"] == 3
+    # The chain order is the backend's: deband, upscale, sharpen, interpolate.
+    assert [step["kind"] for step in plan["steps"]] == [
+        "deband",
+        "upscale",
+        "sharpen",
+        "interpolate",
+    ]
+    assert plan["steps"][2]["strength"] == 0.5
+    assert plan["steps"][3]["multiplier"] == 3
 
 
 def test_a_missing_input_video_is_named(fake_runtime: Path) -> None:
@@ -158,41 +184,41 @@ def test_a_model_with_a_fixed_input_size_cannot_take_whole_frames(fake_runtime: 
     assert "512×512" in failure.value.message
 
 
-def test_a_restore_step_with_no_mode_on_is_not_work(fake_runtime: Path) -> None:
+def test_a_standalone_class_requires_its_plugin(fake_runtime: Path) -> None:
+    (fake_runtime / "plugins" / "AddGrain.dll").unlink()
+
     with pytest.raises(BackendError) as failure:
-        build_plan(job({"kind": "restore"}, input=str(fake_runtime.parent / "clip.mp4")))
+        build_plan(
+            job({"kind": "grain", "strength": 4}, input=str(fake_runtime.parent / "clip.mp4"))
+        )
+
+    assert failure.value.code == "not-found"
+    assert "AddGrain.dll" in failure.value.message
+
+
+def test_a_denoise_step_without_a_model_is_not_work(fake_runtime: Path) -> None:
+    with pytest.raises(BackendError) as failure:
+        build_plan(job({"kind": "denoise"}, input=str(fake_runtime.parent / "clip.mp4")))
 
     assert failure.value.code == "bad-request"
+    assert "denoise" in failure.value.message
 
 
-def test_each_enabled_mode_requires_its_plugin(fake_runtime: Path) -> None:
-    (fake_runtime / "plugins" / "neo-f3kdb.dll").unlink()
-
+@pytest.mark.parametrize("kind", ["restore", "nonsense"])
+def test_a_kind_the_backend_does_not_know_is_a_malformed_job(fake_runtime: Path, kind: str) -> None:
     with pytest.raises(BackendError) as failure:
-        build_plan(
-            job(
-                {"kind": "restore", "deband": {"enabled": True}},
-                input=str(fake_runtime.parent / "clip.mp4"),
-            )
-        )
+        build_plan(job({"kind": kind}, input=str(fake_runtime.parent / "clip.mp4")))
 
-    assert failure.value.code == "not-found"
-    assert "neo-f3kdb.dll" in failure.value.message
+    assert failure.value.code == "bad-request"
+    assert f"unknown kind: {kind!r}" in failure.value.message
 
 
-def test_faces_needs_its_models(fake_runtime: Path) -> None:
-    (fake_runtime / "models" / "faces" / "yunet-merged.onnx").unlink()
+def test_a_denoise_step_saved_without_its_stream_count_gets_the_default(fake_runtime: Path) -> None:
+    denoise = {"kind": "denoise", "model": "drunet_color"}
 
-    with pytest.raises(BackendError) as failure:
-        build_plan(
-            job(
-                {"kind": "restore", "faces": {"enabled": True}},
-                input=str(fake_runtime.parent / "clip.mp4"),
-            )
-        )
+    plan = build_plan(job(denoise, input=str(fake_runtime.parent / "clip.mp4")))
 
-    assert failure.value.code == "not-found"
-    assert "yunet-merged.onnx" in failure.value.message
+    assert plan["steps"][0]["streams"] == 4
 
 
 def test_an_incomplete_runtime_stops_the_job_before_it_starts(fake_runtime: Path) -> None:
@@ -251,7 +277,7 @@ def test_a_number_out_of_range_is_a_malformed_job(fake_runtime: Path) -> None:
 
 
 def test_a_half_precision_model_is_marked_in_the_plan(fake_runtime: Path) -> None:
-    (fake_runtime / "models" / "half.onnx").write_bytes(_onnx([1, 3, "h", "w"], elem_type=10))
+    (fake_runtime / "models" / "half.onnx").write_bytes(onnx_model([1, 3, "h", "w"], elem_type=10))
 
     full = build_plan(job(UPSCALE, input=str(fake_runtime.parent / "clip.mp4")))
     half = build_plan(
@@ -266,14 +292,14 @@ def test_the_plan_tells_the_card_it_runs_on(
     fake_runtime: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("pipeline.render.plan.gpu_memory_mb", lambda: 8192)
-    denoise = {"kind": "restore", "model": "drunet_color", "denoiseML": {"enabled": True}}
+    denoise = {"kind": "denoise", "model": "drunet_color"}
 
     plan = build_plan(job(UPSCALE, denoise, input=str(fake_runtime.parent / "clip.mp4")))
 
     assert plan["gpu"] == {"memoryMb": 8192}
     # Every model is told too: each takes the streams that fit on that card.
     assert plan["steps"][0]["inference"]["memoryMb"] == 8192
-    assert plan["steps"][1]["denoise"]["inference"]["memoryMb"] == 8192
+    assert plan["steps"][1]["inference"]["memoryMb"] == 8192
 
 
 def test_a_card_that_does_not_say_its_memory_is_not_made_up(fake_runtime: Path) -> None:

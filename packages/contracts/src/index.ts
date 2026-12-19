@@ -18,4 +18,5 @@ export * from './playhead.js';
 export * from './processing.js';
 export * from './project.js';
 export * from './recipe.js';
+export * from './saved-chain.js';
 export * from './settings.js';

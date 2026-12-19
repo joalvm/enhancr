@@ -7,10 +7,11 @@ type SwitchFieldProps = {
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 };
 
 /** An on-or-off setting on one line: what it is on the left, the switch on the right. */
-export function SwitchField({ label, hint, checked, onChange }: SwitchFieldProps) {
+export function SwitchField({ label, hint, checked, onChange, disabled }: SwitchFieldProps) {
   return (
     <div
       data-part="switch-field"
@@ -24,7 +25,7 @@ export function SwitchField({ label, hint, checked, onChange }: SwitchFieldProps
           <span className="mt-0.5 block text-xs leading-snug text-muted">{hint}</span>
         )}
       </span>
-      <Switch label={label} checked={checked} onChange={onChange} />
+      <Switch label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </div>
   );
 }

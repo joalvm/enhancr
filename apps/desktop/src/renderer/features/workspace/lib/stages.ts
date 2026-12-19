@@ -34,22 +34,18 @@ export function after(step: JobStep, input: Facts, model: ModelInfo | undefined)
   return input;
 }
 
-/**
- * The source and what leaves every step, in order — the chain as the video
- * will live it. A step switched off hands on what it was given.
- */
+/** The source and what leaves every step, in order — the chain as the video will live it. */
 export function stages(
   probe: VideoProbe | null,
   steps: readonly JobStep[],
   catalog: readonly ModelInfo[] | null,
-  off: readonly string[] = [],
 ): Facts[] {
   const seen: Facts[] = [sourceFacts(probe)];
 
   for (const step of steps) {
     const before = seen.at(-1) ?? NO_FACTS;
     const model = catalog?.find((entry) => entry.id === ('model' in step ? step.model : null));
-    seen.push(off.includes(step.id) ? before : after(step, before, model));
+    seen.push(after(step, before, model));
   }
 
   return seen;

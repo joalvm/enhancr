@@ -13,6 +13,7 @@ type NumberInputProps = {
   /** The range the typed number has to fall in. */
   range: NumberRange;
   onChange: (value: number) => void;
+  disabled?: boolean;
 };
 
 const CONTROL =
@@ -29,7 +30,7 @@ function insideRange(typed: number, range: NumberRange): boolean {
  * A number one can type into. The text being typed is the user's until it
  * parses inside the range; "0." is allowed on the way to "0.5".
  */
-export function NumberInput({ label, value, range, onChange }: NumberInputProps) {
+export function NumberInput({ label, value, range, onChange, disabled }: NumberInputProps) {
   const { min, max, step = 1 } = range;
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
@@ -49,6 +50,7 @@ export function NumberInput({ label, value, range, onChange }: NumberInputProps)
       max={max}
       step={step}
       value={text}
+      disabled={disabled}
       onFocus={() => setEditing(true)}
       onBlur={() => {
         setEditing(false);

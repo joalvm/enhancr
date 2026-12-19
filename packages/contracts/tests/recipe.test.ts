@@ -15,10 +15,10 @@ const UPSCALE: JobStep = {
   numStreams: 4,
 };
 
-const RESTORE: JobStep = jobStepSchema.parse({
+const DENOISE: JobStep = jobStepSchema.parse({
   id: TWO,
-  kind: 'restore',
-  denoiseML: { enabled: true },
+  kind: 'denoise',
+  model: 'drunet_color',
 });
 
 describe('canonicalSteps', () => {
@@ -36,20 +36,14 @@ describe('canonicalSteps', () => {
 
   it('is the same for a chain written with other ids, or its fields in another order', () => {
     const rewritten = { model: 'm', numStreams: 4, tiling: false, kind: 'upscale', id: ONE };
-    const regrouped = {
-      kind: 'restore',
-      id: TWO,
-      deband: { cr: 64, cb: 64, y: 64, range: 15, enabled: false },
-      faces: { maxFaces: 4, fidelity: 0.5, enabled: false },
-      denoiseML: { sigma: 15, enabled: true },
-    };
+    const regrouped = { sigma: 15, model: 'drunet_color', kind: 'denoise', id: TWO };
 
     expect(canonicalSteps([rewritten])).toBe(canonicalSteps([{ ...rewritten, id: TWO }]));
-    expect(canonicalSteps([regrouped])).toBe(canonicalSteps([RESTORE]));
+    expect(canonicalSteps([regrouped])).toBe(canonicalSteps([DENOISE]));
   });
 
   it('keeps the order of the chain: the same steps the other way round are not the same chain', () => {
-    const chain = [UPSCALE, RESTORE];
+    const chain = [UPSCALE, DENOISE];
     const reversed = [...chain].reverse();
 
     expect(canonicalSteps(chain)).not.toBe(canonicalSteps(reversed));
@@ -58,7 +52,7 @@ describe('canonicalSteps', () => {
 
 describe('recipeId', () => {
   it('is the SHA-256 of the canonical steps, in hex, cut to 16 digits', async () => {
-    const chain = [UPSCALE, RESTORE];
+    const chain = [UPSCALE, DENOISE];
     const digest = createHash('sha256').update(canonicalSteps(chain)).digest('hex');
 
     expect(await recipeId(chain)).toBe(digest.slice(0, 16));
@@ -73,9 +67,9 @@ describe('recipeId', () => {
     expect(await recipeId([taller])).not.toBe(await recipeId([UPSCALE]));
   });
 
-  it('changes with a mode switched deep inside a step', async () => {
-    const withFaces = jobStepSchema.parse({ ...RESTORE, faces: { enabled: true } });
+  it('changes with a setting changed deep inside a step', async () => {
+    const quieter = jobStepSchema.parse({ ...DENOISE, sigma: 20 });
 
-    expect(await recipeId([withFaces])).not.toBe(await recipeId([RESTORE]));
+    expect(await recipeId([quieter])).not.toBe(await recipeId([DENOISE]));
   });
 });

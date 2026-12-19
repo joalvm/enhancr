@@ -59,8 +59,9 @@ La app está pensada para personas que nunca han restaurado un vídeo:
 - Todos los textos viven en `packages/i18n/src/lang/{en,es}/*.json` (7 namespaces tipados en
   compilación con `i18next` + `react-i18next`), con paridad exacta entre inglés y español probada
   en tests.
-- Cada paso se nombra por lo que le pasa al vídeo (*Limpiar imagen*, *Aumentar resolución*,
-  *Suavizar movimiento*, *Resultado*), nunca por su nombre técnico interno.
+- Cada opción se nombra por lo que le hace al vídeo (*Quitar ruido*, *Aumentar resolución*,
+  *Suavizar movimiento*), nunca por su nombre técnico interno, y lleva debajo una frase corta que
+  dice para qué sirve.
 - Cada ajuste tiene debajo una frase corta explicando qué hace. Los detalles técnicos (códec,
   calidad, tamaño de bloque, sensibilidad) se pliegan bajo **Avanzado**.
 - Números, tasas de fotogramas, tamaños y horas se formatean con `Intl` usando el idioma activo:
@@ -79,9 +80,11 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
   Resultado*, zoom y *Previsualizar (P)*; imagen sobre `#000`; transporte con el tramo
   previsualizado marcado en la línea de tiempo; tira de la cola de 48 px con el trabajo en curso y
   *Pausar cola*. A la derecha el inspector: cabecera *Mejoras · N pasos* con el selector de
-  preajustes, tarjeta de *Entrada*, una frase mientras no hay mejoras, una tarjeta por paso (asa,
-  icono, nombre y debajo el resumen con el chip de cambio `1080p → 4K` al final, interruptor) que se
-  despliega en su editor, *Añadir mejora* y al pie *Salida*.
+  preajustes, tarjeta de *Entrada*, las ocho opciones siempre a la vista y en orden fijo —una fila
+  cada una: interruptor, nombre con la frase de para qué sirve y un chevron al extremo derecho que
+  despliega sus ajustes; apagada, la fila enseña deshabilitados los valores con los que arranca;
+  la que no sirve para este vídeo se ve en gris y dice por qué— y
+  al pie *Salida*.
 - **Cola** — la cola abierta ocupa el cuerpo entero: cabecera con resumen, *Pausar cola*,
   *Quitar terminados* y *Al terminar*; tarjetas arrastrables con miniatura, receta, píldora de
   estado y barra; a la derecha el detalle del trabajo elegido —o del último que corrió— con cifra
@@ -91,7 +94,7 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 
 - **Preajustes** — un selector en la cabecera del inspector, nada más: son la manera rápida de
   configurar la cola de mejoras. *Restaurar video antiguo*, *Ampliar a 4K*, *Movimiento más
-  fluido* y *Anime y dibujo* cargan su cadena al elegirlos; tocar un paso lo vuelve
+  fluido* y *Anime y dibujo* cargan su cadena al elegirlos; tocar una opción lo vuelve
   *Personalizado*. Cada parte cae sola cuando el vídeo no la necesita (un 4K no se amplía, un vídeo
   a 60 fps no se suaviza), y un preajuste que no tiene nada que hacer en este vídeo se ve bloqueado
   con su motivo.
@@ -120,6 +123,6 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 5. Layout: barra de título custom (44 px), escenario a la izquierda que cede altura antes que
    nada, inspector a la derecha (380–420 px). Sin barra lateral ni barra de estado. Cada dato vive
    en un solo sitio.
-6. **Salida siempre abajo.** El inspector desplaza la cadena y mantiene *Salida* y los botones
+6. **Salida siempre abajo.** El inspector desplaza las opciones y mantiene *Salida* y los botones
    fijos al pie.
 7. Agnóstica al vídeo: cualquier formato, resolución, orientación o fps.

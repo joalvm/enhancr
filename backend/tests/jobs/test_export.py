@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from support.backend import Backend, running_processes
+from support.backend import Backend, processes_left
 from support.blocks import a_block
 from support.clips import (
     audio_of,
@@ -246,7 +246,7 @@ def test_an_export_stopped_while_it_composes_leaves_no_file(tmp_path: Path) -> N
         "error": {"code": "cancelled", "message": "Cancelled by the user"},
     }
     assert not out.exists() or list(out.iterdir()) == []
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []
 
 
 def test_what_an_export_cannot_cut_is_refused_when_asked_before_anything_runs(

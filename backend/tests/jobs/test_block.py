@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from support.backend import Backend, running_processes
+from support.backend import Backend, processes_left
 from support.blocks import BLOCK, RECIPE, a_block
 from support.clips import dimensions, fps_of, frame_luma, frames_of, make_clip, video_of
-from test_job import INTERPOLATE, UPSCALE, restore_step
+from test_job import INTERPOLATE, SHARPEN, UPSCALE
 
 pytestmark = [
     pytest.mark.gpu,
@@ -52,7 +52,7 @@ def test_a_block_leaves_a_master_with_its_own_frames_its_copy_and_the_manifest_w
     asked = a_block(
         source=str(counter(tmp_path / "counter.avi")),
         folder=str(folder),
-        steps=[restore_step("sharpen")],
+        steps=[SHARPEN],
     )
 
     with Backend() as backend:
@@ -154,4 +154,4 @@ def test_a_block_stopped_while_it_renders_leaves_no_file_and_no_manifest(tmp_pat
         backend.close()  # the app quitting while the block renders
 
     assert list(folder.iterdir()) == []
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []

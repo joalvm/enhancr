@@ -1,6 +1,5 @@
 import { framesOf } from '../../../media/format';
 import { previewRange } from '../lib/preview';
-import { onSteps } from '../lib/steps';
 import { blockOfVideo } from '../lib/submit-block';
 import type { ViewActions, WorkspaceDeps } from '../workspace.slice';
 import type { GetState, SetState } from './store-api';
@@ -37,11 +36,11 @@ export function viewActions(set: SetState, get: GetState, deps: WorkspaceDeps): 
     },
 
     startPreview: (frame) => {
-      const { source, probe, steps, off, output } = get();
+      const { source, probe, steps, output } = get();
       const total = probe === null ? null : framesOf(probe);
       const fps = probe?.fps ?? null;
 
-      const blocked = blockOfVideo(probe, steps, off, true) !== null;
+      const blocked = blockOfVideo(probe, steps, true) !== null;
 
       if (source === null || total === null || fps === null || blocked) {
         return;
@@ -53,11 +52,12 @@ export function viewActions(set: SetState, get: GetState, deps: WorkspaceDeps): 
         return;
       }
 
+      // The chain goes as it stands: only the options that are on are in it.
       const spec = {
         id: crypto.randomUUID(),
         inputPath: source,
         output,
-        steps: onSteps(steps, off),
+        steps,
         createdAt: Date.now(),
       };
 

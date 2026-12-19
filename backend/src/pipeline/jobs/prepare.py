@@ -53,20 +53,6 @@ def _inferences(plan: dict[str, Any]) -> Iterator[tuple[dict[str, Any], str, int
         if "inference" in step:
             yield step["inference"], step["model"], step["streams"]
 
-        if step["kind"] != "restore":
-            continue
-
-        if step["denoise"]["enabled"]:
-            yield (
-                step["denoise"]["inference"],
-                step["denoise"]["inference"]["modelId"],
-                step["denoise"]["streams"],
-            )
-
-        if step["faces"]["enabled"]:
-            yield step["faces"]["det"], "YuNet face detection", 1
-            yield step["faces"]["face"], "CodeFormer face restoration", 1
-
 
 def _compile_or_fallback(  # noqa: PLR0913, PLR0917 — internal helper keeping job_id/channel explicit
     inference: dict[str, Any],

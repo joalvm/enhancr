@@ -10,11 +10,16 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
+import deband
+import denoise
+import grain
 import numpy as np
-import restore
+import sharpen
+import spatial
+import temporal
 import vapoursynth as vs
 from color import Color, to_rgb, to_yuv
-from inference import infer, pad, unpad, writable_plane
+from inference import infer, load_plugin, pad, unpad, writable_plane
 from stream_fit import MB_PER_MEGAPIXEL
 from upscale import upscale
 from vapoursynth import core
@@ -63,6 +68,11 @@ def resume(saved: dict[str, Any], first: vs.VideoFrame) -> vs.VideoNode:
 def apply(
     step: dict[str, Any], clip: vs.VideoNode, color: Color, source: vs.VideoNode
 ) -> vs.VideoNode:
+    # A filter pass names the plugin it needs; loading is idempotent, so chains that repeat
+    # one stay safe. Every module's own apply starts straight at its filter.
+    for path in (step.get("plugins") or {}).values():
+        load_plugin(path)
+
     step_filter = _STEPS.get(step["kind"])
     if step_filter is None:
         raise ValueError(f"Unsupported step kind: {step['kind']}")
@@ -226,5 +236,10 @@ def _y4m_depth(bits: int) -> int:
 _STEPS: dict[str, Step] = {
     "upscale": upscale,
     "interpolate": _interpolate,
-    "restore": restore.apply,
+    "deband": deband.apply,
+    "temporal": temporal.apply,
+    "denoise": denoise.apply,
+    "spatial": spatial.apply,
+    "sharpen": sharpen.apply,
+    "grain": grain.apply,
 }

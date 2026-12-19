@@ -3,7 +3,7 @@ import type { PresetId } from '../workspace.slice';
 import type { Facts } from './facts';
 import { type RateLimit, rateLimit, smoothest } from './frame-rate';
 import { defaultSize, type SizeLimit, sizeLimit, sizesOffered } from './output-size';
-import { newInterpolate, newRestore, newUpscale } from './steps';
+import { newDeband, newDenoise, newInterpolate, newTemporal, newUpscale } from './steps';
 
 /** What a preset is made from: the models there are, the user's defaults, and the video as it is. */
 export type PresetInput = {
@@ -36,9 +36,9 @@ function modelFor(catalog: readonly ModelInfo[] | null, wanted: Wanted): ModelIn
   return like.find((model) => model.installed) ?? like[0];
 }
 
-/** Cleans up, with or without banding smoothed; refused while there is no clean-up model. */
+/** Calms flicker, cleans the noise, and — for old tapes — smooths the banding; refused while there is no clean-up model. */
 function cleaned(deband: boolean): Part {
-  return ({ catalog }) => {
+  return ({ catalog, settings }) => {
     const model =
       modelFor(catalog, { category: 'restore', use: 'colorVideo' }) ??
       modelFor(catalog, { category: 'restore' });
@@ -47,15 +47,9 @@ function cleaned(deband: boolean): Part {
       return 'needsModel';
     }
 
-    const base = newRestore(model.id);
+    const fixes: JobStep[] = deband ? [newDeband(), newTemporal()] : [newTemporal()];
 
-    return [
-      {
-        ...base,
-        temporal: { ...base.temporal, enabled: true },
-        deband: { ...base.deband, enabled: deband },
-      },
-    ];
+    return [...fixes, newDenoise(model.id, settings)];
   };
 }
 

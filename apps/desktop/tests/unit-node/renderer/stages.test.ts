@@ -12,7 +12,7 @@ import {
   knownFacts,
   stages,
 } from '../../../src/renderer/features/workspace/lib/stages';
-import { newRestore } from '../../../src/renderer/features/workspace/lib/steps';
+import { newSharpen } from '../../../src/renderer/features/workspace/lib/steps';
 
 const PROBE: VideoProbe = {
   path: 'C:/v/clip.mp4',
@@ -68,7 +68,8 @@ const smooth = {
   numStreams: 4,
 } satisfies InterpolateStep;
 
-const cleanup = newRestore('drunet');
+/** A pass that touches neither the size nor the rate — the chain carries it through unchanged. */
+const untouched = { ...newSharpen(), id: '33333333-3333-4333-8333-333333333333' };
 
 describe('what the video is before anything is done to it', () => {
   it('is nothing until the backend has read it', () => {
@@ -120,8 +121,8 @@ describe('what leaves one enhancement', () => {
     expect(after(smooth, SD, undefined)).toEqual({ ...SD, fps: 48, frames: 2844 });
   });
 
-  it('is the same after a clean-up', () => {
-    expect(after(cleanup, SD, undefined)).toBe(SD);
+  it('is the same after a pass that changes no size or rate', () => {
+    expect(after(untouched, SD, undefined)).toBe(SD);
   });
 
   it('keeps whatever was already not known', () => {
@@ -138,7 +139,7 @@ describe('the chain as the video will live it', () => {
   it('hands what leaves one enhancement to the next', () => {
     const { model, step } = upscaleOf(2);
 
-    expect(stages(PROBE, [step, smooth, cleanup], [model])).toEqual([
+    expect(stages(PROBE, [step, smooth, untouched], [model])).toEqual([
       SD,
       { ...SD, width: 1708, height: 960 },
       { width: 1708, height: 960, fps: 48, frames: 2844 },

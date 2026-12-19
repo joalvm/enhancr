@@ -4,7 +4,7 @@ type SwitchProps = {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 };
 
 /** On or off, with one state name: "checked". */

@@ -9,8 +9,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pytest
 
-from pipeline import runtime
-from support.backend import Backend, running_processes, spec, upscale_spec
+from support.backend import Backend, processes_left, running_processes, spec, upscale_spec
 from support.clips import (
     audio_of,
     dimensions,
@@ -37,26 +36,8 @@ pytestmark = [
 
 UPSCALE = {"kind": "upscale", "model": "2x-LiveActionV1", "tiling": False}
 INTERPOLATE = {"kind": "interpolate", "model": "rife-4.26", "multiplier": 2, "sceneDetection": True}
-RESTORE_SETTINGS = {
-    "deband": {"range": 15, "y": 64, "cb": 64, "cr": 64},
-    "temporal": {"thsad": 400, "blockSize": 16},
-    "denoiseML": {"sigma": 15},
-    "spatial": {"sigma": 2, "blockSize": 16},
-    "sharpen": {"strength": 0.4},
-    "grain": {"strength": 20, "seed": 1},
-    "faces": {"fidelity": 0.5, "maxFaces": 4},
-}
-
-
-def restore_step(*modes: str) -> dict[str, Any]:
-    return {
-        "kind": "restore",
-        "model": "drunet_deblocking",
-        **{
-            mode: {"enabled": mode in modes, **settings}
-            for mode, settings in RESTORE_SETTINGS.items()
-        },
-    }
+SHARPEN = {"kind": "sharpen", "strength": 0.4}
+GRAIN = {"kind": "grain", "strength": 20, "seed": 1}
 
 
 class Job:
@@ -145,32 +126,12 @@ def test_an_upscale_job_is_accepted_at_once_and_reports_its_progress(tmp_path: P
     assert [stream["codec_name"] for stream in audio_of(output)] == ["aac"]
 
 
-@pytest.mark.parametrize("mode", list(RESTORE_SETTINGS))
-def test_each_restore_mode_works_on_its_own(tmp_path: Path, mode: str) -> None:
-    if mode == "faces" and not (runtime.models_dir() / "faces" / "yunet-merged.onnx").exists():
-        pytest.skip("the face models are not installed in the runtime")
-
-    source = make_clip(tmp_path / "clip.mp4", audio="aac")
-    out = tmp_path / "out"
-
-    with Backend() as backend:
-        output = finishes(backend, spec(source, out, [restore_step(mode)]), out, "clip_enhancr.mkv")
-
-    assert frames_of(output) == frames_of(source)
-    assert dimensions(output) == dimensions(source)
-    assert len(audio_of(output)) == 1
-    # The picture is still a picture: none of the modes flattens it.
-    assert float(gray_frames(output, 2)[0].std()) > 20
-
-
 def test_sharpen_alone_keeps_the_picture_it_was_given(tmp_path: Path) -> None:
     source = make_clip(tmp_path / "clip.mp4")
     out = tmp_path / "out"
 
     with Backend() as backend:
-        output = finishes(
-            backend, spec(source, out, [restore_step("sharpen")]), out, "clip_enhancr.mkv"
-        )
+        output = finishes(backend, spec(source, out, [SHARPEN]), out, "clip_enhancr.mkv")
 
     before = gray_frames(source, 1)[0].astype(np.float32)
     after = gray_frames(output, 1)[0].astype(np.float32)
@@ -184,9 +145,7 @@ def test_grain_actually_adds_grain(tmp_path: Path) -> None:
     out = tmp_path / "out"
 
     with Backend() as backend:
-        output = finishes(
-            backend, spec(still, out, [restore_step("grain")]), out, "still_enhancr.mkv"
-        )
+        output = finishes(backend, spec(still, out, [GRAIN]), out, "still_enhancr.mkv")
 
     frames = gray_frames(output, 4).astype(np.float32)
     # On a still source, only grain can make one frame differ from the next.
@@ -276,7 +235,7 @@ def test_cancelling_stops_the_render_and_leaves_nothing_behind(tmp_path: Path) -
         )
 
     assert [path.name for path in out.iterdir()] == ["next_enhancr.mkv"]
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []
 
 
 def test_a_backend_that_dies_takes_its_render_with_it(tmp_path: Path) -> None:
@@ -291,12 +250,7 @@ def test_a_backend_that_dies_takes_its_render_with_it(tmp_path: Path) -> None:
         assert running_processes("VSPipe.exe", "ffmpeg.exe") != []
         backend.kill()  # what the app does when it quits mid-render
 
-    deadline = time.monotonic() + 15
-    while running_processes("VSPipe.exe", "ffmpeg.exe") and time.monotonic() < deadline:
-        # timing-policy: polling Windows process list after killing backend job object
-        time.sleep(0.2)
-
-    assert running_processes("VSPipe.exe", "ffmpeg.exe") == []
+    assert processes_left("VSPipe.exe", "ffmpeg.exe") == []
 
 
 def test_a_job_whose_video_vanished_is_refused_with_its_name(tmp_path: Path) -> None:

@@ -42,12 +42,18 @@ const kindsOf = (facts: Facts, preset: 'vhs' | 'anime') =>
   presetSteps(preset, input(CATALOG, facts))?.map((step) => step.kind);
 
 describe('a preset', () => {
-  it('restores old video: cleans up, enlarges it, then makes the motion smoother', () => {
+  it('restores old video: calms flicker, cleans the noise, enlarges it, then smooths the motion', () => {
     const steps = presetSteps('vhs', input(CATALOG));
 
-    expect(steps?.map((step) => step.kind)).toEqual(['restore', 'upscale', 'interpolate']);
-    expect(steps?.[1]).toMatchObject({ model: LIVE_2X.id, size: 1080 });
-    expect(steps?.[2]).toMatchObject({ model: RIFE.id, multiplier: 2, sceneDetection: true });
+    expect(steps?.map((step) => step.kind)).toEqual([
+      'temporal',
+      'denoise',
+      'upscale',
+      'interpolate',
+    ]);
+    expect(steps?.[1]).toMatchObject({ kind: 'denoise', model: DENOISE.id, sigma: 15 });
+    expect(steps?.[2]).toMatchObject({ model: LIVE_2X.id, size: 1080 });
+    expect(steps?.[3]).toMatchObject({ model: RIFE.id, multiplier: 2, sceneDetection: true });
   });
 
   it('enlarges to 4K with a single step, whatever the model', () => {
@@ -56,21 +62,28 @@ describe('a preset', () => {
     expect(presetSteps('uhd', input(CATALOG))).toEqual([
       expect.objectContaining({ kind: 'upscale', model: LIVE_2X.id, size: 2160 }),
     ]);
-    expect(presetSteps('uhd', input([...CATALOG, four]))?.map((step) => step.model)).toEqual([
-      four.id,
+    expect(presetSteps('uhd', input([...CATALOG, four]))).toEqual([
+      expect.objectContaining({ kind: 'upscale', model: four.id }),
     ]);
   });
 
   it('cleans anime with banding smoothed and enlarges it with an anime model', () => {
     const steps = presetSteps('anime', input(CATALOG));
 
-    expect(steps?.[0]).toMatchObject({ kind: 'restore', deband: { enabled: true } });
-    expect(steps?.[1]).toMatchObject({ model: ANIME_2X.id, size: 1080 });
+    expect(steps?.map((step) => step.kind)).toEqual(['deband', 'temporal', 'denoise', 'upscale']);
+    expect(steps?.[2]).toMatchObject({ kind: 'denoise', model: DENOISE.id });
+    expect(steps?.[3]).toMatchObject({ model: ANIME_2X.id, size: 1080 });
   });
 
   it('cannot be loaded while a model it needs is missing', () => {
     expect(presetBlock('smooth', input([DENOISE, LIVE_2X]))).toBe('needsModel');
     expect(presetBlock('vhs', input(null))).toBe('needsModel');
+  });
+
+  it('cannot be loaded without a model to clean the noise, however complete the rest is', () => {
+    // The enlarger and the smoother are there: the clean-up alone is missing.
+    expect(presetBlock('anime', input([ANIME_2X]))).toBe('needsModel');
+    expect(presetSteps('vhs', input([LIVE_2X, RIFE]))).toBeNull();
   });
 
   it('cannot be loaded until a video is read, because its steps follow from the video', () => {
@@ -88,9 +101,9 @@ describe('a preset', () => {
   });
 
   it('leaves out the part a video has no use for, and keeps the rest', () => {
-    expect(kindsOf(UHD, 'vhs')).toEqual(['restore', 'interpolate']);
-    expect(kindsOf(UHD, 'anime')).toEqual(['restore']);
-    expect(kindsOf({ ...SD, fps: 60 }, 'vhs')).toEqual(['restore', 'upscale']);
+    expect(kindsOf(UHD, 'vhs')).toEqual(['temporal', 'denoise', 'interpolate']);
+    expect(kindsOf(UHD, 'anime')).toEqual(['deband', 'temporal', 'denoise']);
+    expect(kindsOf({ ...SD, fps: 60 }, 'vhs')).toEqual(['temporal', 'denoise', 'upscale']);
   });
 
   it('gives every step its own id', () => {
