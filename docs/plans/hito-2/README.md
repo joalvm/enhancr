@@ -1,10 +1,11 @@
 # Hito 2: el editor
 
 Un editor de vídeo básico con IA, gratuito y local, sin cuentas ni telemetría, con el nivel de las
-funciones premium de CapCut. Este hito entrega la pantalla estándar de editor, una línea de tiempo
-con zoom hasta el fotograma, cambiar la relación de aspecto y reencuadrar, y el procesado automático
-que se ve antes de exportar. Se apoya en la base del [hito 1](../hito-1/README.md), ya hecho. Cada
-plan sale de `main` con el anterior ya fusionado, y vuelve a `main` con su propio PR, en squash.
+funciones premium de CapCut. Este hito entrega la base del editor —proyecto, material procesado y
+exportación—, la pantalla estándar de editor, una línea de tiempo con zoom hasta el fotograma,
+cambiar la relación de aspecto y reencuadrar, las mejoras de IA como opciones individuales y el
+procesado automático que se ve antes de exportar. Cada plan sale de `main` con el anterior ya
+fusionado, y vuelve a `main` con su propio PR, en squash.
 
 ## Lo que manda en todo el hito
 
@@ -18,17 +19,18 @@ plan sale de `main` con el anterior ya fusionado, y vuelve a `main` con su propi
 
 | Orden | Plan                                                                 | Entrega                                                                                                                                                                                      | Prerrequisitos                                     | Estado    |
 | ----- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------- |
-| 1     | [pantalla-del-editor.md](pantalla-del-editor.md)                     | Medios, escenario e inspector; línea de tiempo con zoom al fotograma; cabezal y reproducción; cortes con deshacer; exportar; lienzo y encuadre; diseño al día                             | —                                                  | pendiente |
-| 2     | [procesado-visible.md](procesado-visible.md)                         | El proyecto pide su procesado; lo hecho se ve en el escenario; estados en la línea de tiempo y en la opción; al cerrar se suelta lo que no se usa; fuera la vista previa por tramo          | 1                                                  | pendiente |
-| 3     | [exportar-y-proyectos.md](exportar-y-proyectos.md)                   | Pantalla de Proyectos; diálogo de exportar con cancelar, confirmación y «Al terminar»; fuera la cola entera, de la pantalla, el contrato, main, el backend y los papeles                     | 2                                                  | pendiente |
-| 4     | [validacion-y-medidas.md](validacion-y-medidas.md)                   | Un segmento es el mismo vídeo; tiempos y disco; reproducción; límites con su motivo                                                                                                         | del 1 al 3                                        | pendiente |
-| 5     | [ajustes-y-modelos.md](ajustes-y-modelos.md)                         | Un control para el tema, cada dato en un sitio, Ajustes en cuatro grupos, Modelos explica y muestra la preparación, la opción avisa si su modelo se preparará la primera vez                 | 3 (el diálogo de exportar)                         | pendiente |
-| 6     | [accesibilidad.md](accesibilidad.md)                                 | Contraste medido de las piezas nuevas, un anuncio por cosa que termina o falla, atajos a la vista                                                                                           | 1, 2 y 5 (el grupo General)                        | pendiente |
-| 7     | [preajustes-propios.md](preajustes-propios.md)                       | Guardar la cadena como preajuste, elegirlo, renombrarlo y borrarlo                                                                                                                          | 1                                                  | pendiente |
-| 8     | [escritorio-nativo.md](escritorio-nativo.md)                         | Avance en la barra de tareas, aviso del sistema al terminar o fallar, abrir con enhancr, la ventana recuerda su sitio                                                                       | 3 y 6 (los anuncios)                               | pendiente |
-| 9     | [instalador.md](instalador.md)                                       | Decisión medida del runtime, `pnpm dist`, pantalla que guía sin runtime, asociaciones y actualizaciones                                                                                     | 8, fase 3 (para su fase 4)                         | pendiente |
+| 2     | [opciones-individuales.md](opciones-individuales.md)                 | Ocho clases de paso en el contrato y en el backend; lista de ocho opciones con casilla y chevron; fuera `restore`; opción bloqueada con su motivo                                           | —                                                  | hecho     |
+| 3     | [pantalla-del-editor.md](pantalla-del-editor.md)                     | Medios, escenario e inspector; línea de tiempo con zoom al fotograma; cabezal y reproducción; cortes con deshacer; exportar; lienzo y encuadre; diseño al día                             | 2                                                  | pendiente |
+| 4     | [procesado-visible.md](procesado-visible.md)                         | El proyecto pide su procesado; lo hecho se ve en el escenario; estados en la línea de tiempo y en la opción; al cerrar se suelta lo que no se usa; fuera la vista previa por tramo          | 3                                                  | pendiente |
+| 5     | [exportar-y-proyectos.md](exportar-y-proyectos.md)                   | Pantalla de Proyectos; diálogo de exportar con cancelar, confirmación y «Al terminar»; fuera la cola entera, de la pantalla, el contrato, main, el backend y los papeles                     | 4                                                  | pendiente |
+| 6     | [validacion-y-medidas.md](validacion-y-medidas.md)                   | Un segmento es el mismo vídeo; tiempos y disco; reproducción; límites con su motivo                                                                                                         | del 2 al 5                                        | pendiente |
+| 7     | [ajustes-y-modelos.md](ajustes-y-modelos.md)                         | Un control para el tema, cada dato en un sitio, Ajustes en cuatro grupos, Modelos explica y muestra la preparación, la opción avisa si su modelo se preparará la primera vez                 | 2 (los paneles) y 5 (el diálogo de exportar)       | pendiente |
+| 8     | [accesibilidad.md](accesibilidad.md)                                 | Contraste medido de las piezas nuevas, un anuncio por cosa que termina o falla, atajos a la vista                                                                                           | 3, 4 y 7 (el grupo General)                        | pendiente |
+| 9     | [preajustes-propios.md](preajustes-propios.md)                       | Guardar la cadena como preajuste, elegirlo, renombrarlo y borrarlo                                                                                                                          | 2 y 3                                              | pendiente |
+| 10    | [escritorio-nativo.md](escritorio-nativo.md)                         | Avance en la barra de tareas, aviso del sistema al terminar o fallar, abrir con enhancr, la ventana recuerda su sitio                                                                       | 5 y 8 (los anuncios)                               | pendiente |
+| 11    | [instalador.md](instalador.md)                                       | Decisión medida del runtime, `pnpm dist`, pantalla que guía sin runtime, asociaciones y actualizaciones                                                                                     | 10, fase 3 (para su fase 4)                        | pendiente |
 
-Del 1 al 4 van en orden: cada uno monta sobre el anterior. Del 5 al 7 son pulido del editor y
+Del 3 al 6 van en orden: cada uno monta sobre el anterior. Del 7 al 9 son pulido del editor y
 pueden ir en cualquier orden entre sí, respetando sus prerrequisitos.
 
 ## Deudas
@@ -106,6 +108,6 @@ Abiertas por las opciones individuales:
   `legs.py` y `sizing.py` pueden importarlo sin que ningún gate lo vea.
 - El fixture `fake_runtime` vive dos veces (`test_plan.py` y `test_plan_classes.py`): un `conftest`
   lo tendría una vez.
-- Los planes hechos del hito 1 se quedan con sus fases marcadas, y `pnpm plans` los vuelve a
+- Los planes ya hechos se quedan con sus fases marcadas, y `pnpm plans` los vuelve a
   evaluar en cada `pnpm verify`: cuando un plan cambie lo que una de sus líneas afirma, se corrige
   esa línea del plan hecho, o se decide que el gate deje de mirar los planes en `hecho`.
