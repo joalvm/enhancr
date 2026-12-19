@@ -17,9 +17,9 @@ es una opinión.
    título y objetivo: explican por qué esta se corta donde se corta. Por rangos y con búsqueda;
    un archivo entero solo si se va a reescribir. Lo leído ocupa el contexto, y un reinicio obliga
    a releerlo.
-3. En el índice del hito: ningún prerrequisito pendiente. El terminado ya no está —se borró al
-   terminar (abajo)—; lo que sigue en la tabla es lo que falta. Antes de gastar se dice cuánto
-   pesa el plan, en fases y líneas: si es el mayor de su hito, se dice entonces.
+3. En el índice del hito: ningún prerrequisito pendiente; los hechos están en la tabla, marcados.
+   Antes de gastar se dice cuánto pesa el plan, en fases y líneas: si es el mayor de su hito, se
+   dice entonces.
 4. Tomar la **primera fase sin marcar**. Nada de fases posteriores, aunque parezca obvio.
 5. Su bloque `check` debe fallar entero; el gate no evalúa fases sin marcar, así que se
    comprueba a mano (un `ls` o una búsqueda por línea). Si falta, se escribe ahora: escrito
@@ -88,7 +88,7 @@ En orden:
    cleanup, nada vivo tras cerrar la vista.
 3. Mutaciones sobre lo que la fase escribió (`testing`), y una prueba para cada mutante vivo.
 4. Marcar `[x]` la fase y ajustar la fila del índice: la fila **siempre** refleja las marcas
-   (`pendiente` sin marcas, `en curso` con alguna).
+   (`pendiente` sin marcas, `en curso` con alguna, `hecho` con todas).
 5. **verify** entero, ya con la marca: es lo que hace correr el bloque `check` de la fase.
 6. Un commit por fase (`git-workflow`) cuando el usuario pida commitear.
 7. Reindexar la memoria de código si cambió mucho código.
@@ -96,13 +96,14 @@ En orden:
 
 ## Plan terminado
 
-Un plan terminado no se queda en el proyecto: lo que importa ya está en el código, en los tests y
-en el historial. Con la última fase marcada, su `verify` en verde y su commit:
+Un plan terminado se queda como registro de lo hecho. Con la última fase marcada, su `verify` en
+verde y su commit:
 
 1. Las deudas que sigan abiertas en su sección pasan al índice del hito
    (`docs/plans/<hito>/README.md`), una línea cada una: no se arreglan ni se pierden.
-2. El plan se borra, con su fila del índice. Que un plan ya no esté es lo único que dice que se
-   hizo.
+2. Su fila del índice pasa a `hecho`. Las fases marcadas y esa fila son lo que dice que se hizo.
+3. Sus fases marcadas siguen pasando por el gate: cuando un plan posterior cambie lo que una
+   línea afirma, esa línea se corrige en el plan hecho.
 
 ## Fallos típicos
 
@@ -120,4 +121,4 @@ en el historial. Con la última fase marcada, su `verify` en verde y su commit:
 | Tocar código tras el `verify`                | El verify se repite, minutos de más              |
 | Leer archivos y registros enteros            | Contexto lleno: reinicio y releer                |
 | Paquete o capa que el plan no pide           | Alcance que nadie pidió ni revisó                |
-| Un plan terminado que sigue en `docs/plans`  | Basura que hay que leer para saber que no aplica |
+| Borrar un plan terminado                     | El avance deja de verse: parece que no se hizo   |
