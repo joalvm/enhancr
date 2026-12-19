@@ -4,15 +4,15 @@
 
 A desktop app that enhances your videos with AI on your own computer, without uploading anything to the cloud.
 
-With **enhancr** you can clean up noisy or heavily compressed videos, double their resolution and make motion smoother. Chain those enhancements in whatever order you like.
+With **enhancr** you can clean up noisy or heavily compressed videos, increase their resolution and make motion smoother, switching on one by one the enhancements you need.
 
 ---
 
 ## What you can do with your videos
 
-### Clean up the picture
+### Clean up the picture, one fix at a time
 
-Restore old videos, footage shot in low light, or files that were compressed too hard. Turn on only what you need:
+Restore old videos, footage shot in low light, or files that were compressed too hard. Each fix is an option of its own, with its switch:
 
 - **Remove noise** with AI (`DRUNet` for color video, compression deblocking, or black and white).
 - **Reduce flicker** between frames.
@@ -30,9 +30,9 @@ Double the size of the video (`2×`) while keeping edges sharp and textures natu
 
 Generate in-between frames (`2×`, `3×` or `4×`) with **RIFE 4.26**. Scene cuts are detected automatically, so two different shots are never blended together.
 
-### Chain enhancements your way
+### Switch on what you need
 
-Combine several steps in one job, for example _Clean up → Upscale → Smooth motion_. Reorder them freely, and before you start, see at a glance how the resolution and frame rate will change.
+The eight options are always in view, in the order the video goes through them. Switch on the ones you want, or start from a preset (_Restore old video_, _Upscale to 4K_, _Smoother motion_, _Anime and drawings_). Before you start, see at a glance how the resolution and frame rate will change. An option your video has no use for, or whose model is missing, is greyed out and says why.
 
 ---
 
