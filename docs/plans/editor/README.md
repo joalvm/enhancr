@@ -19,7 +19,6 @@ vuelve a `main` con su propio PR, en squash. El hito `rediseno` ya está cerrado
 
 | Orden | Plan                                                                 | Entrega                                                                                                                                                                                      | Prerrequisitos                                     | Estado    |
 | ----- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------- |
-| 2     | [opciones-individuales.md](opciones-individuales.md)                 | Ocho clases de paso en el contrato y en el backend; lista de ocho opciones con casilla y chevron; fuera `restore`; opción bloqueada con su motivo                                           | —                                                  | en curso  |
 | 3     | [pantalla-del-editor.md](pantalla-del-editor.md)                     | Medios, escenario e inspector; línea de tiempo con zoom al fotograma; cabezal y reproducción; cortes con deshacer; exportar; lienzo y encuadre; diseño al día                             | 2                                                  | pendiente |
 | 4     | [procesado-visible.md](procesado-visible.md)                         | El proyecto pide su procesado; lo hecho se ve en el escenario; estados en la línea de tiempo y en la opción; al cerrar se suelta lo que no se usa; fuera la vista previa por tramo          | 3                                                  | pendiente |
 | 5     | [exportar-y-proyectos.md](exportar-y-proyectos.md)                   | Pantalla de Proyectos; diálogo de exportar con cancelar, confirmación y «Al terminar»; fuera la cola entera, de la pantalla, el contrato, main, el backend y los papeles                     | 4                                                  | pendiente |
@@ -102,3 +101,22 @@ Abiertas por el plan de los cimientos, ya hecho:
   lleva registro. Llega con el diálogo de exportar.
 - Un archivo a medias queda en el disco si se cierra la app mientras componía una exportación hacia
   una carpeta que el proyecto nombre: al arrancar solo se barre la carpeta de salida de la app.
+
+Abiertas por el plan de las opciones individuales, ya hecho:
+
+- La categoría de modelo `restore` (`modelCategorySchema`, el catálogo del backend y la pantalla de
+  modelos) nombra a la familia de denoisers. Renombrarla es un cambio de contrato y de catálogo que
+  ningún plan pide.
+- `shell/job-summary.ts` importa el barrel de `features/workspace` y reexporta `modelFor` a la cola
+  vieja: transitorio hasta que la cola salga con `exportar-y-proyectos`.
+- `packages/contracts/src/saved-chain.ts` solo existe para leer los proyectos que una versión
+  anterior guardó con el paso agrupado: cada arreglo encendido vuelve como paso propio. Sale cuando
+  ya no quede ninguno en disco. La cola vieja, en cambio, se descarta al leerse.
+- Una opción encendida que dejó de servir al vídeo —se cargó otro, o su tamaño se pasó del tope— no
+  se marca en su fila: solo lo dice el pie al mandar.
+- A 1360×860 caben la tarjeta del vídeo y las ocho filas del inspector; en el tamaño mínimo de
+  ventana (1024×640) el inspector se desplaza para enseñarlas todas.
+- El import-linter solo vigila `plan.py` y `plan_inputs.py` frente a VapourSynth: `enhance.py`,
+  `legs.py` y `sizing.py` pueden importarlo sin que ningún gate lo vea.
+- El fixture `fake_runtime` vive dos veces (`test_plan.py` y `test_plan_classes.py`): un `conftest`
+  lo tendría una vez.
