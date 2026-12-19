@@ -35,6 +35,9 @@ Siempre aparte: **cada clase de error**, sola en su archivo y nombrada como ella
   distinto y renombrar deja de propagar.
 - Techo de 200 líneas de código (250 en tests). Al acercarse, se busca la costura; no se
   comprime.
+- El techo se mira antes de escribir. Una pieza que se ve grande se reparte en archivos por idea
+  antes de la primera línea: pasar el techo con las pruebas ya verdes obliga a partirla y a
+  rehacerlas.
 - Una auxiliar con un solo consumidor vive en el archivo de ese consumidor. Sacarla a otro
   archivo para caber bajo el techo no es una costura: la costura es otra idea que el archivo
   también hace.

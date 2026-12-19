@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pipeline.render.legs import Leg, split
+from pipeline.render.legs import Leg, frames_per_frame, split
 
 
 def upscale(target: int | None = None) -> dict[str, Any]:
@@ -88,3 +88,9 @@ def test_a_restore_step_runs_a_model_only_with_denoise_or_faces() -> None:
         ([("upscale", None)], True, 1),
         ([("restore", None)], False, 1),
     ]
+
+
+def test_the_chain_writes_one_frame_per_frame_unless_it_interpolates() -> None:
+    assert frames_per_frame([upscale(2160), restore("deband")]) == 1
+    assert frames_per_frame([interpolate(2)]) == 2
+    assert frames_per_frame([interpolate(2), interpolate(3)]) == 6

@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .cut import AUDIO_CODECS
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
@@ -88,18 +90,22 @@ def _mux_args(container: str, video_codec: str, info: _Classified) -> list[str]:
     args += ["-map_metadata", "1", "-map_chapters", "1", "-c:v", "copy"]
 
     if info.audio:
-        codec = "copy" if not info.reencode_audio else ("aac" if container == "mp4" else "libopus")
+        codec = "copy" if not info.reencode_audio else AUDIO_CODECS[container]
         args += ["-c:a", codec]
 
     if info.kept:
         args += ["-c:s", "mov_text" if container == "mp4" else "copy"]
 
-    if container == "mp4":
-        args += ["-movflags", "+faststart"]
-        if video_codec == "hevc":
-            args += ["-tag:v", "hvc1"]
+    return [*args, *container_args(container, video_codec)]
 
-    return args
+
+def container_args(container: str, video_codec: str) -> list[str]:
+    """What a finished file asks of its container: MP4 is written to start playing at once and,
+    in HEVC, under the tag every player knows."""
+    if container != "mp4":
+        return []
+
+    return ["-movflags", "+faststart", *(["-tag:v", "hvc1"] if video_codec == "hevc" else [])]
 
 
 def _audio(container: str) -> set[str] | None:

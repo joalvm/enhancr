@@ -54,6 +54,8 @@ export const appSettingsSchema = z.object({
       pythonEnv: z.string().nullish(),
       /** Where finished renders land. Empty → the app's output folder in Documents. */
       outputDir: z.string().nullish(),
+      /** Where projects live, each in its own folder. Empty → the app's projects folder in Documents. */
+      projectsDir: z.string().nullish(),
     })
     .prefault({}),
   processing: z

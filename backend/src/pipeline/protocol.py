@@ -14,7 +14,7 @@ import json
 import sys
 import threading
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TextIO
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -22,6 +22,11 @@ if TYPE_CHECKING:
     from .errors import BackendError
 
 PROTOCOL_VERSION = 1
+
+# What a message is about. A block has no stage or log of its own: its render's go to
+# the backend's log, since blocks come in the hundreds.
+Family = Literal["job", "block", "export"]
+Told = Literal["job", "export"]
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,7 @@ class Stage:
     job_id: str
     stage: str
     label: str
+    of: Told = "job"
 
 
 @dataclass(frozen=True)
@@ -58,12 +64,14 @@ class Progress:
     total_frames: int
     fps: float | None
     eta_seconds: float | None
+    of: Family = "job"
 
 
 @dataclass(frozen=True)
 class Log:
     job_id: str
     line: str
+    of: Told = "job"
 
 
 @dataclass(frozen=True)
@@ -72,6 +80,7 @@ class Done:
     ok: bool
     error: BackendError | None = None
     output: Path | None = None
+    of: Family = "job"
 
 
 @dataclass(frozen=True)
@@ -111,34 +120,63 @@ def encode(message: Response | Event) -> str:
 
 
 def _event(message: Event) -> dict[str, Any]:
-    if isinstance(message, Ready):
-        return {"type": "ready", "protocol": message.protocol}
-    if isinstance(message, Stage):
-        return {
-            "type": "job.stage",
-            "jobId": message.job_id,
-            "stage": message.stage,
-            "label": message.label,
-        }
-    if isinstance(message, Progress):
-        return {
-            "type": "job.progress",
-            "jobId": message.job_id,
-            "frame": message.frame,
-            "totalFrames": message.total_frames,
-            "fps": message.fps,
-            "etaSeconds": message.eta_seconds,
-        }
-    if isinstance(message, Log):
-        return {"type": "job.log", "jobId": message.job_id, "line": message.line}
-    if isinstance(message, Done):
-        body: dict[str, Any] = {"type": "job.done", "jobId": message.job_id, "ok": message.ok}
-        if message.error is not None:
-            body["error"] = message.error.as_json()
-        if message.output is not None and message.output.exists():
-            body["output"] = {"path": str(message.output), "bytes": message.output.stat().st_size}
-        return body
-    return {"type": "engine.progress", "buildId": message.build_id, "phase": message.phase}
+    """The body of an event. Every kind has its case: one more kind, and this no longer compiles."""
+    body: dict[str, Any]
+
+    match message:
+        case Ready():
+            body = {"type": "ready", "protocol": message.protocol}
+        case Stage():
+            body = _about(message, "stage", {"stage": message.stage, "label": message.label})
+        case Progress():
+            body = _about(message, "progress", _measured(message))
+        case Log():
+            body = _about(message, "log", {"line": message.line})
+        case Done():
+            body = _about(message, "done", _ended(message))
+        case EngineProgress():
+            body = {"type": "engine.progress", "buildId": message.build_id, "phase": message.phase}
+
+    return body
+
+
+def _about(
+    message: Stage | Progress | Log | Done, kind: str, told: dict[str, Any]
+) -> dict[str, Any]:
+    """What is said of one piece of work, named by the id of what it is about.
+
+    Never `id`: main reads any line that has one as the answer to a request."""
+    return {"type": f"{message.of}.{kind}", f"{message.of}Id": message.job_id, **told}
+
+
+def _measured(told: Progress) -> dict[str, Any]:
+    """How far something is, in numbers."""
+    return {
+        "frame": told.frame,
+        "totalFrames": told.total_frames,
+        "fps": told.fps,
+        "etaSeconds": told.eta_seconds,
+    }
+
+
+def _ended(message: Done) -> dict[str, Any]:
+    told: dict[str, Any] = {"ok": message.ok}
+    output = message.output
+
+    if message.error is not None:
+        told["error"] = message.error.as_json()
+
+    if output is not None and output.exists():
+        told["output"] = {"path": str(output), "bytes": output.stat().st_size}
+
+    return told
+
+
+class Outlet(Protocol):
+    """What the backend says something through: the channel to the app, or one that retells it
+    in its own words, as the one a block's or an export's render is given does."""
+
+    def send(self, message: Response | Event) -> None: ...
 
 
 class Channel:

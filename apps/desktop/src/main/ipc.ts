@@ -9,7 +9,10 @@ import {
 } from '@contracts';
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { type IpcDeps, outputDir } from './ipc-deps';
+import { runExportCommand } from './ipc-export';
 import { runJobCommand, runQueueCommand } from './ipc-jobs';
+import { runProcessingCommand } from './ipc-processing';
+import { runProjectCommand } from './ipc-projects';
 import { applyWindowAppearance } from './window/appearance';
 
 const VIDEO_FILTER = {
@@ -44,6 +47,18 @@ async function run(
 ): Promise<unknown> {
   if (command.type.startsWith('jobs:')) {
     return runJobCommand(command, deps);
+  }
+
+  if (command.type.startsWith('project:')) {
+    return runProjectCommand(command, deps);
+  }
+
+  if (command.type.startsWith('processing:')) {
+    return runProcessingCommand(command, deps);
+  }
+
+  if (command.type.startsWith('export:')) {
+    return runExportCommand(command, deps);
   }
 
   if (command.type.startsWith('queue:') || command.type.startsWith('preview:')) {

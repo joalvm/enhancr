@@ -4,7 +4,7 @@ VSPipe feeds ffmpeg through a pipe, so a VSPipe that dies halfway looks like
 short-but-fine input to ffmpeg: ffmpeg exits 0 with half the frames. The
 exit code alone would call that success — as the first version of this app
 did. A render is done only when both processes succeeded, every frame the
-clip promised was written, and the file is not empty.
+clip promised was written, and no file the leg had to write is empty.
 
 A process that died has one cause its own log can name: VSPipe the GPU running out of
 memory, ffmpeg the disk doing the same. `vspipe_failure` and `ffmpeg_failure` are what
@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from ..errors import DISK_SPACE, GPU_MEMORY, PIPELINE_FAILED, BackendError
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 
@@ -26,12 +27,13 @@ def check_render(  # noqa: PLR0913, PLR0917 — stable verification signature, t
     ffmpeg_code: int,
     written: int | None,
     promised: int,
-    file: Path,
+    files: Sequence[Path],
     *,
     out_of_memory: bool = False,
     disk_full: bool = False,
 ) -> None:
-    """Raises unless the render is whole."""
+    """Raises unless the render is whole: every file the leg had to write is there, with bytes."""
+
     if vspipe_code != 0:
         raise vspipe_failure(vspipe_code, out_of_memory)
 
@@ -44,8 +46,13 @@ def check_render(  # noqa: PLR0913, PLR0917 — stable verification signature, t
             f"the render is incomplete: {written or 0} of {promised} frames were written",
         )
 
-    if not file.exists() or file.stat().st_size == 0:
-        raise BackendError(PIPELINE_FAILED, "ffmpeg wrote nothing")
+    for file in files:
+        if not _has_bytes(file):
+            raise BackendError(PIPELINE_FAILED, f"ffmpeg wrote nothing to {file.name}")
+
+
+def _has_bytes(file: Path) -> bool:
+    return file.exists() and file.stat().st_size != 0
 
 
 def vspipe_failure(code: int, out_of_memory: bool) -> BackendError:

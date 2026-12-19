@@ -14,6 +14,11 @@ export type JobLifecycleEvent = Extract<
   { type: 'job.stage' | 'job.progress' | 'job.done' }
 >;
 
+/** Whether the backend's event speaks of a job of the queue; a block or an engine is not its business. */
+export function isJobLifecycle(event: BackendEvent): event is JobLifecycleEvent {
+  return event.type === 'job.stage' || event.type === 'job.progress' || event.type === 'job.done';
+}
+
 export type JobStoreEvents = {
   onUpdate: (state: JobState) => void;
   /** The jobs were put in another order; every id, in the new one. */

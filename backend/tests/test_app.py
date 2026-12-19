@@ -1,7 +1,7 @@
-"""The request loop, driven line by line with a scripted job runner.
+"""The request loop, driven line by line with scripted runners.
 
 What crosses the stdio boundary, in which order — with the real loop, the
-real JobService and the real codec; only the render itself is scripted."""
+real JobService and the real codec; only the work on the GPU is scripted."""
 
 from __future__ import annotations
 
@@ -13,10 +13,14 @@ from typing import Any
 from pipeline import errors
 from pipeline.app import Backend, serve
 from pipeline.errors import BackendError
-from pipeline.jobs.service import JobPlanner, JobRunner, JobService
+from pipeline.jobs.render_channel import RenderChannel
+from pipeline.jobs.service import GpuClaim, JobPlanner, JobRunner, JobService
 from pipeline.protocol import PROTOCOL_VERSION, Channel, Progress
 
 JOB = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+BLOCK = "11111111-2222-4333-8444-555555555555"
+EXPORT = "22222222-2222-4333-8444-555555555555"
+BUSY = "The GPU is busy with other work — it finishes first"
 
 
 def accept(spec: dict[str, Any]) -> dict[str, Any]:
@@ -26,19 +30,63 @@ def accept(spec: dict[str, Any]) -> dict[str, Any]:
     return {"jobId": spec["id"]}
 
 
+def accept_block(request: dict[str, Any]) -> dict[str, Any]:
+    return {"jobId": request["id"]}
+
+
+def accept_export(asked: dict[str, Any]) -> dict[str, Any]:
+    if not asked["project"].get("tracks"):
+        raise BackendError(errors.BAD_REQUEST, "The project has no clips to export")
+
+    return {"jobId": asked["id"]}
+
+
 def refuse_build(*_: Any) -> None:
     raise AssertionError("no test here builds an engine")
+
+
+def nothing(*_: Any) -> None:
+    """Work on the GPU that takes no time and leaves no file."""
+
+
+def exports_of(channel: Channel, run: JobRunner, plan: JobPlanner, claim: GpuClaim) -> JobService:
+    return JobService(RenderChannel(channel, "export"), run, plan, claim=claim)
+
+
+def wired(channel: Channel, run: JobRunner, plan: JobPlanner = accept) -> Backend:
+    """The backend as the app starts it: the queue's service and the projects', on the one card."""
+    claim = GpuClaim()
+
+    return Backend(
+        channel,
+        JobService(channel, run, plan, claim=claim),
+        JobService(RenderChannel(channel, "block"), nothing, accept_block, claim=claim),
+        exports_of(channel, nothing, accept_export, claim),
+        build_engine=refuse_build,
+    )
 
 
 def drive(
     lines: list[dict[str, Any]],
     run: JobRunner,
     plan: JobPlanner = accept,
+    *,
+    block_run: JobRunner = nothing,
+    block_plan: JobPlanner = accept_block,
+    export_run: JobRunner = nothing,
+    export_plan: JobPlanner = accept_export,
 ) -> list[dict[str, Any]]:
     out = io.StringIO()
     stdin = io.StringIO("".join(json.dumps(line) + "\n" for line in lines))
     channel = Channel(out)
-    backend = Backend(channel, JobService(channel, run, plan), build_engine=refuse_build)
+    claim = GpuClaim()
+    backend = Backend(
+        channel,
+        JobService(channel, run, plan, claim=claim),
+        JobService(RenderChannel(channel, "block"), block_run, block_plan, claim=claim),
+        exports_of(channel, export_run, export_plan, claim),
+        build_engine=refuse_build,
+    )
 
     code = serve(stdin, channel, backend)
 
@@ -52,6 +100,14 @@ def request(request_id: int, cmd: str, **payload: Any) -> dict[str, Any]:
 
 def job(**overrides: Any) -> dict[str, Any]:
     return {"id": JOB, "steps": [{"kind": "upscale"}], **overrides}
+
+
+def block(**overrides: Any) -> dict[str, Any]:
+    return {"id": BLOCK, **overrides}
+
+
+def an_export(**overrides: Any) -> dict[str, Any]:
+    return {"id": EXPORT, "project": {"tracks": [{"kind": "video", "clips": [{}]}]}, **overrides}
 
 
 def finished(messages: list[dict[str, Any]], kind: str) -> dict[str, Any]:
@@ -94,34 +150,28 @@ def test_a_malformed_job_is_refused_before_anything_starts() -> None:
 
 
 def test_the_gpu_serves_one_job_at_a_time() -> None:
+    started: list[bool] = []
     release = threading.Event()
-    started = threading.Event()
 
     def run(plan: dict[str, Any], channel: Channel, cancel: threading.Event) -> None:
-        started.set()
+        started.append(True)
         release.wait(5)
 
     # Time is the subject: the second request must arrive while the first job still runs.
     threading.Timer(0.2, release.set).start()
-    out = io.StringIO()
-    channel = Channel(out)
-    backend = Backend(channel, JobService(channel, run, accept), build_engine=refuse_build)
-    first = request(1, "job.run", spec=job())
-    second = request(
-        2, "job.run", spec={"id": "11111111-2222-4333-8444-555555555555", "steps": [{}]}
+    messages = drive(
+        [
+            request(1, "job.run", spec=job()),
+            request(
+                2, "job.run", spec={"id": "11111111-2222-4333-8444-555555555555", "steps": [{}]}
+            ),
+        ],
+        run=run,
     )
-    serve(
-        io.StringIO("".join(json.dumps(line) + "\n" for line in [first, second])), channel, backend
-    )
-    messages = [json.loads(line) for line in out.getvalue().splitlines()]
 
-    assert started.is_set()
+    assert started == [True]
     assert messages[1] == {"id": 1, "ok": True, "result": {"accepted": True}}
-    assert messages[2] == {
-        "id": 2,
-        "ok": False,
-        "error": {"code": "busy", "message": "A job is already running — it finishes first"},
-    }
+    assert messages[2] == {"id": 2, "ok": False, "error": {"code": "busy", "message": BUSY}}
 
 
 def test_cancel_reaches_the_running_job() -> None:
@@ -177,10 +227,7 @@ def test_an_unknown_command_answers_and_the_loop_lives_on() -> None:
 def test_a_line_that_cannot_be_answered_is_dropped() -> None:
     out = io.StringIO()
     channel = Channel(out)
-    backend = Backend(
-        channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build
-    )
-    serve(io.StringIO('not json\n{"cmd": "models.list"}\n'), channel, backend)
+    serve(io.StringIO('not json\n{"cmd": "models.list"}\n'), channel, wired(channel, nothing))
     messages = [json.loads(line) for line in out.getvalue().splitlines()]
 
     assert len(messages) == 1  # only the ready announcement
@@ -216,9 +263,7 @@ def test_losing_the_app_cancels_the_running_job_too() -> None:
 def test_engine_build_refuses_a_model_without_an_onnx() -> None:
     out = io.StringIO()
     channel = Channel(out)
-    backend = Backend(
-        channel, JobService(channel, lambda *_: None, accept), build_engine=refuse_build
-    )
+    backend = wired(channel, nothing)
     serve(
         io.StringIO(json.dumps(request(1, "engine.build", modelId="no-such-model")) + "\n"),
         channel,

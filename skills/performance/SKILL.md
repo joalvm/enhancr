@@ -55,14 +55,18 @@ y reglas propias; una violación se revisa como un bug.
 
 - El objetivo es saturar la GPU: streams concurrentes y prefetch del frame server antes que
   micro-optimizar kernels.
-- Ninguna fase extrae fotogramas a disco — ni PNG ni caché de índices. Extraer frames a PNG es
-  una regresión arquitectónica, no una opción.
-- Lo único que va a disco es **lo que un modelo le pasa al siguiente**. La cadena se corta donde
-  está cada modelo (`render/legs.py`) y cada tramo corre en su propio pipe de streaming, así un
-  modelo tiene la tarjeta para sí solo. Los tramos que no son el último se guardan sin pérdida con
-  `ffv1` (todo fotogramas clave, Matroska) en la carpeta temporal del trabajo, el siguiente los
-  lee con `LWLibavSource` y la carpeta se borra al terminar. Una cadena de un solo modelo —la
-  mayoría— no escribe nada.
+- Ninguna fase extrae fotogramas sueltos a disco —ni imágenes PNG ni cachés de índices—.
+  Extraer frames a PNG es una regresión arquitectónica, no una opción.
+- A disco van dos cosas y ninguna más. Primero, **lo que un modelo le pasa al siguiente**: la
+  cadena se corta donde está cada modelo (`render/legs.py`) y cada tramo corre en su propio pipe
+  de streaming, así un modelo tiene la tarjeta para sí solo; los tramos que no son el último se
+  guardan sin pérdida con `ffv1` (todo fotogramas clave, Matroska) en la carpeta temporal del
+  trabajo, el siguiente los lee con `LWLibavSource` y la carpeta se borra al terminar. Una cadena
+  de un solo modelo —la mayoría— no escribe nada de esto. Segundo, el **material procesado del
+  proyecto** (`jobs/block.py`): cada bloque deja un máster `ffv1` y una copia H.264 que el
+  navegador reproduce, escritos de una sola pasada de GPU, y su ficha JSON, que se escribe la
+  última: un bloque está hecho cuando su ficha existe. Vive en la carpeta del proyecto y se borra
+  con él.
 - El encode sigue a la inferencia en el mismo proceso de tubería; el muxing (audio, subtítulos)
   es la única segunda pasada, y se hace sin re-encode.
 

@@ -24,6 +24,8 @@ function probeOf(path: string): VideoProbe {
     width: 854,
     height: 480,
     fps: 24,
+    fpsNum: 24,
+    fpsDen: 1,
     durationSeconds: 59.25,
     frameCount: 1422,
     pixFmt: 'yuv420p',

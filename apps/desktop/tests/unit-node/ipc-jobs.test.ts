@@ -4,12 +4,22 @@ import { ipcCommandSchema } from '@contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IpcDeps } from '../../src/main/ipc-deps';
 import { runJobCommand } from '../../src/main/ipc-jobs';
+import { ExportService } from '../../src/main/services/export';
 import { PreviewService } from '../../src/main/services/preview';
+import { ProcessingScheduler } from '../../src/main/services/processing';
+import { ProjectStore } from '../../src/main/services/projects';
 import { SettingsStore } from '../../src/main/services/settings';
 import { createJobsHarness, flush, type JobsHarness, jobSpecOf } from './support/jobs-harness';
 
 /** The real services around the queue, as the app wires them, on temporary folders. */
 function depsFor(h: JobsHarness): IpcDeps {
+  const projectsFolder = () => path.join(h.dir, 'projects');
+  const processing = new ProcessingScheduler({
+    pipeline: h.client,
+    projectsFolder,
+    onState: () => undefined,
+  });
+
   return {
     settings: new SettingsStore(h.dir),
     jobs: h.store,
@@ -18,6 +28,17 @@ function depsFor(h: JobsHarness): IpcDeps {
       jobs: h.store,
       dir: path.join(h.dir, 'previews'),
       onState: () => undefined,
+    }),
+    projects: new ProjectStore({ folder: projectsFolder, now: Date.now }),
+    processing,
+    exports: new ExportService({
+      pipeline: h.client,
+      processing,
+      projectsFolder,
+      outputFolder: () => path.join(h.dir, 'outputs'),
+      onState: () => undefined,
+      busy: () => h.store.busy,
+      afterWork: () => undefined,
     }),
     pipeline: h.client,
     runtime: { home: null, pythonEnv: null },

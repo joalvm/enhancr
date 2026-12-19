@@ -1,4 +1,4 @@
-"""The folder a job works in, and what happens to the folders of jobs that died.
+"""The folder a job works in, and what happens to the folder of a job that ended or died.
 
 A backend that is killed — the app forced closed, the process crashed — leaves its folder in the
 temp dir, and with the passes a chain saves it can hold gigabytes. So every folder names the
@@ -10,16 +10,20 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..processes.alive import running
+from ..protocol import Log, Outlet
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 PREFIX = "enhancr-"
+DISCARD_TRIES = 10
+DISCARD_WAIT_SECONDS = 0.1
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +74,18 @@ def sweep_orphans(root: Path) -> Swept:
     system handed on to this one.
     """
     return sweep(root, lambda pid: pid != os.getpid() and running(pid))
+
+
+def discard(workspace: Path, job_id: str, channel: Outlet) -> None:
+    """Removes the work's temp folder, retrying briefly while Windows releases handles."""
+    for _ in range(DISCARD_TRIES):
+        try:
+            shutil.rmtree(workspace)
+            return
+        except OSError:
+            time.sleep(DISCARD_WAIT_SECONDS)
+
+    channel.send(Log(job_id, f"The temporary folder could not be removed: {workspace}"))
 
 
 def _owner(name: str) -> int | None:

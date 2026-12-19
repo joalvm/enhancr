@@ -27,9 +27,12 @@ class Leg:
     @property
     def multiplier(self) -> int:
         """How many frames the leg writes for each it is given: interpolation multiplies them."""
-        return math.prod(
-            int(step["multiplier"]) for step in self.steps if step["kind"] == "interpolate"
-        )
+        return frames_per_frame(self.steps)
+
+
+def frames_per_frame(steps: Sequence[dict[str, Any]]) -> int:
+    """How many frames a chain writes for each it is given: one, times every interpolation."""
+    return math.prod(int(step["multiplier"]) for step in steps if step["kind"] == "interpolate")
 
 
 def split(steps: Sequence[dict[str, Any]], width: int, height: int) -> list[Leg]:

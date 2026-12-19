@@ -51,7 +51,7 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(steps, list) or not steps:
         raise BackendError(BAD_REQUEST, "The job has no steps")
 
-    require_binaries()
+    plugins = reader()
     memory = gpu_memory_mb()
 
     return {
@@ -61,11 +61,16 @@ def build_plan(spec: dict[str, Any]) -> dict[str, Any]:
         "output": parse_output(spec.get("output"), source),
         "steps": [_step(step, index, memory) for index, step in enumerate(steps)],
         "gpu": {"memoryMb": memory},
-        "plugins": {
-            "lsmas": require_plugin("LSMASHSource.dll", "the runtime has no source reader:")
-        },
+        "plugins": plugins,
         "preload": preload_libraries(),
     }
+
+
+def reader() -> dict[str, str]:
+    """What any render needs of the runtime before its first frame: the two binaries, and the
+    plugin that reads the video."""
+    require_binaries()
+    return {"lsmas": require_plugin("LSMASHSource.dll", "the runtime has no source reader:")}
 
 
 def _range(preview: Any) -> list[int] | None:

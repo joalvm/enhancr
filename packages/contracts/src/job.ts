@@ -192,6 +192,10 @@ export const jobErrorCodeSchema = z.enum([
 ]);
 export type JobErrorCode = z.infer<typeof jobErrorCodeSchema>;
 
+/** A failure as a state names it: the code decides what the interface says, the message goes to the log. */
+export const jobFailureSchema = z.object({ code: jobErrorCodeSchema, message: z.string() });
+export type JobFailure = z.infer<typeof jobFailureSchema>;
+
 export const jobStateSchema = z.object({
   spec: jobSpecSchema,
   status: jobStatusSchema,

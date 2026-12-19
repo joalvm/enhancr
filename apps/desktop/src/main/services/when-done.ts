@@ -14,13 +14,13 @@ const ACTIONS: Record<Exclude<WhenDone, 'nothing'>, () => void> = {
 function run(command: string, args: readonly string[]): void {
   execFile(command, args, (error) => {
     if (error !== null) {
-      console.error(`[queue] could not run "${command}" once the queue finished:`, error);
+      console.error(`[when-done] could not run "${command}" once the work ended:`, error);
     }
   });
 }
 
-/** What the user asked to happen once the queue ran out of work. */
-export function afterQueue(whenDone: WhenDone): void {
+/** What the user asked to happen once the work they started ran out. */
+export function afterWork(whenDone: WhenDone): void {
   if (whenDone !== 'nothing') {
     ACTIONS[whenDone]();
   }

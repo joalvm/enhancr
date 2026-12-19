@@ -118,3 +118,16 @@ que el usuario no ve llegar.
 
 Umbral numérico en todo paquete puro (contratos y núcleo puro de Python), nunca como métrica
 ciega en UI. En features y apps la garantía es: todo archivo nuevo llega con su test.
+
+## Mutaciones
+
+Una mutación cambia el código a sabiendas para ver si la suite se pone roja: prueban las pruebas.
+Cada una cuesta una ejecución, y cada mutante vivo una prueba nueva. Por eso solo se muta lo que
+la fase escribió o reescribió, y según lo que ese código decide:
+
+- **Completas** donde decide y no se mira a ojo: lo que ordena trabajo, lo que transforma datos,
+  lo que escribe o nombra en disco, lo que cruza un proceso.
+- **Muestreadas** en el cableado: despachantes, enchufes de la entrada, esquemas que repiten
+  campos, trasvases. Una por rama culpable basta.
+- Un mutante vivo pide su prueba. Uno equivalente —el comportamiento no cambia— se anota y se deja.
+- Una mutación que no aplicó no es un muerto: se corrige el texto y se repite.

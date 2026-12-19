@@ -33,8 +33,10 @@ def load(plan: dict[str, Any]) -> vs.VideoNode:
     return source
 
 
-# What a saved pass hands back with its frames: the tags VapourSynth converts color by.
-COLOR_TAGS = ("_ColorRange", "_Matrix", "_Transfer", "_Primaries")
+# What a saved pass hands back with its frames: the tags VapourSynth converts color by. Never the
+# range: a pass is limited-range YUV, as the chain writes everything, while the video it comes
+# from may be tagged full — read as that, it would be another picture.
+COLOR_TAGS = ("_Matrix", "_Transfer", "_Primaries")
 
 
 def resume(saved: dict[str, Any], first: vs.VideoFrame) -> vs.VideoNode:
@@ -103,7 +105,6 @@ def announce(clip: vs.VideoNode, source: vs.VideoNode, color: Color) -> None:
                 "matrix": color.matrix,
                 "transfer": tags.get("_Transfer"),
                 "primaries": tags.get("_Primaries"),
-                "range": tags.get("_ColorRange"),
             }
         )
         + "\n"

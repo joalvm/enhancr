@@ -31,7 +31,6 @@ class Info:
     matrix: str
     transfer: int | None
     primaries: int | None
-    range: int | None
 
 
 @dataclass(frozen=True)
@@ -105,7 +104,6 @@ class ProgressTracker:
                 matrix=str(facts.get("matrix") or "709"),
                 transfer=facts.get("transfer"),
                 primaries=facts.get("primaries"),
-                range=facts.get("range"),
             )
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             return Line(f"enhancr:{body}")

@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 # What VSPipe says about a clip of 48 frames, then that it wrote them all.
 SCRIPT = (
     'enhancr:{"frames": 48, "width": 320, "height": 192, "fpsNum": 24, "fpsDen": 1, '
-    '"format": "YUV420P8", "matrix": "709", "transfer": 1, "primaries": 1, "range": 1}\n'
+    '"format": "YUV420P8", "matrix": "709", "transfer": 1, "primaries": 1}\n'
     "Script evaluation done in 2.30 seconds\n"
     "Frame: 24/48 (50.0%)\n"
     "Output 48 frames in 4.80 seconds (10.00 fps)\n"
@@ -181,7 +181,7 @@ def test_an_ffmpeg_that_died_on_a_full_disk_fails_as_disk_space(tmp_path: Path) 
     made.write_bytes(b"0" * 16)
 
     with pytest.raises(BackendError) as failure:
-        check_render(0, 1, None, 146, made, disk_full=True)
+        check_render(0, 1, None, 146, (made,), disk_full=True)
 
     assert failure.value.code == DISK_SPACE
 
@@ -191,7 +191,7 @@ def test_an_ffmpeg_that_died_of_something_else_keeps_the_plain_failure(tmp_path:
     made.write_bytes(b"0" * 16)
 
     with pytest.raises(BackendError) as failure:
-        check_render(0, 1, None, 146, made)
+        check_render(0, 1, None, 146, (made,))
 
     assert failure.value.code == PIPELINE_FAILED
 
@@ -229,7 +229,7 @@ class _Processes:
 def _run(account: Path, free: Callable[[Path], _Disk], cancel: threading.Event) -> PipeRun:
     return PipeRun(
         account.with_name("leg-0.json"),
-        account.with_name("pass-0.mkv"),
+        (account.with_name("pass-0.mkv"),),
         lambda info: (["ffmpeg"], "h264"),
         Tally([1, 1]),
         0,

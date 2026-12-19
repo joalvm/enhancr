@@ -15,14 +15,14 @@ junto a los recursos), pero nada los pone ahí. El runtime local pesa 8,4 GB:
 | `runtime/engines`    | 156 MB | motores TensorRT de **esta** GPU: nunca viajan             |
 | `runtime/vs-portable`| 132 MB | VapourSynth portable con su Python y `VSPipe.exe`          |
 
-Sin runtime, Ajustes › Detalles técnicos marca las rutas como «No encontrado» y el primer trabajo
+Sin runtime, Ajustes › Detalles técnicos marca las rutas como «No encontrado» y el primer segmento
 falla con `unavailable`; nada guía a la persona.
 
 ## Ganancia
 
 `pnpm dist` produce un instalador de Windows; la app instalada encuentra o consigue su runtime con
 una pantalla que guía; los vídeos se abren con enhancr desde el Explorador; las versiones nuevas
-llegan solas sin cortar un render.
+llegan solas sin cortar una exportación.
 
 ## Fuera
 
@@ -38,8 +38,7 @@ llegan solas sin cortar un render.
 | Empaquetar     | `@electron-forge/*`| —       | MIT      | —          | no entra: varios paquetes y makers para lo mismo; NSIS por plugin aparte.     |
 | Actualizar     | `electron-updater` | 6.8.11  | MIT      | 2026-12-03 | **entra en la fase 5** si la fase 1 elige GitHub Releases; si no, no entra.   |
 
-Versiones exactas, sin `^`, leídas con `npm view` al escribir el plan; se vuelven a leer al
-instalar.
+Versiones exactas, sin `^`, leídas con `npm view` el 2026-12-06; se vuelven a leer al instalar.
 
 ## Dónde vive cada pieza
 
@@ -107,25 +106,25 @@ matches package.json /"dist":/
 
 ### [ ] Fase 3: sin runtime, la app guía
 
-**Objetivo.** Si faltan VSPipe, ffmpeg o el intérprete, el escenario muestra «Falta el motor de
-proceso» en vez del primer uso. Explica qué falta y ofrece lo que decidió la fase 1 («Descargar»
-con progreso, o «Elegir carpeta», que guarda `paths.home`). Al completarse, el backend se
-reinicia y aparece el primer uso.
+**Objetivo.** Si faltan VSPipe, ffmpeg o el intérprete, Proyectos deja paso a «Falta el motor de
+proceso». Explica qué falta y ofrece lo que decidió la fase 1 («Descargar» con progreso, o
+«Elegir carpeta», que guarda `paths.home`). Al completarse, el backend se reinicia y aparecen
+Proyectos.
 
 **Cambios.**
 
 - `apps/desktop/src/renderer/features/setup/` (nuevo): la pantalla y su selector sobre
   `system-store` (qué falta), con la regla de vacío del diseño (icono en marco, título, frase, una
-  acción primaria).
+  acción primaria); `app/App.tsx` la muestra antes que Proyectos.
 - Main: si la fase 1 elige descarga, un servicio que baja y verifica (`sha256`) las partes a
   `userData/runtime` y emite progreso por un evento del contrato; si elige carpeta, solo el
   diálogo y el guardado.
-- `workspace.json` o un namespace `setup` en/es: `runtimeMissing` y sus textos.
+- Namespace `setup` en/es, registrado en `resources.ts`: `runtimeMissing` y sus textos.
 
 **No hacer.** No bloquear Ajustes ni Modelos: siguen abriéndose.
 
 **Cierre.** `pnpm verify`. Con la app instalada y sin runtime: la pantalla aparece y, al completar,
-el editor queda listo.
+aparecen Proyectos.
 
 ```check
 matches apps/desktop/src/renderer/features/setup /runtimeMissing/
@@ -136,7 +135,7 @@ matches packages/i18n/src/lang/es /runtimeMissing/
 
 **Objetivo.** El instalador registra enhancr para `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm` y `.m4v`
 (sin quitar la app predeterminada); cada vídeo abierto entra en la lista de recientes de la barra
-de tareas. Requiere la fase 3 del plan *escritorio-nativo* (leer `argv`).
+de tareas. Requiere la fase 3 de `escritorio-nativo` (leer `argv`).
 
 **Cambios.**
 
@@ -146,29 +145,29 @@ de tareas. Requiere la fase 3 del plan *escritorio-nativo* (leer `argv`).
 **No hacer.** No tomar la asociación predeterminada.
 
 **Cierre.** `pnpm dist`, instalar, clic derecho en un `.mkv` › Abrir con › enhancr: el vídeo entra
-en el editor; la lista de recientes lo muestra.
+en un proyecto; la lista de recientes lo muestra.
 
 ```check
 contains apps/desktop/electron-builder.yml "fileAssociations"
 matches apps/desktop/src/main /addRecentDocument/
 ```
 
-### [ ] Fase 5: actualizaciones sin cortar un render
+### [ ] Fase 5: actualizaciones sin cortar una exportación
 
 **Objetivo.** La app instalada busca versión nueva al arrancar y cada 6 h, la descarga en segundo
-plano y ofrece «Reiniciar para actualizar» en la titlebar. Con trabajos en marcha o en espera,
-espera a que la cola termine. Solo si la fase 1 eligió GitHub Releases (u otro proveedor que
+plano y ofrece «Reiniciar para actualizar» en la titlebar. Con una exportación o un procesado en
+marcha, espera a que terminen. Solo si la fase 1 eligió GitHub Releases (u otro proveedor que
 `electron-updater` admita).
 
 **Cambios.**
 
 - `apps/desktop/package.json`: `electron-updater` 6.8.11 exacta.
 - `apps/desktop/src/main/services/app-updates.ts` (nuevo): envuelve `autoUpdater`; decide cuándo
-  ofrecer el reinicio según la cola (función pura probada).
+  ofrecer el reinicio según el procesado y la exportación (función pura, probada).
 - Contrato: evento `update:ready` y comando `update:install`; un `PillButton` en la titlebar.
 - `electron-builder.yml`: `publish` con el proveedor elegido.
 
-**No hacer.** No instalar nunca a mitad de un render ni sin que la persona lo pida.
+**No hacer.** No instalar nunca a mitad de una exportación ni sin que la persona lo pida.
 
 **Cierre.** `pnpm verify`. Publicar una versión de prueba por encima de la instalada: aparece
 «Reiniciar para actualizar» y, al pulsarlo, la app vuelve con la versión nueva.
@@ -177,4 +176,5 @@ espera a que la cola termine. Solo si la fase 1 eligió GitHub Releases (u otro 
 contains apps/desktop/package.json "electron-updater"
 file apps/desktop/src/main/services/app-updates.ts
 tested apps/desktop/src/main/services/app-updates.ts
+file apps/desktop/tests/unit-node/services/app-updates.test.ts
 ```

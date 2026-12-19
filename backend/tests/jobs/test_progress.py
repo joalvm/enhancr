@@ -6,7 +6,7 @@ from pipeline.jobs.progress import Finished, Info, Line, Measured, ProgressTrack
 
 ANNOUNCE = (
     'enhancr:{"frames": 146, "width": 1708, "height": 960, "fpsNum": 24, "fpsDen": 1,'
-    ' "format": "YUV420P10", "matrix": "170m", "transfer": 6, "primaries": 6, "range": 0}'
+    ' "format": "YUV420P10", "matrix": "170m", "transfer": 6, "primaries": 6}'
 )
 
 
@@ -51,7 +51,6 @@ def test_the_announcement_becomes_the_contract() -> None:
             matrix="170m",
             transfer=6,
             primaries=6,
-            range=0,
         )
     ]
 

@@ -30,6 +30,8 @@ function video(width: number, height: number): VideoProbe {
     width,
     height,
     fps: 24,
+    fpsNum: 24,
+    fpsDen: 1,
     durationSeconds: 2,
     frameCount: 48,
     pixFmt: 'yuv420p',

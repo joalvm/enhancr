@@ -28,13 +28,28 @@ ENCODE = {
     "rgb": ("-c:v", "libx264rgb", "-pix_fmt", "rgb24"),
     "vp9": ("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-pix_fmt", "yuv420p"),
     "mpeg4": ("-c:v", "mpeg4", "-pix_fmt", "yuv420p"),
+    # Lossless like the one below, and carrying the flag every compressed file gets: limited.
+    "ffv1": ("-c:v", "ffv1", "-pix_fmt", "yuv420p"),
+    # Every sample kept, and no range flag: a compressed file carries one even when nobody chose it.
+    "lossless": ("-c:v", "rawvideo", "-pix_fmt", "yuv420p"),
 }
 
 PATTERNS = {
     # A colourful moving test pattern, and a flat still one for measuring what a filter adds.
     "testsrc2": "testsrc2=size={size}:rate={rate}",
     "flat": "color=c=gray:s={size}:r={rate}",
+    # Each frame a flat grey as bright as its number: where a stretch of frames really begins.
+    "counter": "nullsrc=s={size}:r={rate},geq=lum=N:cb=128:cr=128",
+    # The same, ten levels apart and away from black: what a change of range moves.
+    "mid": "nullsrc=s={size}:r={rate},geq=lum=48+10*N:cb=128:cr=128",
 }
+# What a clip with sound carries: a tone that never stops, and a beep from its first second to
+# its second half — where a stretch of sound really is once its clip is cut.
+SOUNDS = {
+    "sine": "sine=frequency=440:sample_rate=48000",
+    "beep": "aevalsrc=0.5*sin(2*PI*1000*t)*between(t\\,1\\,1.5):s=48000",
+}
+SAMPLE_RATE = 48000
 
 
 def make_clip(
@@ -46,9 +61,10 @@ def make_clip(
     seconds: float = 1,
     video: str = "h264",
     audio: str | None = None,
+    sound: str = "sine",
     options: Sequence[str] = (),
 ) -> Path:
-    """A clip encoded as asked. `audio` is a codec name or None."""
+    """A clip encoded as asked. `audio` is a codec name or None; `sound`, what it carries."""
     path.parent.mkdir(parents=True, exist_ok=True)
     command = [
         str(runtime.ffmpeg_path()),
@@ -62,7 +78,7 @@ def make_clip(
     ]
 
     if audio:
-        command += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]
+        command += ["-f", "lavfi", "-i", SOUNDS[sound]]
 
     # Output options come after every input — earlier, they would apply to the inputs too.
     command += ["-t", str(seconds), *options, *ENCODE[video]]
@@ -92,7 +108,7 @@ def probe(path: Path) -> dict[str, Any]:
             "error",
             "-count_frames",
             "-show_entries",
-            "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,nb_read_frames:format=duration",
+            "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt,color_range,nb_read_frames:format=duration",
             "-of",
             "json",
             str(path),
@@ -124,14 +140,45 @@ def frames_of(path: Path) -> int:
     return int(video_of(path)["nb_read_frames"])
 
 
+def range_tag(path: Path) -> str:
+    """The range a file says its samples are in: `tv`, `pc` or `unknown`."""
+    return str(video_of(path)["color_range"])
+
+
 def fps_of(path: Path) -> float:
     numerator, _, denominator = video_of(path)["r_frame_rate"].partition("/")
 
     return round(int(numerator) / int(denominator or 1), 2)
 
 
-def gray_frames(path: Path, count: int = 4) -> np.ndarray:
-    """The first `count` frames' luma planes, decoded, one row per frame."""
+def gray_frames(path: Path, count: int | None = None, *, as_stored: bool = False) -> np.ndarray:
+    """The frames' luma planes, decoded, one row per frame: the first `count`, or all of them.
+
+    Left alone, decoding to grey lets ffmpeg stretch the luma to the range the file declares.
+    `as_stored` says both ends of the conversion are full, so every sample comes out as it was
+    written — as `frame_luma` reads it."""
+    width, height = dimensions(path)
+    command = [str(runtime.ffmpeg_path()), "-v", "error", "-i", str(path)]
+
+    if as_stored:
+        command += ["-vf", "scale=in_range=full:out_range=full"]
+
+    if count is not None:
+        command += ["-frames:v", str(count)]
+
+    raw = subprocess.run(
+        [*command, "-f", "rawvideo", "-pix_fmt", "gray", "-"], check=True, capture_output=True
+    ).stdout
+
+    return np.frombuffer(raw, dtype=np.uint8).reshape(-1, width * height)
+
+
+def frame_luma(path: Path) -> np.ndarray:
+    """Each frame's mean luma as the file stores it: on a counter clip, where a stretch really
+    begins and ends.
+
+    Decoding to grey alone lets ffmpeg stretch the luma to the range the file declares, so both
+    ends of the conversion are said to be full: every sample comes out as it was written."""
     width, height = dimensions(path)
     raw = subprocess.run(
         [
@@ -140,16 +187,50 @@ def gray_frames(path: Path, count: int = 4) -> np.ndarray:
             "error",
             "-i",
             str(path),
-            "-frames:v",
-            str(count),
-            "-f",
-            "rawvideo",
+            "-vf",
+            "scale=in_range=full:out_range=full",
             "-pix_fmt",
             "gray",
+            "-f",
+            "rawvideo",
             "-",
         ],
         check=True,
         capture_output=True,
     ).stdout
 
-    return np.frombuffer(raw, dtype=np.uint8).reshape(count, width * height)
+    return np.frombuffer(raw, dtype=np.uint8).reshape(-1, width * height).mean(axis=1).round(1)
+
+
+def loudness(path: Path) -> list[float]:
+    """Each video frame's share of the sound: the root mean square of what is heard while the frame
+    shows — about 0.35 on the beep, about 0 elsewhere. On a file with no sound, nothing."""
+    video = video_of(path)
+    numerator, _, denominator = video["r_frame_rate"].partition("/")
+    per_frame = SAMPLE_RATE * int(denominator or 1) / int(numerator)
+    raw = subprocess.run(
+        [
+            str(runtime.ffmpeg_path()),
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-vn",
+            "-f",
+            "f32le",
+            "-ac",
+            "1",
+            "-ar",
+            str(SAMPLE_RATE),
+            "-",
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+    heard = np.frombuffer(raw, dtype="<f4")
+    frames = int(video["nb_read_frames"])
+
+    return [
+        float(np.sqrt(np.mean(heard[round(at * per_frame) : round((at + 1) * per_frame)] ** 2)))
+        for at in range(frames)
+    ]
