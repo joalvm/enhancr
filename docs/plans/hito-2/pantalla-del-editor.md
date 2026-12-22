@@ -1,286 +1,237 @@
-# La pantalla del editor: medios, línea de tiempo y encuadre
+# La pantalla del editor
 
-## Dolor de hoy
+## Problema y alcance
 
-La pantalla solo conoce un vídeo. `Workspace.tsx:41-52` parte el cuerpo en escenario e inspector; el
-estado del editor es un archivo abierto (`workspace.slice.ts:17-37`); el transporte es una barra
-sobre el vídeo entero (`viewer/TransportSeek.tsx`); y al soltar varios vídeos solo entra el primero
-(`hooks/use-video-drop.ts:59`). `docs/DESIGN.md` lo manda así en su regla dura 5: «Sin barra lateral».
+- La app conoce un solo vídeo: el estado es un archivo abierto
+  (`apps/desktop/src/renderer/features/workspace/workspace.slice.ts:17-37`) y al soltar varios entra
+  el primero (`apps/desktop/src/renderer/features/workspace/hooks/use-video-drop.ts:59`).
+- Los proyectos existen en main (`packages/contracts/src/ipc.ts:78-82`) y ninguna pantalla los usa.
+- El tiempo es una barra en segundos sobre el vídeo entero
+  (`apps/desktop/src/renderer/features/workspace/viewer/TransportSeek.tsx`): no hay clips que mover
+  ni cortar.
 
-## Ganancia
+Se gana un editor de verdad: Inicio, medios, línea de tiempo, reproducción exacta y encuadre con el
+puntero. Son dos pantallas, Inicio y Editor; todo lo demás se abre encima. Fuera: el panel derecho
+(`panel-de-opciones.md`), la tira con imagen real, el imán y el menú del clip
+(`corte-al-fotograma.md`), exportar y el resto de Inicio (`exportar-y-proyectos.md`), copias y
+recuperación (`proyecto-a-salvo.md`). Cada función aparece cuando su plan la entrega: ni botones
+apagados ni «próximamente».
 
-La pantalla estándar de un editor: Medios a la izquierda, escenario al centro, inspector a la
-derecha y línea de tiempo abajo. Abrir vídeos crea un proyecto que se guarda solo. En la línea de
-tiempo: zoom hasta el fotograma, cabezal, reproducir, dividir, recortar, borrar y reordenar, con
-deshacer. El lienzo cambia de relación de aspecto y cada clip se ajusta y se mueve dentro.
-
-## Decisiones
-
-- **Un proyecto abierto a la vez.**
-- **Pista magnética**: sin huecos; la posición de cada clip sale de su orden y su duración.
-- **El reproductor es `<video>` nativo, en capas.** El original manda: lleva el sonido y el reloj.
-  Cada capa usa dos elementos precargados para cruzar un corte sin tropiezo.
-- **Los cortes viven en fotogramas de la fuente.** El tiempo solo es para mostrar.
-- **El encuadre de la previsualización es una transformación del navegador con la misma cuenta que
-  el backend** (`framing.ts`): lo que se ve es lo que sale.
-- **Deshacer y rehacer son de la sesión**, con tope de 100 pasos; un arrastre continuo cuenta como
-  uno.
-- **Exportar bloquea el editor** mientras dura.
-
-| Tecla                 | Acción                     |
-| --------------------- | -------------------------- |
-| Espacio               | reproducir, parar          |
-| ← / →                 | un fotograma               |
-| Mayús + ← / →         | un segundo                 |
-| S                     | dividir en el cabezal      |
-| Supr                  | borrar el clip elegido     |
-| Ctrl Z / Ctrl Mayús Z | deshacer, rehacer          |
-| + / −                 | zoom                       |
-| Ctrl O                | abrir vídeos               |
-| Ctrl ↵                | exportar                   |
-
-## Fuera
-
-- El resultado de la IA a la vista: `procesado-visible`. El diálogo de exportar, la pantalla de
-  proyectos y fuera la cola: `exportar-y-proyectos`.
-- Varias pistas, texto, efectos, velocidad y forma de onda.
-- La tira de miniaturas por clip: cada `<video>` decodifica un fotograma y una tira a 4K lo cuesta.
-  Un clip lleva una miniatura, su nombre y su duración.
-- Rotación de imagen y medios de distinto tamaño o cadencia en un proyecto: se rechazan con el
-  motivo.
+Mientras tanto: el commit anterior a la fase 2 lleva la etiqueta `mejorador`, para quien quiera
+mejorar un vídeo suelto antes de que llegue la pestaña IA. La cola vieja sigue montada y solo asoma
+si tiene trabajos, hasta que `exportar-y-proyectos.md` la quite.
 
 ## Librerías antes que código
 
-| Pieza            | Candidata                    | Versión | Licencia    | Publicada  | Decisión | Motivo                                                                                              |
-| ---------------- | ---------------------------- | ------- | ----------- | ---------- | -------- | --------------------------------------------------------------------------------------------------- |
-| Línea de tiempo  | `@xzdarcy/react-timeline-editor` | 1.0.0 | MIT         | 2026-01-25 | no entra | Pensada para animación multipista, en segundos y no en fotogramas, y pinta con funciones por prop.   |
-| Línea de tiempo  | `@designcombo/timeline`      | 5.5.8   | sin declarar | 2025-12-05 | no entra | Más de doce meses sin publicar y sin licencia en el registro.                                      |
-| Solo lo visible  | `@tanstack/react-virtual`    | 3.14.32 | MIT         | 2026-12-03 | no entra | En pantalla hay decenas de elementos; se pintan los que intersectan, sin más maquinaria.            |
-| Deshacer         | `zundo`                       | 2.3.0   | MIT         | 2024-11-17 | no entra | Más de doce meses sin publicar; el historial de un documento es una pila con tope.                  |
-| Forma de onda    | `wavesurfer.js`              | 8.1.1   | BSD-3-Clause | 2026-11-24 | no entra todavía | Decodifica todo el audio en el renderer. Si se quiere, picos calculados en el backend, en otro plan. |
-| Reproductor      | —                            | —       | —           | —          | no entra | `<video>` y `requestVideoFrameCallback`. Un motor con WebCodecs no entra sin una medida que lo pida: se anota en `validacion-y-medidas`. |
+No entra ninguna. El pintor es `@enhancr/compositor`; lo demás, piezas de `@enhancr/ui`.
 
-## Dónde vive cada pieza
+| Candidata | Decisión |
+| --------- | -------- |
+| `@xzdarcy/react-timeline-editor` 1.0.0 (MIT, 2026-01-25) | No. Cuenta en segundos y pinta con funciones por prop; aquí manda el fotograma |
+| `@designcombo/timeline` 5.5.8 (2025-12-05) | No. Más de doce meses sin publicar y sin licencia en el registro |
+| `@tanstack/react-virtual` 3.15.4 (MIT, 2026-12-18) | No. A la vista hay decenas de elementos: se pintan los que tocan la ventana |
+| `zundo` 2.3.0 (MIT, 2024-11-17) | No. Dos años sin publicar; el historial es una pila con tope |
 
-- La primitiva `Timeline`, sin dominio, en `packages/ui`; la escala en `packages/ui/src/lib/timeline-scale.ts`.
-- El proyecto abierto y su historial, en `features/project/`; lo puro en su `lib/`.
-- Medios en `features/library/`; la línea de tiempo en `features/timeline/`. Escenario, reproductor
-  e inspector siguen en `features/workspace/`. Las features se hablan por `shell/` y por los contratos.
-- Textos en el namespace `editor`.
+Ninguna función importa a otra: `app/App.tsx` las une y se hablan por `shell/`
+(`.dependency-cruiser.cjs:92-100`). Lo puro va en el `lib/` de cada una. Textos en `editor.json`.
 
 ## Fases
 
-### [ ] Fase 1: un proyecto abierto y el panel de Medios
+### [ ] Fase 1: un proyecto abierto que se edita, se deshace y se guarda
 
-**Objetivo.** Abrir o soltar vídeos crea un proyecto —o los añade al abierto— con un clip por vídeo
-que cubre todo su metraje, y el lienzo al tamaño y la cadencia del primero. Medios los lista. El
-proyecto se guarda solo. La pantalla tiene sus tres columnas.
+**Objetivo.** Existe el documento con sus ediciones, probado sin pantalla.
 
-**Cambios.**
+**Cambios.** `features/project/` (nueva): `lib/edits.ts`, `lib/history.ts`, `project-store.ts`.
+`shell/editor-store.ts` (nuevo) enseña a las demás funciones el documento, lo elegido, el cabezal, si
+se reproduce y una tabla de acciones con tipos. Los elegidos son una lista desde el principio.
 
-- `features/project/` (nuevo): `index.ts`, `project.slice.ts` (`project`, `probes`, `selectedClipId`,
-  `dirty`), `project-store.ts`, `project-selectors.ts` y `store/project-actions.ts` (`create`, `open`,
-  `addMedia`, `close`, `replace`); el autoguardado espera `AUTOSAVE_MS = 800`.
-- `features/library/` (nuevo): `index.ts`, `MediaPanel.tsx`, `MediaRow.tsx` y
-  `hooks/use-import-media.ts`.
-- `packages/contracts/src/ipc.ts`: `files:pickVideo` admite varios y devuelve la lista;
-  `apps/desktop/src/main/ipc.ts` abre con `multiSelections`.
-- `features/workspace/Editor.tsx` (nuevo) sustituye a `Workspace.tsx`: Medios, escenario e
-  inspector; `app/App.tsx` lo monta. La tira de la cola sigue debajo hasta `exportar-y-proyectos`.
-- `features/workspace/hooks/use-video-drop.ts`: toma todos los archivos de vídeo.
-- `features/workspace/workspace.slice.ts`: se queda con la vista; los pasos viven en el proyecto y
-  `inspector/options/*`, `hooks/use-step.ts` y el preajuste los leen de allí; `PRESET_IDS` pasa a
-  `lib/presets.ts`. Fuera `store/chain-actions.ts` y `store/run-actions.ts`: abrir un vídeo es crear
-  proyecto, y la acción «Editar» de la cola se retira.
-- `features/workspace/SourceFacts.tsx`: nombre del proyecto y cifras del lienzo.
-- Mientras no haya cortes (fase 4), los botones de enviar de hoy usan el primer clip y se bloquean
-  con su motivo si hay más de uno.
-- `packages/ui`: `--spacing-library` en `styles/scales.css` y su utilidad en `styles/index.css`.
-- `packages/i18n`: namespace `editor` en `resources.ts` y `lang/{en,es}/editor.json`.
-- Tests: `apps/desktop/tests/unit-node/renderer/project-store.test.ts` y
-  `unit-dom/renderer/MediaPanel.test.tsx`.
+| Edición | Regla |
+| ------- | ----- |
+| Añadir | En el corte más cercano al puntero o, con «+» o doble clic, al cabezal. Un vídeo entra entero (`longest`); una imagen, 5 s |
+| Dividir | Solo si el cabezal cae dentro. La parte derecha lleva id nuevo y queda elegida |
+| Quitar lo de antes, lo de después | Recorta el clip bajo el cabezal hasta él |
+| Recortar un borde | De un fotograma a lo que da el medio; el resto de la pista se corre |
+| Eliminar | Cierra el hueco y elige el siguiente o, si no hay, el anterior. El cabezal que estaba dentro va al corte |
+| Mover | A otro corte. Soltar en su sitio no hace nada |
 
-**No hacer.** No pintar clips todavía: llegan con la línea de tiempo.
+- Todo pasa por `clip-time.ts`: ninguna edición cambia un fotograma que ya se veía.
+- Historial de 100 pasos, solo de la sesión. Un gesto es un paso; Esc lo cancela sin dejar rastro.
+  Deshacer devuelve también lo elegido y el cabezal.
+- Guarda 800 ms después del último gesto, nunca a mitad de uno, una escritura a la vez y en orden.
+  Al salir del proyecto espera a que termine. Si falla: «No se pudo guardar» con «Reintentar», y los
+  cambios siguen ahí.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: soltar tres vídeos, los tres aparecen en Medios, y
-`Documents/enhancr/projects` trae su carpeta.
+**No hacer.** Copias ni recuperación. Guardar el historial en disco.
 
-```check
-file apps/desktop/src/renderer/features/project/project.slice.ts
-file apps/desktop/src/renderer/features/project/store/project-actions.ts
-file apps/desktop/src/renderer/features/library/MediaPanel.tsx
-file apps/desktop/src/renderer/features/workspace/Editor.tsx
-no-file apps/desktop/src/renderer/features/workspace/Workspace.tsx
-contains packages/i18n/src/resources.ts "editor"
-file packages/i18n/src/lang/es/editor.json
-contains apps/desktop/src/main/ipc.ts "multiSelections"
-absent apps/desktop/src/renderer/features/workspace/hooks/use-video-drop.ts "files[0]"
-file apps/desktop/tests/unit-node/renderer/project-store.test.ts
-```
-
-### [ ] Fase 2: la línea de tiempo
-
-**Objetivo.** Bajo el escenario, una línea de tiempo con regla, la pista y sus clips, cabezal y zoom.
-El zoom va de «todo cabe» a 24 px por fotograma: Ctrl + rueda centrado en el puntero, `+` / `−` o un
-deslizador.
-
-**Cambios.**
-
-- `packages/ui/src/lib/timeline-scale.ts` (nuevo): píxeles por fotograma, fotograma bajo un píxel,
-  marcas de la regla (horas y minutos lejos, segundos, y cada fotograma con su número cuando caben
-  12 px por fotograma).
-- `packages/ui/src/components/media/` (nuevos): `Timeline.tsx`, `TimelineRuler.tsx`,
-  `TimelineTrack.tsx`, `TimelineClip.tsx` y `TimelinePlayhead.tsx`. Composición en árbol y solo
-  tokens: clip sobre `surface-raised`, elegido `surface-selected`, cabezal `accent-solid`.
-- `packages/ui/src/index.ts`: los exporta.
-- `features/timeline/` (nuevo): `index.ts`, `Timeline.tsx` (conectada al proyecto),
-  `TimelineToolbar.tsx` y `lib/zoom.ts`.
-- `features/workspace/workspace.slice.ts`: `timelineZoom`; `Editor.tsx` la monta.
-- `packages/i18n`: textos en `editor.json`.
-- Tests: `packages/ui/tests/lib/timeline-scale.test.ts`, `packages/ui/tests/media/Timeline.test.tsx`
-  y `apps/desktop/tests/unit-node/renderer/timeline-zoom.test.ts`.
-
-**No hacer.** No leer el store desde la primitiva: todo entra por props. No forma de onda.
-
-**Cierre.** `pnpm verify`. Con `pnpm dev` y un vídeo de 24 fps: llegar con zoom a ver cada fotograma.
-
-```check
-file packages/ui/src/lib/timeline-scale.ts
-tested packages/ui/src/lib/timeline-scale.ts
-file apps/desktop/src/renderer/features/timeline/lib/zoom.ts
-tested apps/desktop/src/renderer/features/timeline/lib/zoom.ts
-file packages/ui/tests/lib/timeline-scale.test.ts
-file packages/ui/src/components/media/Timeline.tsx
-file packages/ui/tests/media/Timeline.test.tsx
-contains packages/ui/src/index.ts "TimelineRuler"
-file apps/desktop/src/renderer/features/timeline/Timeline.tsx
-file apps/desktop/tests/unit-node/renderer/timeline-zoom.test.ts
-```
-
-### [ ] Fase 3: cabezal y reproducción
-
-**Objetivo.** La línea de tiempo manda en el reproductor: un clic sitúa el cabezal, Espacio reproduce
-y para, ← y → avanzan un fotograma. Reproducir pasa de un clip al siguiente sin tropiezo y salta lo
-borrado.
-
-**Cambios.**
-
-- `features/workspace/lib/playback.ts` (nuevo, puro): dado el proyecto y el fotograma, qué medio y
-  qué tiempo carga cada elemento y cuándo se intercambian.
-- `features/workspace/hooks/player-context.ts`: el reproductor habla en fotogramas (`frame`,
-  `seekToFrame`, `step`, `toggle`, `playing`).
-- `features/workspace/hooks/use-timeline-player.ts` (nuevo) sustituye a `use-video-player.ts`: dos
-  `<video>` por capa y `requestVideoFrameCallback` para confirmar el fotograma pintado.
-- `features/workspace/viewer/ViewerStage.tsx`: los elementos del reproductor. Fuera
-  `viewer/Transport*.tsx` y `hooks/use-player-keys.ts`: los controles viven en la barra de la línea
-  de tiempo.
-- `features/timeline/TimelineToolbar.tsx` y `hooks/use-timeline-keys.ts`.
-- Tests: `apps/desktop/tests/unit-node/renderer/playback.test.ts` (los casos fijos) y
-  `unit-dom/renderer/TimelineToolbar.test.tsx`.
-
-**No hacer.** No mostrar aquí el material procesado: `procesado-visible`.
-
-**Cierre.** `pnpm verify`. Con `pnpm dev`, 24 fps: ir al fotograma 412 con ←, reproducir y cruzar un
-corte sin que se vea el cambio de fuente.
-
-```check
-file apps/desktop/src/renderer/features/workspace/hooks/use-timeline-player.ts
-file apps/desktop/src/renderer/features/workspace/lib/playback.ts
-tested apps/desktop/src/renderer/features/workspace/lib/playback.ts
-file apps/desktop/tests/unit-node/renderer/playback.test.ts
-no-file apps/desktop/src/renderer/features/workspace/hooks/use-video-player.ts
-no-file apps/desktop/src/renderer/features/workspace/viewer/TransportSeek.tsx
-```
-
-### [ ] Fase 4: cortes, deshacer y exportar
-
-**Objetivo.** Dividir en el cabezal, recortar un borde arrastrando o con flechas, borrar, reordenar y
-añadir un medio al final. Deshacer y rehacer con tope de 100 pasos. «Exportar» envía el proyecto y,
-mientras dura, el editor queda bloqueado con su avance.
-
-**Cambios.**
-
-- `features/project/lib/edits.ts` (nuevo, puro): `splitAt`, `trimEdge`, `removeClip`, `moveClip`,
-  `appendClip`.
-- `features/project/lib/history.ts` (nuevo, puro): la pila (`HISTORY_STEPS = 100`) y la agrupación
-  de un arrastre en un paso.
-- `features/project/store/clip-actions.ts` (nuevo).
-- `features/timeline/TimelineClip.tsx`: asas en los bordes que saltan de fotograma en fotograma;
-  `hooks/use-clip-drag.ts`.
-- `features/export/` (nuevo): `index.ts`, `ExportOverlay.tsx` y `hooks/use-export.ts`;
-  `shell/export-store.ts` recibe `export:state`.
-- `features/workspace/inspector/footer/ExportButton.tsx` (nuevo) sustituye a `SubmitButtons.tsx` y
-  `hooks/use-submit.ts`; `Editor.tsx` queda `inert` mientras exporta.
-- Tests: `unit-node/renderer/edits.test.ts`, `history.test.ts` y
-  `unit-dom/renderer/ExportButton.test.tsx`.
-
-**No hacer.** No guardar el corte en un preajuste: es de un vídeo. Diálogo de exportar, cancelar,
-«Al terminar» y la cola entera: `exportar-y-proyectos`. Hasta entonces la tira de la cola se queda
-vacía: ya nadie crea trabajos.
-
-**Cierre.** `pnpm verify`. Con `pnpm dev`, 24 fps: dividir en el 412, borrar lo anterior, mover el
-borde a 413 con →, deshacer tres veces y volver al vídeo entero. Exportar tres momentos: el archivo
-dura lo previsto y el sonido va en su sitio en los dos cortes.
+**Cierre.** `pnpm exec vitest run edits history project-store`. Mil ediciones al azar, con semilla
+fija, y deshacer todo deja el documento del principio; clip de un fotograma; dividir en el borde;
+borrar el último clip; una respuesta de guardado que llega tarde.
 
 ```check
 file apps/desktop/src/renderer/features/project/lib/edits.ts
 file apps/desktop/src/renderer/features/project/lib/history.ts
-file apps/desktop/src/renderer/features/project/store/clip-actions.ts
-file apps/desktop/src/renderer/features/export/ExportOverlay.tsx
-file apps/desktop/src/renderer/shell/export-store.ts
-file apps/desktop/src/renderer/features/workspace/inspector/footer/ExportButton.tsx
-no-file apps/desktop/src/renderer/features/workspace/inspector/footer/SubmitButtons.tsx
-file apps/desktop/tests/unit-node/renderer/history.test.ts
-tested apps/desktop/src/renderer/features/project/lib/edits.ts
-tested apps/desktop/src/renderer/features/project/lib/history.ts
+file apps/desktop/src/renderer/features/project/project-store.ts
+tested apps/desktop/src/renderer/features/project/project-store.ts
+file apps/desktop/src/renderer/shell/editor-store.ts
+tested apps/desktop/src/renderer/shell/editor-store.ts
 ```
 
-### [ ] Fase 5: lienzo y encuadre
+### [ ] Fase 2: Inicio y el marco del editor
 
-**Objetivo.** El lienzo cambia de relación de aspecto y de resolución (por lado corto). Cada clip se
-escala y se mueve dentro: a la vista al instante y en la exportación con la misma cuenta. El
-inspector muestra el lienzo siempre y, con un clip elegido, su encuadre.
+**Objetivo.** La app abre en la lista de proyectos; «Nuevo proyecto» lleva al editor vacío.
 
 **Cambios.**
 
-- `features/project/lib/canvas.ts` (nuevo, puro): tamaño por relación de aspecto y lado corto.
-- `features/project/store/canvas-actions.ts` (nuevo): `setAspect`, `setSize`, `setFraming`.
-- `packages/ui/src/components/media/Placement.tsx` (nuevo): zoom y posición por variables CSS;
-  exportado por el barril.
-- `features/workspace/inspector/canvas/CanvasPanel.tsx` y `inspector/clip/ClipPanel.tsx` (nuevos);
-  `InspectorBody.tsx` los coloca según la elección.
-- `features/workspace/viewer/ViewerStage.tsx`: el encuadre en la previsualización.
-- `apps/desktop/tests/unit-node/renderer/canvas.test.ts`.
+- `features/home/` (nueva): `HomeView.tsx` y `ProjectCard.tsx`, con miniatura, nombre, duración y
+  fecha, del último editado al más viejo. Sin proyectos, solo «Nuevo proyecto» y una línea.
+- «Nuevo proyecto» abre el editor en 16:9 y no pregunta nada, ni el nombre: sale «Sin nombre» y se
+  cambia en la barra de título. Un proyecto sin medios ni cambios se borra solo al volver.
+- `app/App.tsx` elige entre Inicio y Editor. La barra de título lleva volver, nombre, «Guardado» y
+  ajustes; nada de modelos ni de tarjeta gráfica.
+- `app/EditorScreen.tsx` (nuevo) reparte: medios a la izquierda (`clamp(248px, 20vw, 288px)`), visor
+  al centro y línea de tiempo abajo (272 px). Mínimo 1040 × 640. La columna derecha llega con su
+  plan; hasta entonces ese ancho es del visor.
+- Sale la pantalla vieja: `Workspace.tsx`, `SourceFacts.tsx`, `viewer/` y `hooks/` de
+  `features/workspace/`, con sus pruebas. Se quedan `inspector/`, `lib/` y `store/`: los retiran
+  `panel-de-opciones.md` y `procesado-visible.md`.
 
-**No hacer.** Girar. Arrastrar el cuadro sobre el escenario: los ajustes van en el inspector.
+**No hacer.** Un diálogo de proyecto nuevo, sugerencias ni plantillas.
 
-**Cierre.** `pnpm verify`. Con un 16:9 de 1920×1080 pasado a 9:16: escalar hasta cubrir y centrar,
-exportar, y el archivo mide 1080×1920 y encuadra igual que la vista.
+**Cierre.** `pnpm exec vitest run HomeView EditorScreen`. Con `pnpm dev`: crear, volver sin tocar nada
+(no queda), crear, nombrar, cerrar y reabrir; 200 proyectos; a 1040 × 640 en claro y en oscuro.
 
 ```check
-file apps/desktop/src/renderer/features/project/lib/canvas.ts
-file apps/desktop/src/renderer/features/project/store/canvas-actions.ts
-file packages/ui/src/components/media/Placement.tsx
-file apps/desktop/src/renderer/features/workspace/inspector/canvas/CanvasPanel.tsx
-file apps/desktop/src/renderer/features/workspace/inspector/clip/ClipPanel.tsx
-file apps/desktop/tests/unit-node/renderer/canvas.test.ts
+file apps/desktop/src/renderer/features/home/HomeView.tsx
+tested apps/desktop/src/renderer/features/home/HomeView.tsx
+file apps/desktop/src/renderer/app/EditorScreen.tsx
+tested apps/desktop/src/renderer/app/EditorScreen.tsx
+no-file apps/desktop/src/renderer/features/workspace/Workspace.tsx
+no-file apps/desktop/src/renderer/features/workspace/viewer/TransportSeek.tsx
 ```
 
-### [ ] Fase 6: el diseño, al día
+### [ ] Fase 3: el panel de Medios
 
-**Objetivo.** `docs/DESIGN.md` y las referencias de `ui-design` describen la pantalla que existe.
+**Objetivo.** Importar, ver qué pasa con cada archivo y llevarlo al montaje.
+
+**Cambios.** `features/library/` (nueva): `MediaPanel.tsx`, `MediaTile.tsx` y `hooks/use-import.ts`,
+sobre `medios-y-lienzo.md`.
+
+- «Importar», soltar archivos en cualquier parte del editor o Ctrl O. Soltados sobre la línea de
+  tiempo entran además en ese corte.
+- Dos columnas: miniatura, nombre, duración y una marca si ya está en el montaje. Mientras se analiza
+  o se prepara, el avance va en su sitio. Un fallo dice el motivo en una línea y deja quitarlo.
+- Arrastrar, doble clic o «+» lo añaden. Quitar un medio usado pregunta: «También se quitan sus 3
+  clips». Es un paso de deshacer.
+- Vacío: «Importar» y «Arrastra aquí tus videos y fotos».
+
+**No hacer.** Carpetas, etiquetas ni buscador de medios. Pestañas de Audio, Texto o Transiciones.
+
+**Cierre.** `pnpm exec vitest run MediaPanel use-import`. Con `pnpm dev`: 30 archivos de una vez, uno
+dañado, uno variable y uno sin permiso; quitar uno usado y deshacer.
+
+```check
+file apps/desktop/src/renderer/features/library/MediaPanel.tsx
+tested apps/desktop/src/renderer/features/library/MediaPanel.tsx
+tested apps/desktop/src/renderer/features/library/MediaTile.tsx
+file apps/desktop/src/renderer/features/library/hooks/use-import.ts
+```
+
+### [ ] Fase 4: la línea de tiempo
+
+**Objetivo.** Los clips se ven a escala y se eligen, mueven, dividen y recortan.
 
 **Cambios.**
 
-- `docs/DESIGN.md`: *Pantallas* (el editor nuevo) y la regla dura 5.
-- `skills/ui-design/references/layout.md`: el marco nuevo; `interaction.md`: la reproducción;
-  `components.md`: el clip; `tokens.md`: los tamaños nuevos.
+- `packages/ui/src/lib/timeline-scale.ts` (nuevo, puro): píxeles por fotograma, fotograma bajo un
+  píxel y marcas de la regla: de 1, 2, 5, 10 y 15 fotogramas y de 1, 2, 5, 10, 20, 30 y 60 s, con al
+  menos 64 px entre números. Al acercar dice «0:08» y «12 f».
+- `packages/ui/src/components/media/` (nuevos): `TimelineRuler.tsx`, `TimelineClip.tsx` y
+  `TimelinePlayhead.tsx`, sin dominio.
+- `features/timeline/` (nueva): `Timeline.tsx`, `TimelineToolbar.tsx`, `hooks/use-clip-drag.ts` y
+  `hooks/use-editor-keys.ts`. La barra: deshacer, rehacer, dividir, quitar lo de antes, quitar lo de
+  después, eliminar, zoom.
+- Zoom de «todo cabe» a 24 px por fotograma; `corte-al-fotograma.md` lo lleva a uno solo. Con Ctrl y
+  rueda, el fotograma bajo el puntero no se mueve. Mayús Z, todo.
+- Se pintan solo los clips y marcas que tocan la ventana. Al arrastrar cerca del borde, se desplaza.
+- Teclas: Espacio; ← y → un fotograma; con Mayús, un segundo; ↑ y ↓ cortes; S o Ctrl B dividir; Q y W
+  quitar lo de antes y lo de después; Supr; Ctrl Z; Ctrl Mayús Z. Callan mientras se escribe o hay un
+  modal. Varios a la vez se eligen desde `panel-de-opciones.md`.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`, en oscuro, claro, cómoda y compacta: la pantalla cuadra
-con el documento.
+**No hacer.** Leer el estado desde `packages/ui`. Onda ni imágenes en la tira.
+
+**Cierre.** `pnpm exec vitest run timeline-scale Timeline use-clip-drag`. Con `pnpm dev`: 2 h a 60 fps
+con 500 clips a 60 cuadros por segundo de pantalla al desplazar; dividir en el 412, borrar lo de
+antes, mover el borde al 413 con →, y deshacer tres veces.
 
 ```check
-contains docs/DESIGN.md "Medios"
-absent docs/DESIGN.md "Sin barra lateral"
+file packages/ui/src/lib/timeline-scale.ts
+tested packages/ui/src/lib/timeline-scale.ts
+file packages/ui/src/components/media/TimelineClip.tsx
+file apps/desktop/src/renderer/features/timeline/Timeline.tsx
+file apps/desktop/src/renderer/features/timeline/TimelineToolbar.tsx
+tested apps/desktop/src/renderer/features/timeline/hooks/use-clip-drag.ts
+```
+
+### [ ] Fase 5: reproducir sin perder un fotograma
+
+**Objetivo.** El visor enseña el fotograma exacto del cabezal y cruza los cortes sin tropiezo.
+
+**Cambios.** `features/viewer/` (nueva): `ViewerStage.tsx`, `TransportBar.tsx`, `lib/playback.ts` y
+`hooks/use-playback.ts`. Unos `<video>` ocultos dan la imagen y `@enhancr/compositor` la pinta.
+
+- WebGL rechaza un vídeo de otro origen: `window/media-protocol.ts:11-18` suma `corsEnabled`, la
+  respuesta permite solo el origen de la ventana y el `<video>` pide `crossOrigin="anonymous"`.
+- En pausa: se busca `(n + 0,5)·den/num`, se confirma por el `mediaTime` de
+  `requestVideoFrameCallback` y, hasta que llega el pedido, se queda el último pintado. De varias
+  búsquedas seguidas vale la última.
+- Al reproducir: la ruta de imagen y sonido que eligió `pruebas-previas.md`. El clip siguiente espera
+  parado en su primer fotograma desde 1 s antes.
+- El lienzo mide lo que ocupa en pantalla, sin pasar del tamaño del proyecto. Pantalla completa con su
+  botón; Esc sale.
+- Al llegar al final se para en el último fotograma; reproducir desde ahí vuelve al principio.
+- Un medio que falta o no abre deja un recuadro con su nombre; lo demás sigue.
+
+**No hacer.** Bajar la exactitud para ir más rápido. Sonido al arrastrar el cabezal.
+
+**Cierre.** `pnpm exec vitest run playback`. Con `pnpm dev` y vídeos con su número pintado, a 24000/1001
+y 30000/1001: 200 saltos al azar sin un número equivocado; 20 cortes seguidos de 1 s sin saltar ni
+repetir; dos clips de un fotograma; reproducir 10 min sin crecer más de 100 MB.
+
+```check
+file apps/desktop/src/renderer/features/viewer/ViewerStage.tsx
+tested apps/desktop/src/renderer/features/viewer/TransportBar.tsx
+file apps/desktop/src/renderer/features/viewer/lib/playback.ts
+contains apps/desktop/src/main/window/media-protocol.ts "corsEnabled"
+```
+
+### [ ] Fase 6: encuadrar con el puntero
+
+**Objetivo.** El clip elegido se mueve, escala y gira sobre el visor, y el formato se cambia ahí.
+
+**Cambios.**
+
+- `features/viewer/FrameBox.tsx` y `lib/frame-drag.ts` (nuevos): arrastrar mueve; las esquinas
+  escalan desde el centro, de 10 a 1000 %; el asa redonda gira. Escriben `x`, `y`, `zoom` y
+  `rotation` con la misma acción que usará el panel.
+- Se pega al centro y a los bordes del lienzo a menos de 7 px de pantalla, y a −90, 0, 90 y 180° a
+  menos de 4°, con guía a la vista. Con Ctrl no se pega.
+- Con el recuadro enfocado, las flechas mueven una milésima del lienzo; con Mayús, una centésima.
+- El clip sigue agarrable fuera del lienzo. Si sus asas quedan fuera de la vista, «Ver entero» aleja;
+  Ctrl y rueda acercan la vista sin tocar el clip.
+- `FormatMenu.tsx`: los siete formatos de `RATIO_CHOICES`, junto al reproductor.
+- `docs/DESIGN.md`, regla dura 5, y `skills/ui-design/references/layout.md` cuentan la pantalla que
+  hay.
+
+**No hacer.** Tamaño ni fps de salida. Animar.
+
+**Cierre.** `pnpm exec vitest run frame-drag FrameBox`. Con `pnpm dev`, un 16:9 en 9:16: llenar,
+correr hasta el borde (`x` 1,080), girar 90, cambiar de formato y volver con Ctrl Z. Cada gesto es un
+paso.
+
+```check
+file apps/desktop/src/renderer/features/viewer/FrameBox.tsx
+tested apps/desktop/src/renderer/features/viewer/FrameBox.tsx
+file apps/desktop/src/renderer/features/viewer/lib/frame-drag.ts
+file apps/desktop/src/renderer/features/viewer/FormatMenu.tsx
 absent skills/ui-design/references/layout.md "tira de la cola 48"
 ```

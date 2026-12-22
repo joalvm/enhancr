@@ -1,132 +1,205 @@
-# Accesibilidad de las piezas del editor: contraste, anuncios y atajos
+# Accesibilidad: teclado, contraste y anuncios
 
-## Dolor de hoy
+## Problema y alcance
 
-El rediseño y el editor trajeron piezas que el control de calidad todavía no cubre:
+El editor se hace por piezas y cada una trae su teclado y sus colores. Hoy:
 
-1. **Contraste sin medir en las piezas nuevas.** `packages/ui/tests/styles/contrast-themes.test.ts`
-   mide texto sobre `--surface`, `--surface-raised` y `--canvas`, el acento y los estados sobre
-   panel. No mide `StatusPill` (texto de estado sobre `--*-soft`), `Chip` (`--text-secondary` sobre
-   `--surface-hover`), una tarjeta o un clip elegido (texto sobre `--surface-selected`) ni el relleno
-   del `Meter` contra su pista (`--track`). Un cambio de tono puede dejarlos ilegibles sin que nada
-   se ponga rojo.
-2. **Anuncios que hablan de más o de menos.** La píldora de la titlebar lleva `aria-live` sobre su
-   etiqueta de avance; nada anuncia que el proyecto quedó procesado, que algo falló o que la
-   exportación terminó.
-3. **Atajos escondidos.** El editor suma casi una decena (`pantalla-del-editor`) repartidos en
-   cuatro hooks; solo exportar muestra el suyo en el botón y no hay lista.
+- El foco no se ve en «Exportar»: su anillo es del mismo color que el botón. Con los colores
+  forzados de Windows desaparece en toda la app, porque se pinta con `box-shadow` y `outline: none`
+  (`packages/ui/src/styles/index.css:128-132`).
+- `packages/ui/tests/styles/contrast-themes.test.ts:129-193` mide texto sobre panel, pero no lo
+  elegido, los estados ni las barras de avance. Varios pares no llegan al mínimo.
+- Los atajos viven repartidos (`features/workspace/hooks/use-player-keys.ts:5-22`,
+  `features/workspace/Workspace.tsx:16-18`), no hay una lista y una letra no hace nada si el foco se
+  quedó en un botón (`features/workspace/lib/keys.ts:2-7`).
+- Nada anuncia que una mejora o una exportación terminó o falló.
 
-## Ganancia
-
-Cada pieza nueva tiene su par de contraste en el test, en los cuatro temas; un lector de pantalla
-oye una vez que el proyecto quedó procesado, que algo falló o que la exportación terminó; y los
-atajos se ven en sus botones y en una lista en Ajustes.
-
-## Fuera
-
-- Auditoría completa con lector de pantalla de toda la app.
-- Atajos configurables.
-- Los vacíos: los de Medios y de Proyectos nacen con la regla del diseño (icono en marco, título y
-  una frase) en sus planes, y los de la cola salieron con ella.
+Al terminar se monta y se exporta un vídeo sin ratón, con el foco siempre a la vista, y Ajustes
+enseña todos los atajos. Fuera: atajos configurables, una auditoría completa con lector de pantalla
+y los avisos de Windows (`escritorio-nativo.md`).
 
 ## Librerías antes que código
 
-| Pieza                 | Candidata | Versión | Licencia | Publicada | Decisión | Motivo                                                      |
-| --------------------- | --------- | ------- | -------- | --------- | -------- | ----------------------------------------------------------- |
-| Medir contraste       | —         | —       | —        | —         | no entra | El test ya calcula la razón WCAG con sus propias funciones. |
-| Anuncios              | —         | —       | —        | —         | no entra | Una región `role="status"` del DOM.                         |
-| Tabla de atajos       | —         | —       | —        | —         | no entra | Un módulo de datos; `isChord` y `useShortcut` ya existen.   |
-
-## Dónde vive cada pieza
-
-- Los pares de contraste, en el test de `packages/ui` (los tokens son del paquete).
-- Qué cambio del procesado o de la exportación merece anuncio es lógica suya:
-  `features/processing/lib/`.
-- La tabla de atajos la leen los hooks del editor y Ajustes:
-  `apps/desktop/src/renderer/shell/shortcuts.ts`.
+Registro leído el 22 de diciembre de 2026. Entra `axe-core` 4.14.1 (MPL-2.0, 2026-11-16), exacta y
+solo en `devDependencies`: comprueba nombres, roles y relaciones que a mano se olvidan. `vitest-axe`
+0.1.0 no: envuelve una llamada. Contraste, anuncios y atajos no piden nada: la prueba ya calcula la
+razón WCAG, el anuncio es una región del DOM y `isChord` y `useShortcut` ya existen. Una librería de
+atajos traería un segundo sitio donde declararlos.
 
 ## Fases
 
-### [ ] Fase 1: las piezas nuevas tienen su par de contraste
+### [ ] Fase 1: contraste, foco y colores de Windows
 
-**Objetivo.** El test de contraste falla si una píldora de estado, un chip, un clip o una tarjeta
-elegidos o una barra de progreso bajan del mínimo en cualquiera de los cuatro temas.
+**Objetivo.** La prueba falla si un estado, algo elegido, una barra o el foco bajan del mínimo en
+cualquiera de los cuatro temas.
 
 **Cambios.**
+- `contrast-themes.test.ts`: texto 4,5:1 y gráficos 3:1; con alto contraste, 7:1 y 4,5:1. Pares
+  nuevos: `--accent-strong`, `--success`, `--warning` y `--danger` sobre su `-soft`; los tres textos
+  sobre `--surface-hover` y `--surface-selected`; `--accent-solid`, `--success` y `--danger-solid`
+  sobre `--track`; `--border-selected` y `--focus-ring` sobre cada superficie donde aparecen.
+- Se corrigen en `semantic*.css`. Medidos el 22 de diciembre, no llegan estos:
 
-- `packages/ui/tests/styles/contrast-themes.test.ts`, en estándar (4.5:1 texto, 3:1 gráficos) y en
-  alto contraste (7:1 y 4.5:1): `--accent-strong` sobre `--accent-soft`; `--success`, `--warning` y
-  `--danger` sobre su `-soft`; `--text-secondary` sobre `--surface-hover`; `--text-primary` y
-  `--text-secondary` sobre `--surface-selected`; `--accent-solid`, `--success` y `--danger-solid`
-  contra `--track`.
-- `semantic*.css`: corregir los tokens que el test ponga rojos, en la capa semántica.
+| Par | Hoy |
+| --- | --- |
+| `--focus-ring` sobre `--accent-solid` | 1,00 en claro, con y sin contraste; 2,20 en oscuro |
+| `--accent-solid` sobre `--track` | 2,98 en oscuro; 1,18 en oscuro con contraste |
+| `--danger-solid` sobre `--track` | 4,09 en claro con contraste |
+| `--text-muted` sobre `--surface-selected` | 3,54 en oscuro; 5,30 en oscuro con contraste |
+| `--border-selected` sobre `--surface-raised` | 1,85 en claro; 1,43 en oscuro |
 
-**No hacer.** No cambiar la rampa grafito: solo los tokens semánticos que fallen.
+- `packages/ui/src/styles/index.css`: el foco suma `outline: 2px solid transparent`, que Windows
+  pinta con su color. Sobre un botón relleno, el anillo toma el color de su texto.
+- Con `forced-colors`, la línea de tiempo, los medidores y las muestras de color conservan el suyo
+  con `forced-color-adjust: none`; el resto usa los del sistema.
+- Mejorado, pendiente, fallido, apagado y oculto se distinguen también por icono o trama y por su
+  nombre.
 
-**Cierre.** `pnpm verify`. Si algún token cambió, mirar con `pnpm dev` la línea de tiempo, las
-opciones y la píldora de la titlebar en los cuatro temas.
+**No hacer.** Tocar la rampa grafito. Bajar un mínimo.
+
+**Cierre.** `pnpm exec vitest run contrast-themes`. Con `pnpm dev`, en los cuatro temas y con un
+tema de contraste de Windows: tabular hasta «Exportar» y ver el foco en cada parada.
 
 ```check
 contains packages/ui/tests/styles/contrast-themes.test.ts "--success-soft"
 contains packages/ui/tests/styles/contrast-themes.test.ts "--surface-selected"
 contains packages/ui/tests/styles/contrast-themes.test.ts "--track"
+matches packages/ui/src/styles/index.css /forced-colors/
 ```
 
-### [ ] Fase 2: un anuncio por cosa que termina o falla
+### [ ] Fase 2: una tabla de atajos
 
-**Objetivo.** Un lector de pantalla oye una vez, cuando pasa: «Proyecto procesado», «No se pudo
-procesar *video.mp4* — <motivo>» (una vez por proyecto, no por segmento), «Exportación terminada» o
-«No se pudo exportar — <motivo>». El avance no se anuncia.
+**Objetivo.** Lo que hace una tecla, lo que dice el botón y lo que lista Ajustes salen del mismo
+sitio.
 
-**Cambios.**
+**Cambios.** `apps/desktop/src/renderer/shell/shortcuts.ts` (nuevo): identificador, teclas, grupo y
+texto. `useShortcut` recibe el identificador. Entran los que ya están y tres nuevos, con ★:
 
-- `features/processing/lib/live-message.ts` (nuevo): función pura que, del estado anterior y el
-  nuevo del procesado y de la exportación, devuelve el mensaje a anunciar o nada.
-- Una región `role="status"` (visualmente oculta) montada una vez en el cromo (`app/App.tsx`), que
-  muestra ese mensaje.
-- `features/processing/ProcessingStatus.tsx`: la etiqueta de avance deja de ser una región viva.
-- `editor.json` en/es: `liveProcessed`, `liveProcessingFailed`, `liveExported`, `liveExportFailed`.
-- Test: `apps/desktop/tests/unit-node/renderer/live-message.test.ts`.
+| Grupo | Teclas |
+| ----- | ------ |
+| Reproducir | Espacio; ← → un fotograma; Mayús ← → un segundo; ↑ ↓ corte o cambio de imagen; Inicio y Fin |
+| Cortar | S o Ctrl B dividir; Q y W quitar antes y después; Supr o Retroceso eliminar; V desactivar |
+| Elegir y mover | Ctrl A todo; ★ Alt ← → elemento anterior y siguiente; ★ Ctrl ← → mover un fotograma y ★ Ctrl Mayús ← → diez; Alt ↑ ↓ cambiar de pista; N imán |
+| Marcar | K fotograma clave; M marcador |
+| Editar | Ctrl Z; Ctrl Mayús Z o Ctrl Y; Ctrl C, X, V y D; Ctrl Mayús C y V, opciones |
+| Ver | + y −, Ctrl rueda, zoom; Mayús Z ver todo |
+| Proyecto | Ctrl O abrir vídeos; Ctrl Enter exportar |
 
-**No hacer.** No anunciar cada segmento ni el avance.
+- **Cuándo no actúan.** En un campo de texto o un selector, con un diálogo abierto, mientras se
+  compone un carácter (`isComposing`) o si alguien ya atendió la tecla. En un deslizador las flechas
+  son suyas. Un botón con el foco solo se queda con Espacio y Enter, y un clip, con Enter. Con la
+  tecla mantenida solo se repiten mover y zoom. Ctrl C con texto elegido copia el texto.
+- Se compara `event.key`, no la posición: «Q» es la Q en cualquier teclado.
+- El botón con atajo lo enseña con `Kbd` y lo lleva en `aria-keyshortcuts`.
+- `features/settings/ShortcutsSection.tsx` (nuevo): la sección «Atajos» de `ajustes-y-modelos.md`,
+  agrupada como la tabla y de solo lectura.
+- La prueba falla si dos comparten teclas, si uno no tiene quien lo atienda o si un componente
+  compara teclas por su cuenta.
 
-**Cierre.** `pnpm verify`. Con Narrador de Windows y `pnpm dev`: terminar una exportación se oye
-una vez.
+**No hacer.** Repetir la lista en un texto o en una ayuda aparte.
 
-```check
-file apps/desktop/src/renderer/features/processing/lib/live-message.ts
-tested apps/desktop/src/renderer/features/processing/lib/live-message.ts
-contains apps/desktop/src/renderer/app/App.tsx "live-message"
-```
-
-### [ ] Fase 3: atajos a la vista
-
-**Objetivo.** Cada botón con atajo lo muestra en su ayuda con `Kbd`, y Ajustes lista todos los
-atajos del editor. Hay una sola tabla de atajos: la que leen los hooks y la lista.
-
-**Cambios.**
-
-- `apps/desktop/src/renderer/shell/shortcuts.ts` (nuevo): tabla con id, combinación y clave de
-  texto, con los atajos de `pantalla-del-editor`. `isChord` y los hooks que hoy registran atajos a
-  su manera (`features/workspace/hooks/use-open-video.ts`,
-  `features/workspace/inspector/footer/ExportButton.tsx`,
-  `features/timeline/hooks/use-timeline-keys.ts` y
-  `features/processing/hooks/use-processing-keys.ts`) leen de ella.
-- Dividir (S), borrar (Supr), deshacer y rehacer muestran su atajo en los botones de la barra de la
-  línea de tiempo; exportar y abrir vídeos, en los suyos.
-- Ajustes: grupo «Atajos de teclado» dentro de General, con la tabla (lista de solo lectura);
-  `settings.json` en/es: `shortcuts`.
-- `apps/desktop/tests/unit-node/renderer/shortcuts.test.ts` (nuevo): sin combinaciones repetidas y
-  sin atajos sin dueño.
-
-**No hacer.** No añadir atajos nuevos aquí (los trae cada plan, en la tabla).
-
-**Cierre.** `pnpm verify`. Con `pnpm dev`: todos los atajos del editor funcionan y aparecen en
-Ajustes.
+**Cierre.** `pnpm exec vitest run shortcuts ShortcutsSection`. Con `pnpm dev`, cada fila de Ajustes
+hace lo que dice, y escribir «skmvnqw» en un texto no toca el montaje.
 
 ```check
 file apps/desktop/src/renderer/shell/shortcuts.ts
 tested apps/desktop/src/renderer/shell/shortcuts.ts
-file apps/desktop/tests/unit-node/renderer/shortcuts.test.ts
-contains packages/i18n/src/lang/es/settings.json "shortcuts"
+file apps/desktop/src/renderer/features/settings/ShortcutsSection.tsx
+tested apps/desktop/src/renderer/features/settings/ShortcutsSection.tsx
+matches apps/desktop/src/renderer /aria-keyshortcuts/
+```
+
+### [ ] Fase 3: la línea de tiempo sin ratón
+
+**Objetivo.** Elegir, mover, recortar, animar y borrar con teclado, en la principal y en las capas.
+
+**Cambios.**
+- `features/timeline/lib/focus-order.ts` (nuevo, puro): el orden de los elementos, transiciones
+  incluidas, por comienzo y, a igual comienzo, de abajo arriba; y a quién pasa el foco tras borrar:
+  el siguiente, el anterior o «Importar» si no queda ninguno.
+- La línea de tiempo es una sola parada de tabulador: entra en lo elegido o en lo que está bajo el
+  cabezal. Cada elemento es un botón con `aria-pressed` que dice «noche.mp4, clip 3 de 12, de 0:04 a
+  0:07, mejorado»; cada pista, un grupo con nombre.
+- Dentro del elemento con foco, tabular recorre su borde izquierdo, sus marcas de clave
+  (`KeyMarks.tsx` ya las mueve con flechas) y su borde derecho. Los bordes son `role="slider"` con
+  el fotograma en `aria-valuetext`: ← → mueve uno y Mayús, diez. Los de los demás elementos no se
+  tabulan: 200 clips no son 600 paradas.
+- Escape devuelve el valor que había al empezar el gesto y después el foco al elemento. Un gesto es
+  un paso de historial.
+- En la principal, Ctrl ← → cambia el clip con su vecino, porque no hay huecos. En una capa lo mueve
+  en el tiempo y se para en el vecino.
+- Enter lleva el foco al panel de opciones, o abre un texto para escribir en él. Escape vuelve al
+  elemento.
+
+**No hacer.** Un modo de teclado aparte: las mismas acciones que con el ratón, con sus mismos
+límites.
+
+**Cierre.** `pnpm exec vitest run focus-order TimelineKeyboard`: clip de un fotograma, borrar el
+último, capas que empiezan a la vez y borde contra el vecino.
+
+```check
+file apps/desktop/src/renderer/features/timeline/lib/focus-order.ts
+tested apps/desktop/src/renderer/features/timeline/lib/focus-order.ts
+file apps/desktop/tests/unit-dom/renderer/TimelineKeyboard.test.tsx
+```
+
+### [ ] Fase 4: panel, visor y modales
+
+**Objetivo.** Ninguna pantalla tiene un control sin nombre, un foco perdido o algo que no cabe.
+
+**Cambios.**
+- `apps/desktop/tests/unit-dom/renderer/ScreensAxe.test.tsx` (nuevo) pasa `axe-core` por Inicio, el
+  editor vacío, cada pestaña con cada tipo de elemento, Exportar en sus tres estados, las siete
+  secciones de Ajustes y cada confirmación: cero faltas de WCAG 2.2 A y AA. Contraste y tamaño los
+  mide la fase 5 en la ventana de verdad: jsdom no pinta.
+- Una opción que no se puede usar sigue recibiendo el foco, con `aria-disabled` y su motivo en
+  `aria-describedby`. La casilla de un grupo dice si está encendido y si está desplegado, por
+  separado. Las cifras dicen su unidad.
+- Modales: el foco entra en el primer control útil, no sale con Tab y vuelve a quien lo abrió o, si
+  ya no existe, al elemento elegido. Escape cierra solo lo de encima.
+- Todo objetivo mide 24 × 24 px o más. Bordes y claves quedan exentos: tienen teclado y cifra.
+- A 1040 × 640, en las dos densidades y con Windows al 200 %, nada se corta: panel y modales se
+  desplazan por dentro y sus botones siguen a la vista.
+
+**No hacer.** Silenciar una regla de `axe-core`. Poner `aria-label` donde ya hay texto visible.
+
+**Cierre.** `pnpm exec vitest run ScreensAxe`. Con `pnpm dev` a 1040 × 640: abrir y cerrar cada
+modal con teclado y comprobar adónde vuelve el foco.
+
+```check
+contains package.json "axe-core"
+file apps/desktop/tests/unit-dom/renderer/ScreensAxe.test.tsx
+```
+
+### [ ] Fase 5: anuncios y un montaje entero con teclado
+
+**Objetivo.** El lector de pantalla dice una vez lo que terminó, lo que falló y lo que cambió una
+tecla.
+
+**Cambios.**
+- `apps/desktop/src/renderer/shell/live-message.ts` (nuevo, puro): del estado anterior y el nuevo de
+  mejoras, preparación de modelos y exportación da un mensaje o ninguno. Uno por cosa pedida:
+  «Mejora terminada: noche.mp4», «No se pudo mejorar noche.mp4: memoria insuficiente en la tarjeta»,
+  «Exportación terminada», «Exportación cancelada». Vive en `shell/` porque también lo usa
+  `escritorio-nativo.md`.
+- `app/LiveRegion.tsx` (nuevo), una sola, fuera de lo que un modal deja `inert`: `role="status"`, y
+  `role="alert"` para los fallos. Dos mensajes iguales seguidos se leen los dos.
+- Dividir, eliminar, mover, deshacer y rehacer dicen qué hicieron: «Dividido en 0:04», «Deshecho:
+  eliminar».
+- `apps/desktop/tests/e2e/keyboard.test.ts` (nuevo), con el arnés de `validacion-y-medidas.md` y sin
+  tocar el ratón: abrir un vídeo, dividir, borrar, mover una clave, escribir «S» en un texto, bajar
+  el volumen, abrir y cancelar la exportación, volver al clip, provocar un fallo y reintentar. En
+  ningún paso el foco cae en `body`, y en cada parada `axe-core` mide también contraste y tamaño de
+  objetivo.
+
+**No hacer.** Anunciar el avance, los bloques ni los fotogramas al reproducir.
+
+**Cierre.** `pnpm build` y `pnpm exec vitest run --config vitest.e2e.config.ts keyboard`. El mismo
+recorrido con `pnpm dev` y el Narrador de Windows: cada anuncio se oye una vez.
+
+```check
+file apps/desktop/src/renderer/shell/live-message.ts
+tested apps/desktop/src/renderer/shell/live-message.ts
+file apps/desktop/src/renderer/app/LiveRegion.tsx
+file apps/desktop/tests/e2e/keyboard.test.ts
 ```

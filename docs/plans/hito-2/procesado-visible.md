@@ -1,191 +1,208 @@
-# El procesado de la IA, a la vista
+# Mejorar con IA: se sabe cuánto tarda, se detiene y se compara
 
-## Dolor de hoy
+## Problema y alcance
 
-La IA solo se ve en el archivo final, o en una vista previa de unos segundos: `services/preview.ts`
-renderiza un tramo con `preview` (`packages/contracts/src/job.ts:178`) y el resto del vídeo queda
-como estaba. El inspector no dice qué está hecho, qué falta ni qué falló.
+- Los bloques se cuentan desde el inicio del medio, de 2, 4, 8, 16 y 30 s
+  (`packages/contracts/src/blocks.ts:7`). Un clip de 15 s sacado del minuto 4 obliga a hacer 30 o
+  60 s. Diez minutos ampliados a 4K son entre 16 y 20 GB.
+- Una sola receta para todo el pedido (`packages/contracts/src/processing.ts:71-76`): dos clips no
+  pueden llevar mejoras distintas.
+- Detener deja terminar lo que está en la tarjeta (`apps/desktop/src/main/services/processing.ts:89`):
+  en 4K, hasta siete minutos.
+- Nada dice cuánto va a tardar ni enseña el resultado en el montaje.
 
-## Ganancia
+Medido en una RTX 3060 Ti: ampliar ×2 va a 26,6 fps desde 480p, a 7 desde 720p y a unos 2,3 de 1080p a
+4K. Un minuto de máster a 1080p ocupa 0,78 GB; su copia para ver, 0,1.
 
-Al encender una mejora, los clips se procesan solos en segundo plano, bloque a bloque, sobre el
-material de `cimientos-del-editor`. El escenario muestra lo ya hecho mientras llega; la línea de
-tiempo marca pendiente, en curso, hecho y fallido; cada opción lleva su estado. Deshacer recupera
-al instante lo que ya estaba hecho.
-
-## Decisiones
-
-- **Se procesa todo, sin pedirlo.** Cada cambio en la cadena marca los clips y arranca tras una
-  pausa corta (`SETTLE_MS = 1500`), para no reprocesar por cada deslizador.
-- **Orden**: primero el clip bajo el cabezal —desde su bloque hasta el final del clip, y luego desde
-  el principio—; después el resto en orden de línea de tiempo. Se fija al encolar: mover el cabezal
-  no reordena.
-- **Ningún bloque se interrumpe.** Al cambiar, el bloque en curso termina y sigue el nuevo estado.
-- **Una receta por medio**: la huella de los pasos (`recipe.ts`). El material de otra receta no se
-  toca mientras el proyecto está abierto: deshacer lo encuentra hecho.
-- **La capa procesada sigue el reloj del original**, como hoy la vista previa
-  (`hooks/use-result-sync.ts`): no lleva sonido propio.
-- **La cadena nunca se bloquea mientras procesa.** «Detener» parado donde está.
-- **En la interfaz, «segmento».** El código dice bloque (`blocks`); los textos dicen «segmento»
-  («Procesando 3 de 12 segmentos»), porque la app ya llama «bloques» a las teselas.
-- **Al cerrar el proyecto** se suelta el material de las recetas que el estado actual no usa.
-- **Sin disco, se para y se dice**: si el backend responde `disk-space`, el procesado se detiene
-  con su motivo. Nada se borra solo.
-
-## Fuera
-
-- Reordenar en curso según el cabezal.
-- Avisos del sistema y progreso en la barra de tareas: `escritorio-nativo`.
-- Audio procesado: la IA de audio entra con su modelo y su plan.
-- Una cifra de espacio en disco por proyecto: se mide en `validacion-y-medidas`.
+Se gana la pestaña IA: se encienden mejoras, se ve cuánto tardan, se empieza, se detiene y se compara.
+Fuera: guardar combinaciones (`preajustes-propios.md`), preparar modelos (`ajustes-y-modelos.md`),
+cámara lenta fluida (`velocidad.md`) y avisar al terminar (`escritorio-nativo.md`).
 
 ## Librerías antes que código
 
-| Pieza      | Candidata | Versión | Licencia | Publicada | Decisión | Motivo                                     |
-| ---------- | --------- | ------- | -------- | --------- | -------- | ------------------------------------------ |
-| Huella     | —         | —       | —        | —         | no entra | Web Crypto del runtime, en `recipe.ts`.    |
-| Capa de vídeo | —      | —       | —        | —         | no entra | Dos `<video>` y el reloj del original.     |
-
-## Dónde vive cada pieza
-
-- Qué bloques pide el proyecto y en qué orden: `features/project/lib/wanted.ts` (puro).
-- El estado del procesado, compartido por título, línea de tiempo e inspector: `shell/processing-store.ts`.
-- La píldora de la barra de título y el efecto que pide el procesado: `features/processing/`.
-- La capa procesada y su sincronía: `features/workspace/viewer/` y `features/workspace/hooks/`.
+No entra ninguna. El motor, los modelos y el planificador ya están; falta pedirles lo justo.
 
 ## Fases
 
-### [ ] Fase 1: qué necesita el proyecto
+### [ ] Fase 1: procesar solo lo que se usa
 
-**Objetivo.** Al cambiar la cadena, el renderer calcula los bloques que pide el proyecto, en orden,
-y se los pasa a main; tras la pausa se procesan solos. La barra de título dice cuántos llevan.
+**Objetivo.** Un clip de 15 s procesa 15 s, esté donde esté en su vídeo.
 
 **Cambios.**
 
-- `features/project/lib/wanted.ts` (nuevo, puro): los bloques de cada clip y el orden decidido.
-- `shell/processing-store.ts` (nuevo): el estado que llega en `processing:state` y lo hecho
-  (`processing:inventory`).
-- `features/processing/` (nuevo): `index.ts`, `ProcessingStatus.tsx` (la píldora del título) y
-  `hooks/use-processing-target.ts` (pide el procesado con la pausa).
-- `app/App.tsx` y `chrome/titlebar/TitleBar.tsx`: la píldora del procesado entra donde hoy está la
-  de la cola, que sale con ella (`exportar-y-proyectos`).
-- `packages/i18n`: textos en `editor.json`.
-- Tests: `unit-node/renderer/wanted.test.ts` y `unit-dom/renderer/ProcessingStatus.test.tsx`.
+- `packages/contracts/src/used.ts` (nuevo, puro). `usedRanges(proyecto)`: por medio y receta, los
+  tramos `[inicio, fin)` de fuente que se ven, unidos y en orden. Cuenta clips y vídeos encima, y no
+  los desactivados. Marcha atrás usa los mismos; quieto, un fotograma; acelerado, el tramo entero.
+- `packages/contracts/src/blocks.ts` deja la rejilla. `missing(usado, hecho)` resta, y
+  `ordersFor(falta, desde)` corta en pedidos de 2, 4, 8, 16 y 30 s a partir del cabezal y después hacia
+  atrás. Un hueco de menos de 1 s se agranda hasta 1 s si el medio lo tiene: alargar un clip de a un
+  fotograma no crea cien archivos.
+- `blockRequestSchema` lleva `start` y `end` en vez de `index`; `jobs/block.py` y `render/blocks.py`
+  toman ese tramo con sus vecinos. Los archivos se llaman por su tramo.
+- `placeInBlocks` busca qué tramo cubre un fotograma. Si dos lo cubren, vale el primero.
+- El pedido es una lista de medio, receta y tramos: cada clip lleva la suya.
+- `services/processing-material.ts`: la receta suma identidad del archivo (bytes y fecha), versión del
+  modelo y versión del formato. Reemplazar el vídeo en la misma ruta no reutiliza lo viejo.
 
-**No hacer.** No pintar todavía el resultado: fase 2.
+**No hacer.** Rehacer al cortar, mover o cambiar la velocidad: el material es del medio.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: encender «Enfocar» y ver la píldora contar bloques.
+**Cierre.** `pnpm exec vitest run used blocks processing` y `pnpm py:test`. Un clip de 15 s en el minuto
+4: 15 s justos. Partirlo en diez: nada nuevo. Alargarlo 2 s: 2 s. Dos clips que se solapan en la fuente:
+una vez. Un fotograma; medio de un fotograma; 23,976; todo desactivado, nada.
 
 ```check
-file apps/desktop/src/renderer/features/project/lib/wanted.ts
-tested apps/desktop/src/renderer/features/project/lib/wanted.ts
-file apps/desktop/src/renderer/shell/processing-store.ts
-file apps/desktop/src/renderer/features/processing/ProcessingStatus.tsx
-file apps/desktop/tests/unit-node/renderer/wanted.test.ts
+file packages/contracts/src/used.ts
+file packages/contracts/tests/used.test.ts
+contains packages/contracts/src/blocks.ts "ordersFor"
+no-match packages/contracts/src/processing.ts /index: z\.number/
+no-match backend/src/pipeline/render/blocks.py /def blocks_between/
 ```
 
-### [ ] Fase 2: lo hecho se ve en el escenario
+### [ ] Fase 2: detener de verdad
 
-**Objetivo.** Sobre el original, una capa reproduce los bloques ya hechos: cambia al siguiente con
-el elemento precargado y sigue el reloj del original. Donde no hay bloque hecho se ve el original.
-*Resultado* y *Comparar* se encienden cuando el bloque bajo el cabezal está hecho.
+**Objetivo.** Al detener, la tarjeta queda libre en 2 s y lo terminado se conserva.
 
 **Cambios.**
 
-- `features/workspace/lib/playback.ts`: del fotograma al archivo de bloque y al instante dentro de
-  él.
-- `features/workspace/viewer/ProcessedLayer.tsx` (nuevo) y `hooks/use-block-sync.ts` (nuevo, nace de
-  `use-result-sync.ts`).
-- `features/workspace/viewer/ViewerStage.tsx`, `ViewModes.tsx` y `StageLabels.tsx`.
-- `apps/desktop/tests/unit-node/renderer/playback.test.ts` crece con bloques.
+- `blocks.cancel`, por id, en `packages/contracts/src/backend-protocol.ts`, `protocol.py`, `app.py` y
+  `jobs/service.py`: termina el árbol de procesos, espera a que salga, borra solo lo suyo y da un único
+  final. Un id viejo no toca al siguiente.
+- `services/processing.ts`: `stop()` lo pide. Estados: «Esperando la tarjeta gráfica», «Mejorando»,
+  «Deteniendo» y «Detenido».
+- Lo que llega tarde se reconoce por proyecto y número de pedido, y se descarta. Cambiar una mejora con
+  algo en curso es otro pedido.
+- El disco se mira antes de cada tramo y durante la escritura (`jobs/disk_room.py`): si va a quedar
+  menos de 1 GB, para y dice cuánto falta. No reintenta solo.
+- El equipo no se suspende mientras se mejora.
 
-**No hacer.** No pintar el estado en la línea de tiempo: fase 3.
+**No hacer.** Pausar: detener y seguir ya lo son, porque lo hecho se queda.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: encender «Aumentar resolución» y reproducir: la parte
-hecha se ve ampliada y el resto todavía no.
+**Cierre.** `pnpm py:test` y `pnpm exec vitest run processing`: detener antes de empezar, a media
+escritura y a la vez que el último aviso; dos veces seguidas; cerrar la app a la mitad. En `pnpm dev`,
+detener en 4K y mirar en el Administrador de tareas que no quede nada.
 
 ```check
-file apps/desktop/src/renderer/features/workspace/viewer/ProcessedLayer.tsx
-file apps/desktop/src/renderer/features/workspace/hooks/use-block-sync.ts
-no-file apps/desktop/src/renderer/features/workspace/hooks/use-result-sync.ts
+contains packages/contracts/src/backend-protocol.ts "blocks.cancel"
+file backend/tests/jobs/test_block_cancel.py
+file backend/tests/jobs/test_block_disk_space.py
 ```
 
-### [ ] Fase 3: el estado en la línea de tiempo y en la opción
+### [ ] Fase 3: la pestaña IA
 
-**Objetivo.** Cada clip muestra cuánto tiene hecho, en curso o fallido, y una etiqueta corta
-(«Pendiente», «Procesando», «Hecho», «Error»). La opción encendida lleva su estado, y «Detener»
-para el procesado en curso.
+**Objetivo.** Elegir mejoras de un clip en el panel derecho y saber cuánto tardarán.
 
-**Cambios.**
+**Cambios.** `features/panel/ai/` (nueva): `AiPart.tsx`, `AiOption.tsx`, `ReadyMixes.tsx`, `AiFoot.tsx`
+y su `lib/`, con lo que sirve de `features/workspace/lib/` y sus pruebas. Sale
+`features/workspace/`. `lib/panel-map.ts` suma la pestaña a clip y a vídeo encima.
 
-- `features/timeline/TimelineClip.tsx`: la franja de avance y la etiqueta.
-- `features/processing/` (nuevos): `ProcessingStop.tsx`, `lib/clip-state.ts` y
-  `hooks/use-processing-keys.ts`.
-- `features/workspace/inspector/options/OptionRow.tsx`: el estado de la opción.
-- `packages/i18n`: textos en `editor.json`.
-- Tests: `unit-node/renderer/clip-state.test.ts`.
+- Arriba, plegado, «Combinaciones listas»: Restaurar video antiguo, Ampliar a 4K, Movimiento más fluido,
+  Anime y dibujo. Elegir una reemplaza las casillas; un Ctrl Z las devuelve.
+- Ocho filas con casilla: Aumentar resolución (×2, ×3, ×4), Quitar ruido, Suavizar movimiento, Enfocar,
+  Suavizar bandas de color, Reducir parpadeo, Suavizar ruido residual y Añadir grano de cine. Encendida,
+  abre lo suyo debajo.
+- La que no sirve se apaga y dice por qué: «No hace falta: ya está en 4K», «No hace falta: se grabó a 60
+  fps». La cuenta de fps incluye la velocidad del clip.
+- Pie fijo: «Mejorar ≈ 7 min», «Quitar todo» y «Aplicar a todo». El tiempo sale de los fotogramas que
+  faltan y de lo medido en este equipo por receta y tamaño; antes de la primera vez, de la referencia.
+  Sin dato: «Mejorar». Con todo hecho, «Listo».
+- `aiSeconds` del modal de exportar toma la misma cuenta, para todo el montaje.
+- Sin NVIDIA o sin motor, la pestaña lo dice una vez arriba y ofrece Ajustes.
 
-**No hacer.** No bloquear la opción: se edita siempre.
+**No hacer.** Empezar solo al encender una casilla. Nombres de modelos en las filas.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: el clip bajo el cabezal se llena de adelante hacia atrás
-del cabezal y la etiqueta pasa por los cuatro estados.
+**Cierre.** `pnpm exec vitest run AiPart AiFoot estimate`. Con `pnpm dev`: dos clips del mismo vídeo con
+mejoras distintas; vídeo 4K a 60; imagen elegida (no hay pestaña IA); recorrerla con teclado.
 
 ```check
-file apps/desktop/src/renderer/features/processing/ProcessingStop.tsx
-file apps/desktop/src/renderer/features/processing/lib/clip-state.ts
-tested apps/desktop/src/renderer/features/processing/lib/clip-state.ts
-file apps/desktop/tests/unit-node/renderer/clip-state.test.ts
-contains apps/desktop/src/renderer/features/workspace/inspector/options/OptionRow.tsx "processing"
+file apps/desktop/src/renderer/features/panel/ai/AiPart.tsx
+tested apps/desktop/src/renderer/features/panel/ai/AiPart.tsx
+tested apps/desktop/src/renderer/features/panel/ai/AiFoot.tsx
+no-file apps/desktop/src/renderer/features/workspace/lib/options.ts
 ```
 
-### [ ] Fase 4: al cerrar, se suelta lo que no se usa
+### [ ] Fase 4: empezar, ver el avance y seguir editando
 
-**Objetivo.** Al cerrar el proyecto (o la app), el historial se pierde y el material de las recetas
-que el estado actual no usa se borra. Al reabrir, deshacer no tiene nada atrás y lo hecho sigue
-ahí. Sin disco, el procesado se para y se dice.
+**Objetivo.** «Mejorar» empieza por lo que se está viendo y deja editar mientras tanto.
+
+**Cambios.** `features/processing/` (nueva): `processing-store.ts`, `ProcessingBar.tsx` y
+`lib/clip-progress.ts`.
+
+- Solo empieza con «Mejorar», o al exportar. Primero el tramo del cabezal, después hacia delante y por
+  último lo de atrás; mover el cabezal reordena lo que no ha empezado.
+- El pie pasa a «Mejorando 34 %, ≈ 4 min» con «Detener». En la línea de tiempo, una raya fina bajo el
+  clip dice hecho, en curso y pendiente. Con otro clip elegido, el avance sigue en la barra de título.
+- Todo se puede editar. Lo que sobra tras un cambio no se empieza; el tramo que está en la tarjeta y ya
+  no hace falta, se detiene. Volver a la receta de antes encuentra su material.
+- Reproducir tiene prioridad: el visor no baja de su cadencia.
+- Un fallo dice el clip, el motivo y «Reintentar», y sigue con los demás.
+- Exportar espera su turno: lo que falta va delante de lo que se pidió con «Mejorar».
+
+**No hacer.** Cola con lista. Bloquear el panel mientras trabaja.
+
+**Cierre.** `pnpm exec vitest run processing-store clip-progress`: receta A, B y A con respuestas atrasadas;
+borrar el clip en curso; cambiar de proyecto a mitad; un tramo que falla y dos que no. Con `pnpm dev`,
+cortar y mover clips mientras mejora.
+
+```check
+file apps/desktop/src/renderer/features/processing/processing-store.ts
+tested apps/desktop/src/renderer/features/processing/processing-store.ts
+file apps/desktop/src/renderer/features/processing/ProcessingBar.tsx
+tested apps/desktop/src/renderer/features/processing/lib/clip-progress.ts
+```
+
+### [ ] Fase 5: ver y comparar
+
+**Objetivo.** El visor enseña lo mejorado en cuanto existe, y el original a un toque.
 
 **Cambios.**
 
-- `packages/contracts/src/ipc.ts`: `project:prune`.
-- `apps/desktop/src/main/services/projects.ts`: `prune`, que conserva la receta del proyecto.
-- `apps/desktop/src/main/ipc-projects.ts`: el comando.
-- `features/project/store/project-actions.ts`: `close` vacía el historial y pide la limpieza; al
-  abrir, el historial nace vacío.
-- `features/processing/hooks/use-processing-target.ts`: `disk-space` detiene y deja el motivo.
-- `packages/i18n`: textos en `editor.json`.
-- Tests: `apps/desktop/tests/unit-node/services/projects.test.ts` crece; `project-store.test.ts`.
+- `features/viewer/lib/playback.ts` toma la copia para ver del tramo si está y el original si no. Las
+  rutas las da main como `playbackRef`; la pantalla nunca arma una carpeta. El cambio entre uno y otro
+  no mueve el encuadre: mide lo mismo en el lienzo.
+- `features/viewer/Compare.tsx` (nuevo): «Comparar» en la barra del visor, solo con algo mejorado bajo
+  el cabezal. Una línea vertical que se arrastra, original a la izquierda. Con flechas, 1 %; con Mayús,
+  10 %. Los dos lados son el mismo fotograma.
+- Con más fps, el lado original repite fotogramas, como es en realidad.
+- Una copia que falta o está dañada deja ver el original y se rehace desde el máster; si el máster
+  también falla, cuenta como pendiente.
 
-**No hacer.** No borrar al cambiar la cadena con el proyecto abierto: deshacer tiene que encontrar
-lo hecho.
+**No hacer.** Comparar mejoras entre sí. Tratar la copia como el resultado final: el archivo sale del
+máster.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: encender una mejora, cambiarla, cerrar y abrir el
-proyecto: Ctrl Z no hace nada y la carpeta del proyecto solo trae la receta actual.
+**Cierre.** `pnpm exec vitest run playback Compare`. Con `pnpm dev`: reproducir de un tramo hecho a uno
+sin hacer sin salto ni destello; comparar en pausa y en marcha; borrar una copia con el editor abierto.
 
 ```check
+file apps/desktop/src/renderer/features/viewer/Compare.tsx
+tested apps/desktop/src/renderer/features/viewer/Compare.tsx
+contains packages/contracts/src/processing.ts "playbackRef"
+```
+
+### [ ] Fase 6: el espacio que ocupa
+
+**Objetivo.** Se sabe cuánto ocupa lo mejorado y se recupera lo que ya no sirve.
+
+**Cambios.** `services/processed-space.ts` (nuevo), con dos órdenes distintas:
+
+| Orden | Qué borra | Cuándo |
+| ----- | --------- | ------ |
+| `project:prune` | Recetas y tramos que ningún clip usa y que Ctrl Z tampoco puede devolver | Solo, al cerrar el proyecto y después de guardar |
+| `project:releaseProcessed` | Todo lo mejorado de ese proyecto | «Liberar espacio…», en el menú del proyecto en Inicio: dice cuántos GB y cuánto tardaría en rehacerse |
+
+- Antes de «Mejorar», si no cabe, el pie dice cuánto falta: máster y copia, por los fotogramas que
+  faltan. Con espacio de sobra no se menciona.
+- No borra nada mientras se escribe o se exporta. Solo toca `processed/` de ese proyecto.
+- Ajustes › Almacenamiento usa estas mismas órdenes.
+
+**No hacer.** Borrar material de un proyecto abierto sin pedirlo. Tocar originales ni copias de respaldo.
+
+**Cierre.** `pnpm exec vitest run processed-space`: receta que comparten dos clips, cierre con error al
+guardar (no borra), proyecto que exporta, enlace que sale de la carpeta. Con `pnpm dev`: liberar 2 GB y
+volver a mejorar.
+
+```check
+file apps/desktop/src/main/services/processed-space.ts
+tested apps/desktop/src/main/services/processed-space.ts
 contains packages/contracts/src/ipc.ts "project:prune"
-contains apps/desktop/src/main/ipc-projects.ts "prune"
-```
-
-### [ ] Fase 5: fuera la vista previa por tramo
-
-**Objetivo.** Ya no hace falta pedir una vista previa: lo hecho se ve solo. *Comparar* enfrenta el
-original con el resultado donde esté hecho.
-
-**Cambios.**
-
-- Se retiran `apps/desktop/src/main/services/preview.ts`, `apps/desktop/tests/unit-node/services/preview.test.ts`
-  y `preview-folder.test.ts`, los comandos `preview:start` y `preview:cancel` y el evento
-  `preview:state`, `features/workspace/viewer/PreviewButton.tsx` y `PreviewStatus.tsx`,
-  `hooks/use-preview-loop.ts`, `lib/preview.ts` y `preview` en `jobSpecSchema`.
-- `packages/i18n`: fuera sus textos; `apps/desktop/tests/unit-dom/renderer/PreviewStatus.test.tsx`.
-- `docs/DESIGN.md` y `skills/ui-design/references/interaction.md`: *Vista previa y comparar* pasa a
-  decir lo que hay.
-
-**Cierre.** `pnpm verify`. Con `pnpm dev`: *Comparar* funciona sin pedir nada.
-
-```check
-no-file apps/desktop/src/main/services/preview.ts
-no-file apps/desktop/src/renderer/features/workspace/viewer/PreviewButton.tsx
-absent packages/contracts/src/ipc.ts "preview:start"
-absent docs/DESIGN.md "Previsualizar"
+contains packages/contracts/src/ipc.ts "project:releaseProcessed"
 ```

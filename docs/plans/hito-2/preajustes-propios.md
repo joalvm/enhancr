@@ -1,140 +1,123 @@
-# Preajustes propios: guardar una cadena y volver a ella
+# Preajustes propios
 
-## Dolor de hoy
+## Problema y alcance
 
-Los cuatro preajustes de serie arman la cadena de un clic (`presetSteps` en
-`features/workspace/lib/presets.ts`, elegidos en `inspector/header/PresetSelect.tsx`), pero una
-cadena afinada a mano —modelo concreto, intensidad, opciones sueltas— se pierde al cerrar el
-proyecto. El selector solo ofrece los de serie y «Personalizado» deshabilitado. Quien mejora
-siempre el mismo tipo de material rehace la misma cadena opción por opción.
+Hay cuatro combinaciones listas y son fijas
+(`apps/desktop/src/renderer/features/workspace/lib/presets.ts`). Quien encuentra la suya («Quitar
+ruido al 40 %, ampliar ×2, a 60 fps») la repite a mano en cada clip y en cada proyecto.
 
-## Ganancia
+Se gana guardar una combinación con nombre y ponerla con un clic. Un preajuste son solo mejoras: ni
+cortes, ni encuadre, ni formato de salida. Fuera: compartirlos en un archivo y sincronizarlos.
 
-«Guardar como preajuste…» guarda las opciones encendidas y sus ajustes con un nombre; aparece en el
-selector bajo «Tus preajustes», se aplica de un clic y se renombra o se borra desde ahí.
-
-## Decisiones
-
-- **Un preajuste es una cadena, nada más.** Guarda los pasos tal cual: no los cortes (son de un
-  vídeo) ni el formato de exportación (lo recuerda el proyecto).
-- **Vive en los ajustes de la app**, no en el proyecto: sirve para cualquier proyecto.
-- **No se recalcula por vídeo.** Los de serie sí (`presetSteps`); los propios guardan pasos.
-- **El preajuste activo se deduce**, no se guarda: el que coincide con las opciones del proyecto, o
-  ninguno («Personalizado»).
-- **Una opción cuyo modelo ya no está instalado se marca** como hoy se marca un modelo que falta.
-
-## Fuera
-
-- Compartir o importar preajustes entre equipos.
-- Varios vídeos a la vez con la misma cadena: se abre otro proyecto y se elige el preajuste.
+Requiere `procesado-visible.md` (la pestaña IA) y `ajustes-y-modelos.md` (qué modelo falta y cómo se
+prepara).
 
 ## Librerías antes que código
 
-| Pieza            | Candidata | Versión | Licencia | Publicada | Decisión | Motivo                                                                                             |
-| ---------------- | --------- | ------- | -------- | --------- | -------- | -------------------------------------------------------------------------------------------------- |
-| Persistencia     | —         | —       | —        | —         | no entra | `SettingsStore` (`apps/desktop/src/main/services/settings.ts`) ya guarda de forma atómica, valida con zod y difunde `settings:set`. |
-| Formulario       | —         | —       | —        | —         | no entra | `Dialog` y `Field` de `@enhancr/ui`.                                                               |
-
-## Dónde vive cada pieza
-
-- La forma de un preajuste cruza renderer → main → disco: `packages/contracts/src/settings.ts`
-  (`userPresetSchema`, y `presets` en `appSettingsSchema`).
-- Pasar de la cadena al preajuste y de vuelta es lógica del inspector:
-  `features/workspace/lib/presets.ts`.
-- Leer los preajustes guardados es un selector de `shell/settings-store.ts`, junto a los demás.
-- El selector y su menú son de la cabecera del inspector: `features/workspace/inspector/header/`.
+No entra ninguna. `SettingsStore` (`apps/desktop/src/main/services/settings.ts`) ya escribe de forma
+atómica, y zod valida.
 
 ## Fases
 
-### [ ] Fase 1: el contrato guarda preajustes propios
+### [ ] Fase 1: un preajuste es un dato con reglas
 
-**Objetivo.** Los ajustes admiten una lista de preajustes propios validada en los dos lados.
+**Objetivo.** Los preajustes se guardan en los ajustes de la app, y ninguno malo llega a un clip.
 
 **Cambios.**
 
-- `packages/contracts/src/settings.ts`: `userPresetSchema` con `id` (uuid), `name` (1–40
-  caracteres, recortados) y `steps` (las clases de paso de `jobStepSchema`, sin sus ids; al menos
-  uno); `presets: z.array(userPresetSchema).max(50).default([])` en `appSettingsSchema`. Exportado
-  por el barril.
-- `packages/contracts/tests/user-presets.test.ts` (nuevo): un preajuste válido, nombre vacío, más
-  de 50, y que unos ajustes sin `presets` siguen leyéndose.
+- `packages/contracts/src/settings.ts`: `userPresetSchema` con `id`, nombre de 1 a 40 letras sin
+  espacios en los extremos y `steps`, de uno a ocho, sin repetir clase y sin ids. `presets`: hasta 50,
+  vacía por defecto. Uno dañado se descarta y los demás se quedan.
+- `packages/contracts/src/user-presets.ts` (nuevo, puro):
 
-**No hacer.** No tocar la interfaz.
+| Función | Regla |
+| ------- | ----- |
+| `withPreset(lista, nuevo)` | El mismo nombre, sin contar mayúsculas ni tildes, devuelve cuál reemplazaría; no escribe dos. Llena y con nombre nuevo, lo rechaza; reemplazar sí se puede |
+| `renamed`, `without` | Por `id`. Quitar uno que ya no está no es un error |
+| `presetOf(lista, steps)` | El que coincide con lo encendido, mirando clase y valores y no ids. Con dos iguales, el más antiguo |
+| `stepsFrom(preset)` | Copia con ids nuevos |
 
-**Cierre.** `pnpm verify`.
+**No hacer.** Guardar en el proyecto. Recalcular valores por vídeo: ×2 es ×2 en todos.
+
+**Cierre.** `pnpm exec vitest run packages/contracts/tests/user-presets.test.ts`: nombre de 40 y de 41,
+«Playa» y «PLAYA », lista de 50, dos iguales, ajustes de una versión anterior sin `presets`.
 
 ```check
 contains packages/contracts/src/settings.ts "userPresetSchema"
+file packages/contracts/src/user-presets.ts
 file packages/contracts/tests/user-presets.test.ts
 ```
 
-### [ ] Fase 2: guardar la cadena actual como preajuste
+### [ ] Fase 2: guardar lo que está encendido
 
-**Objetivo.** El menú de la cabecera del inspector ofrece «Guardar como preajuste…»; un diálogo
-corto pide el nombre (propuesto: las opciones encendidas, «Enfocar · 2× · 60 fps») y lo guarda.
-Con un nombre ya usado, pregunta si lo reemplaza.
+**Objetivo.** Lo que se probó en un clip queda con nombre en dos clics.
 
-**Cambios.**
+**Cambios.** `features/panel/ai/SavePreset.tsx` (nuevo), dentro de «Combinaciones listas»: «Guardar esta
+combinación…».
 
-- `features/workspace/lib/presets.ts`: `toUserPreset` (cadena → preajuste propio), `fromUserPreset`
-  (preajuste → pasos) y el nombre propuesto; tests en
-  `apps/desktop/tests/unit-node/renderer/presets.test.ts`.
-- `features/workspace/inspector/header/`: la entrada del menú y el diálogo (`Dialog`, `Field`,
-  primario «Guardar»), que escribe con la acción de ajustes que ya existe.
-- `workspace.json` en/es: `savePreset`, `presetName`, `presetReplace`.
+- Propone un nombre con lo que hace: «Quitar ruido · 2× · 60 fps», cortado a 40 y ya elegido para
+  escribir encima.
+- Un nombre usado pregunta: «Ya hay uno llamado Playa», con «Reemplazar» y «Volver». Con 50, dice que
+  hay que quitar uno.
+- Sin nada encendido, o si ya hay uno igual, no aparece.
+- Si no se pudo escribir, lo dice ahí y conserva el nombre.
 
-**No hacer.** No listar todavía los guardados en el selector (fase 3).
+**No hacer.** Guardar solo. Pedir icono, color o descripción.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: guardar una cadena y ver en `settings.json` de
-`userData` el preajuste.
+**Cierre.** `pnpm exec vitest run SavePreset`: guardar con Enter, salir con Esc y que el foco vuelva,
+nombre en blanco, fallo al escribir.
 
 ```check
-contains apps/desktop/src/renderer/features/workspace/lib/presets.ts "UserPreset"
-contains packages/i18n/src/lang/es/workspace.json "savePreset"
+file apps/desktop/src/renderer/features/panel/ai/SavePreset.tsx
+tested apps/desktop/src/renderer/features/panel/ai/SavePreset.tsx
+contains packages/i18n/src/lang/es/editor.json "Guardar esta combinación"
 ```
 
-### [ ] Fase 3: elegir un preajuste propio
+### [ ] Fase 3: ponerlo en un clip
 
-**Objetivo.** El selector de preajustes muestra los de serie y, separados bajo «Tus preajustes»,
-los propios. Elegir uno enciende sus opciones con sus ajustes; tocar una opción lo vuelve
-«Personalizado», como con los de serie.
+**Objetivo.** Elegir un preajuste enciende sus mejoras, y dice si alguna no aplica a ese vídeo.
 
-**Cambios.**
+**Cambios.** `ReadyMixes.tsx` enseña los propios encima de los cuatro de la app.
+`features/panel/ai/lib/apply-preset.ts` (nuevo, puro).
 
-- `shell/settings-store.ts`: `selectUserPresets`.
-- `features/workspace/lib/presets.ts`: `activePreset`, que deduce el preajuste activo de las
-  opciones del proyecto.
-- `features/workspace/inspector/header/PresetSelect.tsx`: opciones de los dos grupos.
-- `workspace.json` en/es: `yourPresets`.
+- Reemplaza lo encendido, en un paso de deshacer. No empieza a mejorar.
+- Una mejora que no sirve en ese vídeo no se enciende y se dice: «No se puso Aumentar resolución: ya
+  está en 4K». Si ninguna sirve, no cambia nada.
+- Un modelo sin preparar se marca con su espera. Uno que ya no existe deja el preajuste a la vista,
+  apagado y con el motivo.
+- El que coincide con lo encendido sale marcado. Cambiar un valor quita la marca, no el preajuste.
+- «Aplicar a todo» sigue igual: pasa lo encendido, venga de donde venga.
 
-**No hacer.** No recalcular un preajuste propio según el vídeo.
+**No hacer.** Atar el clip al preajuste: cambiar uno después no toca ningún proyecto.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: abrir otro proyecto, elegir el preajuste guardado; las
-opciones quedan como se guardaron.
+**Cierre.** `pnpm exec vitest run apply-preset ReadyMixes`: ×4 en un 4K, 60 fps en uno de 60, todo
+bloqueado, modelo quitado. Con `pnpm dev`: guardar en un proyecto y usarlo en otro.
 
 ```check
-contains apps/desktop/src/renderer/shell/settings-store.ts "selectUserPresets"
-contains packages/i18n/src/lang/es/workspace.json "yourPresets"
+file apps/desktop/src/renderer/features/panel/ai/lib/apply-preset.ts
+tested apps/desktop/src/renderer/features/panel/ai/lib/apply-preset.ts
+contains packages/i18n/src/lang/es/editor.json "No se puso"
 ```
 
-### [ ] Fase 4: renombrar y borrar preajustes propios
+### [ ] Fase 4: cambiar el nombre y quitar
 
-**Objetivo.** Junto al selector, un menú «Tus preajustes» con «Renombrar…» y «Borrar…» para el
-preajuste propio activo. Borrar pide confirmación (no se puede deshacer: no es un cambio del
-proyecto); renombrar reutiliza el diálogo de la fase 2.
+**Objetivo.** La lista se mantiene sin salir de la pestaña.
 
-**Cambios.**
+**Cambios.** `features/panel/ai/PresetMenu.tsx` (nuevo): «…» en cada propio, con «Cambiar nombre»,
+«Reemplazar con lo de este clip» y «Eliminar…». Los de la app no lo tienen.
 
-- `features/workspace/inspector/header/`: el menú y la confirmación (`Dialog` de alerta, foco
-  inicial en «Cancelar»).
-- `workspace.json` en/es: `renamePreset`, `deletePreset`, `deletePresetConfirm`.
+- Eliminar pregunta con el nombre y el foco en «Cancelar». Ningún proyecto cambia.
+- Ninguna de las tres pone el preajuste en el clip.
+- El menú abre con la tecla de menú y con Mayús F10, y al cerrar el foco vuelve a su fila; si la fila ya
+  no está, a la siguiente.
 
-**No hacer.** No permitir borrar los de serie. No entrar en el historial de deshacer.
+**No hacer.** Una ventana de administración. Ordenar a mano: van del más reciente al más antiguo.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: renombrar y borrar; el selector se actualiza y el
-cambio dura al reabrir.
+**Cierre.** `pnpm exec vitest run PresetMenu`. Con `pnpm dev`: 50 preajustes, nombre de 40 letras
+recortado sin tapar el menú, y todo con el teclado.
 
 ```check
-contains packages/i18n/src/lang/es/workspace.json "renamePreset"
-contains packages/i18n/src/lang/es/workspace.json "deletePreset"
+file apps/desktop/src/renderer/features/panel/ai/PresetMenu.tsx
+tested apps/desktop/src/renderer/features/panel/ai/PresetMenu.tsx
+contains packages/i18n/src/lang/es/editor.json "Reemplazar con lo de este clip"
 ```

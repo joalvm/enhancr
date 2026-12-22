@@ -68,7 +68,115 @@ La app está pensada para personas que nunca han restaurado un vídeo:
   la cadencia de un vídeo con hasta 3 decimales (`23,976`), la velocidad de proceso con 1
   (`18,4 fps`) y los tamaños con la coma o el punto del idioma (`10,3 MB`).
 
-## Pantallas
+## El editor que construye el hito 2
+
+Manda sobre toda la interfaz nueva. Lo que todavía corre está más abajo, en *La pantalla de hoy*, y
+sale con los planes 4, 6 y 19 del [hito 2](plans/hito-2/README.md). Fuente visual: el artifact
+«enhancr: proyectos y editor».
+
+### Dos pantallas
+
+- **Inicio**: la lista de proyectos y «Nuevo proyecto». Portada, nombre, duración y fecha; buscar,
+  ordenar, cuadrícula o lista; en el menú de cada uno, cambiar nombre, duplicar y eliminar.
+- **Editor**: «Nuevo proyecto» lo abre vacío, en 16:9 y sin preguntar nada.
+- Todo lo demás es un modal sobre el editor: exportar, ajustes, modelos, confirmaciones.
+
+**Pantalla limpia.** Cada cosa a la vista se justifica. Lo que no se usa en cada montaje se agrupa en
+un menú, una pestaña o un modal. Nunca se quita una función para limpiar.
+
+### Zonas del editor
+
+| Zona | Medida | Qué lleva |
+| ---- | ------ | --------- |
+| Barra de título | 44 px | Volver, nombre, «Guardado», avance de la mejora si hay, Ajustes, Exportar. Ni modelos ni tarjeta gráfica |
+| Panel izquierdo | `clamp(248px, 20vw, 288px)` | Medios, Audio, Texto, Transiciones: solo cosas para añadir, nunca opciones |
+| Visor | lo que queda | Imagen sobre `#000` y, debajo, tiempo, reproducir, formato, comparar y pantalla completa |
+| Panel de opciones | `clamp(328px, 25vw, 360px)` | Todas las opciones de lo elegido |
+| Línea de tiempo | 272 px | Herramientas a la izquierda, imán y zoom a la derecha; pistas debajo |
+
+Todo cabe a 1040 × 640. Si falta alto, cede el visor.
+
+### Panel de opciones
+
+Las opciones viven **solo aquí**. Las pestañas dependen de lo elegido:
+
+| Elegido | Pestañas |
+| ------- | -------- |
+| Clip, o vídeo encima de otro | Video · Audio · Velocidad · Animación · Ajustar · IA |
+| Imagen | Imagen · Animación · Ajustar |
+| Texto | Texto · Animación |
+| Música o voz | Audio · Velocidad |
+| Transición | Transición |
+| Subtítulo (hito 3) | Subtítulos · Estilo · Animación |
+| Nada | Proyecto |
+
+- Una pestaña con mucho dentro se parte: *Video* en Básico, Recorte, Fondo y Máscara; *Animación* en
+  Entrada y Salida; *Ajustar* en Básico y Curvas.
+- **Grupo**: casilla si se puede apagar, nombre, insignia IA, frase corta, plegar y restablecer. La
+  flecha de restablecer aparece solo cuando algo cambió.
+- **Fila**: nombre, deslizador, cifra que se puede escribir y rombo si admite fotograma clave.
+- **Pie** fijo: «Aplicar a todo», «Restablecer» y, si hay IA pendiente, cuánto tarda y «Mejorar».
+- Se recuerda la última pestaña de cada tipo de elemento. Una opción que no sirve se ve en gris con
+  su motivo.
+
+◇ admite fotograma clave. ☐ tiene casilla. **IA** corre en la tarjeta y pasa por el pie.
+
+| Pestaña › parte | Controles |
+| --------------- | --------- |
+| Video › Básico | Encaje Ajustar o Rellenar · Escala 10–1000 % ◇ · Posición X, Y ◇ · Girar −180–180° ◇ · Alinear (seis) · Voltear (girar 90°, reflejar a lo ancho, a lo alto) · Mezcla: Modo (Normal, Multiplicar, Trama, Superponer, Oscurecer, Aclarar) y Opacidad 0–100 % ◇ · ☐ Estabilizar **IA**, hito 3 |
+| Video › Recorte | Proporción (Original, 16:9, 4:3, 1:1, 9:16) · Arriba, Abajo, Izquierda, Derecha 0–90 % |
+| Video › Fondo | ☐ Quitar un color: Color, Intensidad 0–100 %, Borde suave 0–100 % · ☐ Quitar el fondo **IA**, hito 3 |
+| Video › Máscara | Ninguna, Mitad, Banda, Círculo, Cuadro · Tamaño · Borde suave · Invertir |
+| Audio | Volumen −60–20 dB ◇ · Aparición y Desaparición 0–10 s · Silenciar · Separar el audio del video · ☐ Igualar el volumen · ☐ Quitar ruido de fondo, ☐ Mejorar la voz, ☐ Separar voz y música **IA**, hito 3 |
+| Velocidad | Velocidad 0,1–10× · Duración · Cambiar el tono del audio · Marcha atrás · Congelar este fotograma · ☐ Cámara lenta fluida **IA** ×2, ×3, ×4 |
+| Animación › Entrada, Salida | Ninguna, Fundido, Subir, Bajar, Izquierda, Derecha, Acercar, Alejar; en texto, además Escribir · Duración 0,1–5 s |
+| Ajustar › Básico | ☐ Filtro (incluidos o un `.cube` propio) e Intensidad 0–100 % · Temperatura, Tinte, Saturación −100–100 · Exposición, Contraste, Luces, Sombras, Blancos, Negros −100–100 · Lavado, Viñeta 0–100 |
+| Ajustar › Curvas | Una curva de luminancia con cinco puntos |
+| IA | Combinaciones listas · ☐ Aumentar resolución ×2, ×3, ×4 · ☐ Quitar ruido · ☐ Suavizar movimiento ×2, ×3, ×4 · ☐ Enfocar · ☐ Suavizar bandas de color · ☐ Reducir parpadeo · ☐ Suavizar ruido residual · ☐ Añadir grano de cine, 1–100 % |
+| Imagen | Como *Video*, con Tamaño 2–200 % ◇ en lugar de encaje y escala |
+| Texto | Texto · Fuente · Negrita, Cursiva, Subrayado · Alineación · Color · ☐ Contorno 1–40 % · ☐ Sombra 1–100 % · ☐ Fondo del texto · Tamaño 2–200 % ◇ · Posición ◇ · Girar ◇ · Mezcla |
+| Transición | Fundido, A negro, Deslizar, Empujar, Barrido, Acercar · Duración 0,1–3 s · «Quitar» · «Aplicar a todos los cortes» |
+| Proyecto | Formato (16:9, 9:16, 1:1, 4:3, 3:4, 4:5, 21:9) · Fondo Negro, Color o Difuso · Márgenes de seguridad |
+
+### Visor
+
+- Arrastrar mueve, las esquinas escalan, el asa gira. Imán al centro y a los bordes, con guías.
+- Un clic elige lo que está encima; un clic fuera suelta la selección y vuelve *Proyecto*.
+- El formato se cambia aquí. El tamaño y los fotogramas por segundo del archivo, solo al exportar.
+
+### Línea de tiempo
+
+- Pista principal magnética, sin huecos. Encima, imágenes, vídeos y textos, que siguen al clip sobre
+  el que empiezan. Debajo, música y voz.
+- **Corte exacto.** El zoom llega a un fotograma por celda (200 px), anclado en el cabezal, y cada
+  celda enseña su imagen real. Las marcas de cambio de imagen se pueden visitar y cortar. Un corte
+  que deja de 1 a 3 fotogramas de otra toma se marca y ofrece ajustarse.
+- A la vista: deshacer, rehacer, dividir, quitar lo de antes, quitar lo de después, eliminar y «más».
+  El resto va en el menú del clip.
+- Un botón en cada corte abre su transición, que no cambia la duración ni mueve nada.
+
+### Exportar
+
+Modal que bloquea el editor. Portada, nombre y carpeta. ☑ Video con resolución y fps; calidad, formato
+y códec, plegados. ☐ Audio aparte. ☐ Subtítulos aparte, hito 3. Tamaño y tiempo aproximados. Después,
+avance con «Cancelar», y al final abrir el archivo o su carpeta. Sin lista, cola ni historial.
+
+### Ajustes
+
+Modal por secciones, como un panel de preferencias de escritorio. Los modelos, la tarjeta gráfica y el
+almacenamiento viven ahí.
+
+### Mejoras de IA
+
+Se piden: nada arranca solo. Antes de empezar dicen cuánto tardan. Viven en cada clip. Se ordenan por
+el cabezal, se detienen de verdad y procesan solo lo que el clip usa. El editor funciona completo sin
+ellas.
+
+## La pantalla de hoy
+
+Rige hasta que los planes 4, 6 y 19 la sustituyan.
+
+### Pantallas
 
 Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
 
@@ -90,7 +198,7 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
   estado y barra; a la derecha el detalle del trabajo elegido —o del último que corrió— con cifra
   grande, estadísticas, receta, salida, registro y dos acciones.
 
-## Comportamiento
+### Comportamiento
 
 - **Preajustes** — un selector en la cabecera del inspector, nada más: son la manera rápida de
   configurar la cola de mejoras. *Restaurar video antiguo*, *Ampliar a 4K*, *Movimiento más
@@ -120,9 +228,9 @@ Fuente: el artifact de diseño (boards *Main*, *Cola*, *PrimerUso*, *Sistema*).
    pulsada la pista baja un escalón para seguir viéndose.
 4. Estado vacío (escenario, cola): icono en marco hairline + título + una frase. Sin
    ilustraciones. Dentro de un panel, una sola frase.
-5. Layout: barra de título custom (44 px), escenario a la izquierda que cede altura antes que
-   nada, inspector a la derecha (380–420 px). Sin barra lateral ni barra de estado. Cada dato vive
-   en un solo sitio.
-6. **Salida siempre abajo.** El inspector desplaza las opciones y mantiene *Salida* y los botones
-   fijos al pie.
+5. Layout: barra de título propia (44 px), panel izquierdo para añadir, visor, panel de opciones a la
+   derecha y línea de tiempo abajo. Si falta alto, cede el visor. Sin barra de estado. Cada dato y cada
+   opción viven en un solo sitio. En la pantalla de hoy, el escenario cede antes que el inspector.
+6. **Las opciones, solo a la derecha.** El panel desplaza su contenido y mantiene fijas las pestañas
+   arriba y las acciones abajo.
 7. Agnóstica al vídeo: cualquier formato, resolución, orientación o fps.

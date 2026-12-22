@@ -1,180 +1,196 @@
-# Instalador para Windows y actualizaciones
+# Instalador para Windows y preparación del motor
 
-## Dolor de hoy
+## Problema y alcance
 
-enhancr solo corre desde el repositorio con `pnpm dev`. No hay empaquetado: ni `electron-builder`
-ni `electron-forge` en ningún `package.json`, ni script `dist`. `services/runtime-paths.ts` ya
-prevé la app empaquetada (`roots.resources`: busca `runtime/` y `backend/.venv/Scripts/python.exe`
-junto a los recursos), pero nada los pone ahí. El runtime local pesa 8,4 GB:
+- enhancr solo corre desde el repositorio. Ningún `package.json` empaqueta, y
+  `services/runtime-paths.ts:23-38` busca `runtime/` y el Python del backend junto a la app
+  instalada, donde nadie los pone.
+- Sin Python no se puede ni abrir un vídeo: main le pregunta por cada archivo
+  (`apps/desktop/src/main/ipc.ts:135-136`) y por el equipo (`apps/desktop/src/main/ipc.ts:107-108`).
+- Sin motor, la primera mejora falla con `unavailable` y nada dice cómo seguir.
 
-| Carpeta              | Tamaño | Qué es                                                     |
-| -------------------- | ------ | ---------------------------------------------------------- |
-| `runtime/plugins`    | 7,4 GB | vs-mlrt con TensorRT y CUDA, LSMASHSource…                 |
-| `runtime/models`     | 427 MB | modelos `.onnx`                                            |
-| `runtime/bin`        | 332 MB | ffmpeg, ffprobe, compilador de motores                     |
-| `runtime/engines`    | 156 MB | motores TensorRT de **esta** GPU: nunca viajan             |
-| `runtime/vs-portable`| 132 MB | VapourSynth portable con su Python y `VSPipe.exe`          |
+Se gana un instalador que abre, edita y exporta en un Windows limpio y sin red; el motor de IA se
+prepara después, desde la app. Qué piezas se incluyen, se bajan, se piden a la persona o se quitan
+ya lo decide `docs/decisions/pruebas-previas.md`, sección 3 (`pruebas-previas.md`): aquí se aplica.
 
-Sin runtime, Ajustes › Detalles técnicos marca las rutas como «No encontrado» y el primer segmento
-falla con `unavailable`; nada guía a la persona.
-
-## Ganancia
-
-`pnpm dist` produce un instalador de Windows; la app instalada encuentra o consigue su runtime con
-una pantalla que guía; los vídeos se abren con enhancr desde el Explorador; las versiones nuevas
-llegan solas sin cortar una exportación.
-
-## Fuera
-
-- Firma de código (certificado de pago): la primera instalación mostrará el aviso de SmartScreen;
-  se anota en la decisión de la fase 1.
-- macOS y Linux: el runtime (TensorRT, VSPipe portable) es solo Windows hoy.
+Fuera: actualización automática, firma, publicar y macOS o Linux. Sin firma, Windows avisa al abrir
+el instalador; el README lo cuenta.
 
 ## Librerías antes que código
 
-| Pieza          | Candidata          | Versión | Licencia | Publicada  | Decisión                                                                      |
-| -------------- | ------------------ | ------- | -------- | ---------- | ----------------------------------------------------------------------------- |
-| Empaquetar     | `electron-builder` | 26.18.0 | MIT      | 2026-12-03 | **entra**: NSIS, `extraResources`, `fileAssociations` y publicación en uno.   |
-| Empaquetar     | `@electron-forge/*`| —       | MIT      | —          | no entra: varios paquetes y makers para lo mismo; NSIS por plugin aparte.     |
-| Actualizar     | `electron-updater` | 6.8.11  | MIT      | 2026-12-03 | **entra en la fase 5** si la fase 1 elige GitHub Releases; si no, no entra.   |
+Registro leído el 22 de diciembre de 2026.
 
-Versiones exactas, sin `^`, leídas con `npm view` el 2026-12-06; se vuelven a leer al instalar.
-
-## Dónde vive cada pieza
-
-- La configuración del empaquetado es de la app: `apps/desktop/electron-builder.yml`.
-- `dist` en la raíz llama al de la app, como `dev` y `build`.
-- Qué falta del runtime ya lo sabe `systemInfoSchema` (`packages/contracts/src/engine.ts`); la
-  pantalla que guía es del renderer.
+| Pieza | Candidata | Decisión |
+| ----- | --------- | -------- |
+| Empaquetar | `electron-builder` 26.18.0, MIT, 2026-10-20 | **Entra**, exacta y en `devDependencies`: NSIS, recursos aparte y desinstalador |
+| Empaquetar | `@electron-forge/*` | No entra: varios paquetes para lo mismo, y NSIS por un complemento de terceros |
+| Actualizar | `electron-updater` 6.8.11, MIT | No entra: se actualiza a mano, instalando encima |
+| Bajar, comprobar y abrir | — | `net.fetch` con `Range`, `node:crypto` y el `tar.exe` de Windows ya están |
+| Licencias de npm | — | pnpm ya da la lista en JSON |
 
 ## Fases
 
-### [ ] Fase 1: decidir cómo viaja el runtime, con medidas
+### [ ] Fase 1: el editor entero sin el motor
 
-**Objetivo.** Un documento de decisión dice cómo llega el runtime a una máquina nueva, con los
-tamaños medidos de cada opción y el motivo.
+**Objetivo.** Con solo ffmpeg y ffprobe se crea, corta, escribe y exporta. Solo la pestaña IA pide
+el motor.
 
 **Cambios.**
+- `services/runtime-paths.ts` separa dos cosas: herramientas, en `resources/tools`, y motor, en
+  `%LOCALAPPDATA%\enhancr\engine\<versión>`, salvo lo que viaje con la app. `paths.home` y
+  `paths.pythonEnv` siguen mandando, para desarrollar.
+- Lo que aún pregunte a Python sin ser IA pasa a main: `media:probe` con ffprobe y los datos del
+  equipo.
+- Sin motor no se lanza Python ni se reintenta. `app:getState` dice `ready`, `missing` o `broken`, y
+  qué pieza falta.
+- Pestaña IA: «Las mejoras usan el motor de IA. Se prepara una vez: 1,6 GB y ≈ 5 min» y «Preparar».
+  Si solo falta un modelo, solo se bloquea su mejora. Un proyecto con mejoras hechas se ve y se
+  exporta con ellas; las que falten por hacer lo dicen antes de exportar.
+- `apps/desktop/tests/e2e/no-engine.test.ts` (nuevo), con el arnés de `validacion-y-medidas.md`:
+  carpeta del motor vacía y ningún Python en `PATH`.
 
-- `docs/decisions/runtime-distribucion.md` (nuevo). Mide qué parte de `runtime/plugins` usa de
-  verdad el pipeline (las DLL que carga vs-mlrt con TensorRT frente a lo que sobra). Compara tres
-  opciones:
-  - (a) todo dentro del instalador (límite práctico de NSIS de 2 GB por archivo);
-  - (b) instalador de la app y runtime descargado en el primer arranque, por partes, desde los
-    adjuntos de una versión;
-  - (c) instalador de la app y runtime en una carpeta que la persona elige.
+**No hacer.** Una pantalla que tape Inicio porque falta el motor.
 
-  Decide también qué Python ejecuta el backend: el de `vs-portable` sirve, porque el paquete
-  `pipeline` es stdlib salvo lo que corre VSPipe; probarlo. Y dónde se aloja (GitHub Releases u
-  otro).
-
-**No hacer.** No escribir configuración de empaquetado todavía.
-
-**Cierre.** El documento tiene tabla de tamaños medidos, decisión y motivo; `pnpm verify` en verde.
+**Cierre.** `pnpm exec vitest run runtime-paths`, `pnpm build` y
+`pnpm exec vitest run --config vitest.e2e.config.ts no-engine`.
 
 ```check
-file docs/decisions/runtime-distribucion.md
+file apps/desktop/tests/e2e/no-engine.test.ts
+contains apps/desktop/src/main/services/runtime-paths.ts "LOCALAPPDATA"
+absent apps/desktop/src/main/ipc.ts "'media.probe'"
 ```
 
-### [ ] Fase 2: `pnpm dist` produce el instalador de la app
+### [ ] Fase 2: un instalador que sale igual dos veces
 
-**Objetivo.** `pnpm dist` deja en `apps/desktop/dist/` un instalador NSIS que instala enhancr por
-usuario, con el backend (`backend/src/pipeline`) en `resources/backend` y el intérprete que decidió
-la fase 1. La app instalada arranca y conecta con el backend si el runtime está donde la fase 1
-dice.
+**Objetivo.** `pnpm --filter @enhancr/desktop dist` deja en `apps/desktop/dist/` un instalador que
+funciona en un Windows limpio.
 
 **Cambios.**
+- `tools/package/components.json` (nuevo), copiado de la decisión: de cada pieza, nombre, versión,
+  origen, bytes, SHA-256, licencia y `delivery` (`bundled`, `download`, `vendor` o `manual`). Lo
+  leen el empaquetado, la preparación y las licencias.
+- `apps/desktop/electron-builder.yml` (nuevo): `appId` `app.enhancr.desktop`, NSIS por usuario, sin
+  pedir administrador, carpeta a elegir y recursos aparte para las herramientas, el código del
+  backend y lo `bundled`.
+- El desinstalador de `electron-builder` borra la carpeta de instalación entera, y el instalador
+  admite cualquiera que contenga «enhancr»: también `Documentos\enhancr`, donde viven los proyectos.
+  Por eso solo se acepta una vacía o una instalación anterior, y Ajustes no deja poner los proyectos
+  dentro de ella.
+- `tools/package/check-package.mjs` (nuevo) abre lo empaquetado y falla si hay un archivo que ni el
+  manifiesto ni la compilación explican, una pieza sin licencia, algo de `runtime/engines`, un
+  `.env`, una ruta de este equipo o un instalador de más de 400 MB sin IA, o de 1 GB con ella.
+- Dos empaquetados del mismo commit dan la misma lista de archivos con los mismos SHA-256.
+- Electron tiene que estar entre las tres versiones mayores con soporte. La 34.5.8 instalada salió
+  el 4 de junio de 2025 y ya no lo está; la estable de hoy es la 45.8.2. Si nadie la subió antes, se
+  sube aquí y se repiten las pruebas de `validacion-y-medidas.md`.
 
-- `apps/desktop/package.json`: `electron-builder` 26.18.0 exacta en `devDependencies`; script
-  `dist` (`electron-vite build && electron-builder`).
-- `apps/desktop/electron-builder.yml` (nuevo): `appId`, `productName`, NSIS por usuario con
-  carpeta elegible, `extraResources` del backend, icono.
-- `package.json` (raíz): `dist`.
-- `services/runtime-paths.ts`: el intérprete empaquetado según la fase 1; su test con
-  `roots.resources`.
+**No hacer.** Firmar, publicar ni meter motores ya preparados: son de esta tarjeta.
 
-**No hacer.** No incluir `runtime/engines` nunca. No firmar.
-
-**Cierre.** `pnpm verify` y `pnpm dist`. Instalar en una cuenta limpia de Windows y abrir: la
-titlebar muestra el backend conectado (con el runtime puesto a mano donde diga la fase 1).
+**Cierre.** El comando de arriba y `node tools/package/check-package.mjs`. En Windows Sandbox sin
+red: instalar, importar, cortar y exportar. Elegir una carpeta con archivos no deja seguir.
 
 ```check
 file apps/desktop/electron-builder.yml
 contains apps/desktop/package.json "electron-builder"
-matches package.json /"dist":/
+file tools/package/components.json
+file tools/package/check-package.mjs
 ```
 
-### [ ] Fase 3: sin runtime, la app guía
+### [ ] Fase 3: preparar el motor desde la app
 
-**Objetivo.** Si faltan VSPipe, ffmpeg o el intérprete, Proyectos deja paso a «Falta el motor de
-proceso». Explica qué falta y ofrece lo que decidió la fase 1 («Descargar» con progreso, o
-«Elegir carpeta», que guarda `paths.home`). Al completarse, el backend se reinicia y aparecen
-Proyectos.
+**Objetivo.** «Preparar» trae y comprueba lo que falta, se detiene y sigue donde iba, y después no
+hace falta conexión.
 
-**Cambios.**
+**Cambios.** `apps/desktop/src/main/services/engine-install.ts` (nuevo), por cada pieza que no viaja
+con la app:
 
-- `apps/desktop/src/renderer/features/setup/` (nuevo): la pantalla y su selector sobre
-  `system-store` (qué falta), con la regla de vacío del diseño (icono en marco, título, frase, una
-  acción primaria); `app/App.tsx` la muestra antes que Proyectos.
-- Main: si la fase 1 elige descarga, un servicio que baja y verifica (`sha256`) las partes a
-  `userData/runtime` y emite progreso por un evento del contrato; si elige carpeta, solo el
-  diálogo y el guardado.
-- Namespace `setup` en/es, registrado en `resources.ts`: `runtimeMissing` y sus textos.
+| Momento | Regla |
+| ------- | ----- |
+| Antes | Dice lo que se baja y lo que ocupará. Pide libre la suma de los dos más 1 GB; si no cabe, cuánto falta |
+| Bajar | Cada pieza a `<nombre>.part`, con `Range`. Si falla, reintenta a los 2, 8 y 30 s |
+| Detener, cerrar la app o perder la red | El `.part` se queda y «Seguir» continúa en su byte. Si el servidor cambió el archivo, esa pieza empieza de cero |
+| Comprobar | SHA-256 de cada pieza. Si no coincide, se borra y se baja una vez más; a la segunda para y la nombra |
+| Activar | Se abre en `<versión>.tmp`, procesa un cuadro de prueba y solo entonces toma su nombre. Hasta ahí manda el motor anterior |
+| Pieza del dueño (`vendor`) | Enseña su licencia y baja de su sitio al aceptarla |
+| Pieza `manual` | Dice qué bajar, de dónde y en qué carpeta dejarla, y la comprueba igual |
+| Equipo sin conexión | «Usar una carpeta» lee las mismas piezas de un disco, con las mismas comprobaciones |
 
-**No hacer.** No bloquear Ajustes ni Modelos: siguen abriéndose.
+- Avance por bytes: «Bajando 640 MB de 1,6 GB · ≈ 4 min», «Comprobando», «Instalando». Mientras, se
+  sigue editando.
+- `features/engine/EngineSetup.tsx` (nuevo) lo enseñan la pestaña IA y Ajustes › Modelos de IA,
+  montado desde `app/`.
+- Solo `https` y solo las direcciones del manifiesto, que viaja con la app. Al abrir un paquete,
+  ninguna ruta sale de su carpeta.
+- Una versión nueva de la app baja solo las piezas cuyo SHA-256 cambió. Las `bundled` no se bajan:
+  si lo son todas, el motor nace preparado.
 
-**Cierre.** `pnpm verify`. Con la app instalada y sin runtime: la pantalla aparece y, al completar,
-aparecen Proyectos.
+**No hacer.** Bajar nada sin que la persona lo pida. Consultar la red al arrancar.
+
+**Cierre.** `pnpm exec vitest run engine-install EngineSetup` contra un servidor local: corte a
+mitad, byte cambiado, servidor sin `Range`, disco lleno y cierre de la app. Con la red cortada
+después de preparar, una mejora termina.
 
 ```check
-matches apps/desktop/src/renderer/features/setup /runtimeMissing/
-matches packages/i18n/src/lang/es /runtimeMissing/
+file apps/desktop/src/main/services/engine-install.ts
+tested apps/desktop/src/main/services/engine-install.ts
+file apps/desktop/src/renderer/features/engine/EngineSetup.tsx
+tested apps/desktop/src/renderer/features/engine/EngineSetup.tsx
 ```
 
-### [ ] Fase 4: abrir con enhancr desde el Explorador
+### [ ] Fase 4: licencias a la vista
 
-**Objetivo.** El instalador registra enhancr para `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm` y `.m4v`
-(sin quitar la app predeterminada); cada vídeo abierto entra en la lista de recientes de la barra
-de tareas. Requiere la fase 3 de `escritorio-nativo` (leer `argv`).
+**Objetivo.** Todo lo que viaja o se baja dice de quién es y con qué licencia.
 
 **Cambios.**
+- `tools/package/build-notices.mjs` (nuevo) junta npm, Python, tipografías, `components.json` y los
+  modelos en un archivo con el texto entero de cada licencia. Falla si falta uno o si no se puede
+  repartir con GPL-3.0. Corre dentro del empaquetado.
+- FFmpeg lleva GPLv3: versión exacta, opciones con que se compiló y el código fuente de esa misma
+  compilación, guardado junto al instalador. VapourSynth, sus complementos y NVIDIA, con sus
+  condiciones.
+- Ajustes › Acerca de abre «Licencias» (`features/settings/LicensesView.tsx`, nuevo): nombre,
+  versión, licencia y texto. Un modelo que añadió la persona dice «Licencia sin comprobar».
 
-- `apps/desktop/electron-builder.yml`: `fileAssociations` con esas extensiones.
-- Main: `app.addRecentDocument(ruta)` al abrir un vídeo (por diálogo, soltar o `argv`).
+**No hacer.** Escribir la lista a mano. Dar por buena una licencia que no se leyó.
 
-**No hacer.** No tomar la asociación predeterminada.
-
-**Cierre.** `pnpm dist`, instalar, clic derecho en un `.mkv` › Abrir con › enhancr: el vídeo entra
-en un proyecto; la lista de recientes lo muestra.
+**Cierre.** `node tools/package/build-notices.mjs` y `pnpm exec vitest run LicensesView`. Quitar la
+licencia de una pieza rompe el empaquetado.
 
 ```check
-contains apps/desktop/electron-builder.yml "fileAssociations"
+file tools/package/build-notices.mjs
+file apps/desktop/src/renderer/features/settings/LicensesView.tsx
+tested apps/desktop/src/renderer/features/settings/LicensesView.tsx
+```
+
+### [ ] Fase 5: abrir con, actualizar y quitar
+
+**Objetivo.** enhancr aparece en «Abrir con», se actualiza instalando encima y se quita sin llevarse
+trabajo.
+
+**Cambios.**
+- `apps/desktop/installer/setup.nsh` (nuevo) registra `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm` y
+  `.m4v` solo en `OpenWithProgids`. No vale `fileAssociations` de `electron-builder`: escribe
+  también el programa predeterminado de la extensión. Lo abierto llega por `escritorio-nativo.md` y
+  pasa por `app.addRecentDocument`.
+- **Instalar encima** conserva ajustes, proyectos, motor y modelos preparados. Acerca de dice la
+  versión y enlaza a las descargas; la app no la busca sola.
+- **Quitar** no toca proyectos, material, exportaciones ni originales, y dice dónde quedan. Pregunta
+  aparte por el motor y los modelos, con sus GB; los ajustes se quedan.
+- `tools/package/clean-windows.mjs` (nuevo) abre Windows Sandbox sin red, con el instalador en solo
+  lectura.
+
+Se prueba en cuatro sitios: ahí, sin tarjeta; en una cuenta nueva de Windows con espacio y tilde en
+el nombre, preparando el motor; encima de la versión anterior, con un proyecto a medias; y con el
+motor pero sin modelos.
+
+**No hacer.** Cambiar el programa predeterminado. Borrar una carpeta por su nombre sin mirar qué
+contiene.
+
+**Cierre.** En los cuatro sitios: clic derecho en un `.mkv`, «Abrir con», enhancr, cortar, exportar
+y quitar. Los proyectos y los originales tienen los mismos SHA-256 que antes de quitarla.
+
+```check
+file apps/desktop/installer/setup.nsh
+file tools/package/clean-windows.mjs
 matches apps/desktop/src/main /addRecentDocument/
-```
-
-### [ ] Fase 5: actualizaciones sin cortar una exportación
-
-**Objetivo.** La app instalada busca versión nueva al arrancar y cada 6 h, la descarga en segundo
-plano y ofrece «Reiniciar para actualizar» en la titlebar. Con una exportación o un procesado en
-marcha, espera a que terminen. Solo si la fase 1 eligió GitHub Releases (u otro proveedor que
-`electron-updater` admita).
-
-**Cambios.**
-
-- `apps/desktop/package.json`: `electron-updater` 6.8.11 exacta.
-- `apps/desktop/src/main/services/app-updates.ts` (nuevo): envuelve `autoUpdater`; decide cuándo
-  ofrecer el reinicio según el procesado y la exportación (función pura, probada).
-- Contrato: evento `update:ready` y comando `update:install`; un `PillButton` en la titlebar.
-- `electron-builder.yml`: `publish` con el proveedor elegido.
-
-**No hacer.** No instalar nunca a mitad de una exportación ni sin que la persona lo pida.
-
-**Cierre.** `pnpm verify`. Publicar una versión de prueba por encima de la instalada: aparece
-«Reiniciar para actualizar» y, al pulsarlo, la app vuelve con la versión nueva.
-
-```check
-contains apps/desktop/package.json "electron-updater"
-file apps/desktop/src/main/services/app-updates.ts
-tested apps/desktop/src/main/services/app-updates.ts
-file apps/desktop/tests/unit-node/services/app-updates.test.ts
 ```
