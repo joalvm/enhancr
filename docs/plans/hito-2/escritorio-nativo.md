@@ -1,169 +1,167 @@
-# Integración con el escritorio: barra de tareas, avisos, abrir con y ventana
+# Escritorio: barra de tareas, avisos, abrir con y ventana
 
-## Dolor de hoy
+## Problema y alcance
 
-Un procesado o una exportación duran de minutos a horas y la persona deja la ventana detrás. Hoy,
-fuera de la ventana, enhancr no dice nada:
+Mejorar o exportar dura de minutos a horas y la persona deja la ventana detrás. Fuera de ella,
+enhancr no dice nada:
 
-1. **La barra de tareas no muestra progreso.** `apps/desktop/src/main/index.ts:143-151` bloquea la
-   suspensión (`keepAwake`) mientras hay trabajo en marcha, pero nunca llama a
-   `BrowserWindow.setProgressBar`.
-2. **Terminar o fallar no avisa.** Si el procesado del proyecto acaba o una exportación falla con
-   la ventana minimizada, solo se sabe al volver. No hay notificación ni `setAppUserModelId`, que
-   Windows necesita para mostrarlas con el nombre de la app.
-3. **«Abrir con» no hace nada.** `app.on('second-instance')` (`index.ts:104-114`) solo enfoca la
-   ventana e ignora `commandLine`; el primer arranque tampoco lee `process.argv`. Arrastrar un vídeo
-   al icono o abrirlo desde el Explorador deja la app donde estaba.
-4. **La ventana olvida su sitio.** Nada guarda tamaño, posición ni si estaba maximizada: cada
-   arranque vuelve al tamaño por defecto (`window/create-window.ts`, 1360×860).
+- Ni el icono enseña avance ni nada avisa al terminar o fallar: `apps/desktop/src/main/index.ts` no
+  usa `setProgressBar` ni `setAppUserModelId`.
+- Solo la cola vieja evita que el equipo se suspenda (`apps/desktop/src/main/index.ts:70`).
+- «Abrir con» y soltar un vídeo en el icono no hacen nada: el segundo proceso solo trae la ventana
+  (`apps/desktop/src/main/index.ts:138-148`) y el primero no lee sus argumentos. Además, el que no
+  consigue el candado pide salir y sigue ejecutando el arranque
+  (`apps/desktop/src/main/index.ts:32-46`).
+- La ventana nace siempre en 1360 × 860, con un mínimo de 1024 cuando el editor pide 1040
+  (`apps/desktop/src/main/window/create-window.ts:9-12`).
 
-## Ganancia
-
-El avance del procesado y de la exportación se ve en la barra de tareas; terminar o fallar avisa
-con una notificación del sistema que, al pulsarla, trae la ventana; un vídeo abierto con enhancr
-llega a un proyecto; la ventana vuelve donde estaba.
-
-## Fuera
-
-- Botones en la miniatura de la barra de tareas: main no tiene textos traducidos y traerlos pide
-  un seam nuevo; se valora cuando haya más de una orden que poner ahí.
-- Asociar extensiones de vídeo en el instalador: va en el plan del instalador, que depende de la
-  fase 3 de este.
+Se gana ver el avance sin abrir la ventana, saber cuándo volver, entrar desde el Explorador y
+encontrar la ventana en su sitio. Fuera: registrar extensiones (`instalador.md`), botones en la
+miniatura de la barra, varias ventanas y recordar anchos de panel.
 
 ## Librerías antes que código
 
-| Pieza                       | Candidata              | Versión | Licencia | Publicada  | Decisión | Motivo                                                                                    |
-| --------------------------- | ---------------------- | ------- | -------- | ---------- | -------- | ----------------------------------------------------------------------------------------- |
-| Progreso en barra de tareas | —                      | —       | —        | —          | no entra | `BrowserWindow.setProgressBar` de Electron, con modos `normal` y `error`.                |
-| Notificaciones              | —                      | —       | —        | —          | no entra | API `Notification` del renderer (Chromium) con textos de `@i18n`; Electron la lleva al sistema. |
-| Guardar la ventana          | `electron-window-state` | 5.0.3   | MIT      | 2022-06-16 | no entra | Más de cuatro años sin publicar; son 40 líneas con `screen.getAllDisplays`.               |
-
-## Dónde vive cada pieza
-
-- Traducir el estado del procesado y el de la exportación a la barra de tareas, leer `argv` y
-  recolocar la ventana son decisiones de main sin DOM: funciones puras en
-  `apps/desktop/src/main/window/`, probadas en `desktop-node`.
-- El texto de la notificación es de la interfaz: la crea el renderer, que tiene `@i18n`.
-- Los mensajes nuevos entre procesos (`window:focus`, `shell:openVideo`) van en
-  `packages/contracts/src/ipc.ts`.
+No entra ninguna. Barra, energía y pantallas son de Electron, y el aviso es el `Notification` de
+Chromium, que ya tiene los textos traducidos. `electron-window-state` 5.0.3 (MIT) no se publica
+desde el 25 de noviembre de 2018 y son 40 líneas sobre `screen.getAllDisplays()`.
 
 ## Fases
 
-### [ ] Fase 1: el avance en la barra de tareas
+### [ ] Fase 1: avance en el icono y equipo despierto
 
-**Objetivo.** El icono de la barra de tareas muestra el avance: el de la exportación mientras
-exporta y, si no, la proporción de segmentos hechos del proyecto; rojo si lo último que terminó
-falló y no hay nada en marcha; vacío cuando no hay nada.
+**Objetivo.** El icono enseña lo que está en marcha y el equipo no se suspende hasta que acaba.
 
-**Cambios.**
+**Cambios.** `apps/desktop/src/main/window/work-status.ts` (nuevo, puro) convierte el estado de la
+exportación, las mejoras y la preparación de modelos en barra y energía. Manda la primera fila que
+se cumpla:
 
-- `apps/desktop/src/main/window/taskbar.ts` (nuevo): función pura que, del estado del procesado y
-  del de la exportación, da `{ progress, mode }` para `setProgressBar`. Exportando: su progreso;
-  con segmentos en marcha: hechos entre totales; último resultado fallido y nada en marcha: `error`
-  al 100 %; nada: `-1`.
-- `apps/desktop/src/main/index.ts`: al cambiar el estado del procesado o el de la exportación,
-  aplica el resultado a `mainWindow.setProgressBar`.
-- `apps/desktop/tests/unit-node/window/taskbar.test.ts` (nuevo): un caso por situación.
+| Situación | Barra | Despierto |
+| --------- | ----- | --------- |
+| Exportando, incluidas las mejoras que haga antes | Su avance | Sí |
+| Mejorando | Segundos hechos entre pedidos | Sí |
+| Preparando un modelo | El avance de `ajustes-y-modelos.md` | Sí |
+| Nada en marcha y lo último falló | Roja, al 100 % | No |
+| Nada | Ninguna | No |
 
-**No hacer.** No tocar el renderer: la píldora de la titlebar no cambia.
+- `index.ts` tiene una sola función que aplica el resultado y sustituye a `keepAwake` y al
+  `powerSaveBlocker` que la exportación trae de `exportar-y-proyectos.md`. Escribe en la barra
+  cuando cambia un 1 % y suelta `powerSaveBlocker` en menos de 1 s al éxito, fallo, cancelación o
+  caída del motor. El rojo se va al enfocar la ventana.
+- Cerrar la tapa suspende igual. Con `powerMonitor`, si 30 s después de volver no hay avance, la
+  tarea se detiene y falla con «El equipo se suspendió». Lo hecho se conserva y «Reintentar» sigue
+  desde ahí.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: exportar y minimizar; el icono avanza.
+**No hacer.** Mantener encendida la pantalla. Enseñar un avance que el editor no enseñe.
+
+**Cierre.** `pnpm exec vitest run work-status`: una prueba por fila, y fallo seguido de otra tarea.
+Con `pnpm dev`: exportar, minimizar y ver el icono; `powercfg /requests`, como administrador, lista
+enhancr solo mientras trabaja.
 
 ```check
-file apps/desktop/src/main/window/taskbar.ts
-tested apps/desktop/src/main/window/taskbar.ts
-file apps/desktop/tests/unit-node/window/taskbar.test.ts
-contains apps/desktop/src/main/index.ts "setProgressBar"
+file apps/desktop/src/main/window/work-status.ts
+tested apps/desktop/src/main/window/work-status.ts
+matches apps/desktop/src/main /setProgressBar/
+matches apps/desktop/src/main /powerMonitor/
 ```
 
-### [ ] Fase 2: aviso del sistema al terminar o al fallar
+### [ ] Fase 2: un aviso cuando hay que volver
 
-**Objetivo.** Con la ventana sin foco, que el proyecto quede procesado, que la exportación termine
-o que algo falle muestra una notificación de Windows («Exportación terminada · *proyecto.mp4*»,
-«No se pudo exportar» con el texto de `errors`). Pulsarla trae la ventana. Se apaga en Ajustes.
+**Objetivo.** Con la ventana sin foco, lo que termina o falla avisa una vez, y pulsar el aviso la
+trae.
 
 **Cambios.**
+- `index.ts`: `app.setAppUserModelId('app.enhancr.desktop')` antes de crear la ventana, el mismo id
+  que pondrá el instalador; en desarrollo, `process.execPath`. Sin él, Windows no enseña el aviso.
+- `apps/desktop/src/renderer/shell/hooks/use-notifications.ts` (nuevo) lee `shell/live-message.ts`,
+  de `accesibilidad.md`: lo que se anuncia y lo que se avisa no pueden discrepar. Una mejora pedida
+  o una exportación da un aviso, no uno por bloque ni por clip.
+- Título y una línea: «Exportación terminada» · «noche.mp4»; «No se pudo exportar» · el motivo. Uno
+  nuevo de la misma tarea sustituye al anterior con `tag`. Cancelar no avisa.
+- `apps/desktop/src/main/window/permissions.ts`, que `audio.md` deja negando todo lo que no está en
+  su lista, admite `notifications` para la ventana del editor.
+- Al pulsarlo, `window:focus` (nueva en `packages/contracts/src/ipc.ts`) restaura la ventana y la
+  enfoca, con el resultado de la exportación a la vista.
+- «Avisar al terminar» en Ajustes › General, sí de fábrica: `notifications.whenDone` en
+  `packages/contracts/src/settings.ts`.
 
-- `apps/desktop/src/main/index.ts`: `app.setAppUserModelId` con el id de la app antes de crear la
-  ventana.
-- `packages/contracts/src/ipc.ts`: comando `window:focus`, que main atiende restaurando y enfocando
-  la ventana.
-- `packages/contracts/src/settings.ts`: `notify: z.boolean().default(true)` en un grupo nuevo
-  `notifications`.
-- `features/processing/hooks/use-notifications.ts` (nuevo): lee el mensaje que decide
-  `features/processing/lib/live-message.ts` (de `accesibilidad`); si lo hay, `!document.hasFocus()`
-  y el ajuste lo permite, `new Notification(...)` cuyo `onclick` envía `window:focus`.
-- Ajustes: `SwitchField` «Avisar al terminar» en General; `shell.json` y `settings.json` en/es con
-  los textos.
+**No hacer.** Avisar con la ventana enfocada. Pedir permiso: Windows ya deja silenciar la app.
 
-**No hacer.** No avisar con la ventana enfocada ni por cada segmento: un aviso por proyecto y por
-exportación.
-
-**Cierre.** `pnpm verify`. Con `pnpm dev`: exportar un vídeo corto y cambiar a otra ventana; llega
-el aviso y pulsarlo trae enhancr.
+**Cierre.** `pnpm exec vitest run use-notifications`: enfocada, sin foco, apagado, dos mejoras
+seguidas y un fallo. Con `pnpm dev`: exportar, cambiar de ventana y pulsar el aviso.
 
 ```check
-contains apps/desktop/src/main/index.ts "setAppUserModelId"
+matches apps/desktop/src/main /setAppUserModelId/
 contains packages/contracts/src/ipc.ts "window:focus"
-contains packages/contracts/src/settings.ts "notify"
-file apps/desktop/src/renderer/features/processing/hooks/use-notifications.ts
+file apps/desktop/src/renderer/shell/hooks/use-notifications.ts
+tested apps/desktop/src/renderer/shell/hooks/use-notifications.ts
 ```
 
-### [ ] Fase 3: abrir un vídeo con enhancr
+### [ ] Fase 3: abrir un vídeo o un proyecto con enhancr
 
-**Objetivo.** `enhancr.exe ruta\a.mp4 ruta\b.mp4`, abrir con enhancr desde el Explorador o soltar
-vídeos en el icono los lleva a la app, con la app cerrada o ya abierta: sin proyecto abierto crean
-uno con ellos (pidiendo el nombre, como en Proyectos); con un proyecto abierto, se añaden a Medios.
+**Objetivo.** «Abrir con», soltar en el icono o `enhancr.exe a.mp4 b.mov` llevan esos archivos a la
+app, esté abierta o cerrada.
 
 **Cambios.**
+- El proceso sin candado entrega sus argumentos y sale antes de `whenReady`, sin crear ni borrar
+  nada.
+- `apps/desktop/src/main/window/open-args.ts` (nuevo): de los argumentos y su carpeta de trabajo
+  saca medios y proyecto. Salta el ejecutable y las banderas, resuelve rutas relativas, quita
+  repetidas y respeta el orden. Vale lo que admite el importador, con una lista común en vez de la
+  de `apps/desktop/src/main/ipc.ts:18-21`.
+- Un proyecto es su carpeta o su `project.json`, dentro de la carpeta de proyectos. Uno de fuera se
+  rechaza: «Ese proyecto no está en tu carpeta de proyectos». Lo que falta o no se admite se dice
+  por su nombre, y lo demás entra.
+- `apps/desktop/src/main/services/open-requests.ts` (nuevo): el Explorador lanza un proceso por
+  archivo y sin orden fijo, así que lo que llega en 500 ms es una sola petición, por orden natural
+  de nombre. Se guarda hasta que la pantalla la confirma; confirmada, no se repite aunque se
+  recargue.
+- Evento `shell:openPaths`. En Inicio crea un proyecto y lo abre; en el editor los añade a Medios,
+  sin tocar la línea de tiempo; un proyecto guarda el actual y lo cambia. Mientras se exporta
+  espera: «Se abrirá al terminar la exportación».
 
-- `apps/desktop/src/main/window/open-args.ts` (nuevo): función pura que, de un `argv`, devuelve las
-  rutas existentes con extensión de vídeo conocida (la misma lista que el filtro del diálogo de
-  abrir en `main/ipc.ts`), ignorando banderas de Electron y Chromium.
-- `packages/contracts/src/ipc.ts`: evento main → renderer `shell:openVideo` con las rutas.
-- `apps/desktop/src/main/index.ts`: al terminar de cargar la ventana, si `process.argv` trae
-  vídeos, envía `shell:openVideo`; `second-instance` lee `commandLine` igual.
-- Renderer (`app/event-pump.ts`): `shell:openVideo` los trata igual que soltarlos sobre Proyectos o
-  sobre el editor.
-- `apps/desktop/tests/unit-node/window/open-args.test.ts` (nuevo).
+**No hacer.** Importar una carpeta entera ni copiar los originales. Registrar extensiones.
 
-**No hacer.** No registrar asociaciones de archivo (plan del instalador).
-
-**Cierre.** `pnpm verify`. Con `pnpm dev -- -- ruta\video.mp4` y con un segundo arranque teniendo
-la app abierta: los vídeos entran al proyecto.
+**Cierre.** `pnpm exec vitest run open-args open-requests`: espacios, tildes, ruta de red, archivo
+que ya no está, 40 vídeos de una vez y llegada a mitad de una exportación. Después,
+`pnpm dev -- -- "D:\mi vídeo.mp4"`, y otra vez con la app abierta.
 
 ```check
 file apps/desktop/src/main/window/open-args.ts
 tested apps/desktop/src/main/window/open-args.ts
-file apps/desktop/tests/unit-node/window/open-args.test.ts
-contains apps/desktop/src/main/index.ts "shell:openVideo"
-contains packages/contracts/src/ipc.ts "shell:openVideo"
+file apps/desktop/src/main/services/open-requests.ts
+tested apps/desktop/src/main/services/open-requests.ts
+contains packages/contracts/src/ipc.ts "shell:openPaths"
 ```
 
-### [ ] Fase 4: la ventana vuelve donde estaba
+### [ ] Fase 4: la ventana donde estaba
 
-**Objetivo.** Al cerrar se guardan tamaño, posición y maximizado; al abrir se restauran, salvo que
-el sitio guardado ya no caiga en ninguna pantalla (monitor desconectado): entonces va centrada con
-el tamaño por defecto.
+**Objetivo.** Vuelve con su tamaño, su sitio y su estado, y siempre a la vista.
 
-**Cambios.**
+**Cambios.** `apps/desktop/src/main/window/window-bounds.ts` (nuevo): una función pura decide con lo
+guardado y las áreas de trabajo de los monitores.
 
-- `apps/desktop/src/main/window/window-bounds.ts` (nuevo): función pura que, de lo guardado y las
-  áreas de trabajo de `screen.getAllDisplays()`, devuelve los límites a usar; y lectura y escritura
-  atómica (temporal + `rename`, con `fs/promises`) de `window.json` en `userData`.
-- `apps/desktop/src/main/window/create-window.ts`: crea la ventana con esos límites, maximiza si
-  tocaba y guarda `getNormalBounds()` e `isMaximized()` al cerrar.
-- `apps/desktop/tests/unit-node/window/window-bounds.test.ts` (nuevo): fuera de pantalla, pantalla
-  más pequeña, sin archivo.
+| Caso | Resultado |
+| ---- | --------- |
+| Nada guardado, o no se entiende | 1360 × 860, centrada en el monitor principal y recortada a su área |
+| Se ven al menos 200 × 44 px de la barra de título en algún monitor | Donde estaba |
+| No se ven: monitor desconectado o cambiado de sitio | Mismo tamaño, centrada en el principal |
+| Más grande que su monitor | Recortada a él |
+| Estaba maximizada | Maximizada en su monitor; al restaurar, el tamaño de antes |
+| Área menor que 1040 × 640, como 1366 × 768 al 150 % | Ocupa el área entera, y el mínimo baja con ella |
 
-**No hacer.** No guardar el ancho del panel de Medios ni el zoom de la línea de tiempo: no son de
-la ventana.
+- El mínimo pasa a 1040 × 640. `window.json` vive en `userData` y se escribe en un temporal con
+  `rename`, 500 ms después del último cambio y al cerrar. Guarda `getNormalBounds()` y si estaba
+  maximizada; nunca minimizada ni a pantalla completa.
+- La ventana oculta que exporta no guarda ni restaura nada.
 
-**Cierre.** `pnpm verify`. Con `pnpm dev`: mover y redimensionar, cerrar y abrir; aparece igual.
+**No hacer.** Guardar anchos de panel, zoom ni pestaña: son de la pantalla.
+
+**Cierre.** `pnpm exec vitest run window-bounds`: una prueba por fila, con escalas distintas por
+monitor y con coordenadas negativas. Con `pnpm dev`: mover, maximizar, cerrar y abrir; repetir sin
+el segundo monitor.
 
 ```check
 file apps/desktop/src/main/window/window-bounds.ts
 tested apps/desktop/src/main/window/window-bounds.ts
-file apps/desktop/tests/unit-node/window/window-bounds.test.ts
-contains apps/desktop/src/main/window/create-window.ts "getNormalBounds"
+matches apps/desktop/src/main /getNormalBounds/
 ```
